@@ -27,10 +27,14 @@
 
 ## Awakening (Ope mastery 4: hold the ROOM key)
 
-20 s awake, then 60 s of rest. A tap of the key is the ROOM as always. **Not finished: do not publish until Z, X and C are built.**
 
 - Z, K-Room: Anesthesia: built; Nick picked the ROOM tunnel, then asked for the tunnel off and more aura on the blade. 420 damage, a line 284 px that widens with the aura, numbs 2 s, no ROOM needed.
 - X, R-Room: Shock Wille: built (Nick picked "Lightning everywhere"). 460 damage to everyone within 220 px, shakes them 1.5 s.
-- C, Puncture Wille (island-sized): not built.
 
 Tests: `node tools/test_ope_awake.js` and `node tools/test_ope_awake_online.js` (needs `peer`).
+
+**C, Puncture Wille: World Piercer** (Nick's own description, an original extension of a canon technique). The awakened blade runs down under the island and a shock bursts out of it from inside: the island splits and the sea floor round it is laid bare. 750 damage (a quarter as the blade goes in, the rest at the burst), 60 stamina, 60 s cooldown. On Dawn Island it reaches the whole island and the view pulls back over it; elsewhere it reaches 430. Bosses only lose balance; the others are numb. The split is drawn only: no tile changes and nobody is moved. The name slams on in Japanese (`fx/ope-world.png`, painted by `tools/make_ope_letters.js` with Noto Sans JP Black, SIL Open Font Licence) for pirates within 1000 of the caster.
+
+Cost: in a headless browser without a graphics card a frame takes about 45 ms while the island is split (16 ms while merely pulled back). Not measured on a real graphics card.
+
+Tests: `node tools/test_ope_awake.js`, `PEER_DIR=... node tools/test_ope_awake_online.js`.

@@ -76,15 +76,15 @@
   }
   function crush(p, m, dt, W) { if (m.done || p.t < m.wu) return; m.done = 1; const H = p.opeHeart; p.opeHeart = null; if (H && H.e.alive) W.damage(H.e, m, atan2(H.e.y - p.y, H.e.x - p.x)); }
   const mesOf = (q) => (q.state === 'attack' && q.move && (q.move.clip === 'cast:opemes' ? 'take' : q.move.clip === 'cast:opecrush' ? 'crush' : '')) || '';
-  function reset(p) { FXA.length = 0; p.opeHeart = null; p.opeCd = 0; p.opeX = 0; p.opeG = 0; p.awake = p.awakeCd = 0; }
+  function reset(p) { FXA.length = 0; WORLDS.length = 0; p.opeHeart = null; p.opeCd = 0; p.opeX = 0; p.opeG = 0; p.awake = p.awakeCd = 0; }
   const gammaOf = (q) => q.state === 'attack' && q.move && q.move.clip === 'cast:opegamma';
-  const hit = (t, m) => (m.parts === 'opeshock' ? (great(t) ? null : { k: 'ope_numb', time: SHOCK.numb, v: 0 }) : m.parts === 'opeanes' ? (great(t) ? null : { k: 'ope_numb', time: ANES.numb, v: 0 }) : m.parts === 'opeamp' ? { k: 'ope_apart', time: AMP.hold, v: 0 } : great(t) ? null : m.parts === 'opemes' ? { k: 'ope_heartless', time: MES.hole, v: 0 } : m.parts === 'opecrush' ? { k: 'ope_heartless', time: .5, v: 1 } : null);
+  const hit = (t, m) => (m.parts === 'opeworld' ? (great(t) ? null : { k: 'ope_numb', time: ANES.numb, v: 0 }) : m.parts === 'opeshock' ? (great(t) ? null : { k: 'ope_numb', time: SHOCK.numb, v: 0 }) : m.parts === 'opeanes' ? (great(t) ? null : { k: 'ope_numb', time: ANES.numb, v: 0 }) : m.parts === 'opeamp' ? { k: 'ope_apart', time: AMP.hold, v: 0 } : great(t) ? null : m.parts === 'opemes' ? { k: 'ope_heartless', time: MES.hole, v: 0 } : m.parts === 'opecrush' ? { k: 'ope_heartless', time: .5, v: 1 } : null);
   const veto = (kind, m, p) => ((m.parts === 'opeamp' || m.parts === 'opegamma') && !inRoom(p) ? `${m.name} needs your ROOM` : null);
   const ampOf = (q) => q.state === 'attack' && q.move && q.move.clip === 'cast:opeamp';
   const cutOf = (q) => (q.state === 'attack' && q.move && /^cast:opecut[1-3]$/.test(q.move.clip) ? +q.move.clip.slice(-1) - 1 : -1);
   const crewOf = (W) => W.crew().map((c) => c[1]).filter((q) => !q.away);
 
-  // ================= the Awakening: hold the ROOM key at full mastery. 20 s awake, then 60 s of rest (as the Ice). New moves on Z X C, built one at a time: Z so far. A tap of the key is the ROOM, as always =================
+  // ================= the Awakening: hold the ROOM key at full mastery. 20 s awake, then 60 s of rest (as the Ice). New moves on Z X C. A tap of the key is the ROOM, as always =================
   const AWAKE = { time: 20, cd: 60, hold: .6 };
   function wake(p, W) {
     const max = (window.COMBAT.FRUITS.ope.mast || window.COMBAT.MASTERY).xp.length, no = W.mastery() < max ? `Awakening: needs Ope mastery ${max} (now ${W.mastery()})` : p.awakeCd > 0 ? `Awakening: ${Math.ceil(p.awakeCd)}s` : '';
@@ -294,7 +294,7 @@
     const age = now - e.opeDeep; if (!(age >= 0 && age < 260)) return; const x = e.x, y = e.y - 16 - (e.z || 0), i = floor(age / 44), r = [6, 14, 16, 16, 14, 12][i], c = i < 3 ? C.white : C.cyan;
     for (const s of [-1, 1]) { bar(g, x - r, y - r * s, x + r, y + r * s, c); if (i > 0 && i < 4) bar(g, x - r + 2, y - r * s, x + r + 2, y + r * s, C.blue); }
   }
-  function under(g, now, W) { anesUnder(g, now, W); for (const q of crewOf(W)) trail(g, q, now); for (const q of crewOf(W)) if (cutOf(q) >= 0 || ampOf(q) || gammaOf(q) || mesOf(q)) q.move.jetBlow = 1; } // also for friends, before they are drawn
+  function under(g, now, W) { for (const q of WORLDS) worldUnder(g, q, W); anesUnder(g, now, W); for (const q of crewOf(W)) trail(g, q, now); for (const q of crewOf(W)) if (cutOf(q) >= 0 || ampOf(q) || gammaOf(q) || mesOf(q)) q.move.jetBlow = 1; } // also for friends, before they are drawn
   function over(g, now, W) {
     for (const e of W.enemies()) if (e.opeDeep) deeper(g, e, now);
     for (const q of crewOf(W)) {
@@ -311,10 +311,11 @@
       if (q.t >= m.wu + m.act * .3) { if (!m.opeHit) m.opeHit = struck(W, q, n); const k = (q.t - m.wu - m.act * .3) / (m.act * .7 + m.rec); for (const e of m.opeHit) seam(g, e, n, k); }
     }
     anesOver(g, now, W);
+    for (const q of WORLDS) worldOver(g, q, W);
   }
   // the sound of the blade and of the space that opens: once for each cut, for whoever is near enough to hear it
   function world(W, dt) {
-    seeThrusts(W, dt);
+    seeThrusts(W, dt); seeWorlds(W, dt);
     for (const q of crewOf(W)) {
       const mes = mesOf(q); if (mes && !q.move.opeHeard && q.t >= q.move.wu) { q.move.opeHeard = 1; if (hypot(q.x - W.player.x, q.y - W.player.y) <= 340) { if (mes === 'take') { W.noise(.1, .1, 1400); W.tone(330, .12, 'sine', .08, 500); W.tone(90, .14, 'sine', .12, 0, .2); W.tone(90, .14, 'sine', .1, 0, .42); } else { W.noise(.25, .16, 2600); W.tone(1900, .25, 'triangle', .06, -1600); W.tone(80, .45, 'sine', .15, -30, .03); W.shake(5); } } continue; }
       if (gammaOf(q) && !q.move.opeHeard) { q.move.opeHeard = 1; if (hypot(q.x - W.player.x, q.y - W.player.y) <= 340) { W.tone(220, .65, 'triangle', .045, 900); W.tone(440, .5, 'sine', .035, 1500, .15); } continue; }
@@ -557,6 +558,317 @@
     S.put(g);
   }
 
+  // ---- C awakened, Puncture Wille: World Piercer. The blade, coated in ROOM, goes down under the island, and a shock bursts out of it from inside: the island splits and the sea floor round it is blasted bare ----
+  // first = the part of the blow when the blade goes in (the rest at the burst) · reach = how far it takes on Dawn Island (all of it) · away = elsewhere · times are seconds after the stab
+  const PW = { reach: 960, away: 430, first: .25, burst: 1.15, open: .32, close: 3.3, gone: 4.3, view: 2.5, gap: 60 };
+  const piercer = window.FRUITKIT.move('Puncture Wille: World Piercer', 'Your ROOM-coated blade runs down deep under the island and a shock bursts out of it from inside: the island splits and the sea floor is blasted open. Everyone in sight is struck. Bosses only lose balance. No ROOM needed.', 'opeworld', 750, [1.2, .4, .7], 60, 160, 60, { short: 'World Piercer', parts: 'opeworld', icon: 'ope_gamma', knock: 1, pierce: .5 });
+  casts.opeworld = casts.opeshock;
+  const WORLDS = [];
+  const even = (v) => floor(v / 2) * 2;
+  const hears = (q, W) => hypot(q.x0 - W.player.x, q.y0 - W.player.y) < 1000;
+  const BIG = () => BIGSHEET || (BIGSHEET = makeSheet()); let BIGSHEET = null;
+  // noise out of a table made once: thousands of points are asked for every frame
+  const TAB = new Float32Array(65536); for (let i = 0; i < 65536; i++) TAB[i] = hash(i * .731 + 5);
+  const vnoise = (x, y, s) => { const i = floor(x), j = floor(y), u = x - i, v = y - j, o = (i + j * 241 + s * 137) | 0, a = TAB[o & 65535], b = TAB[(o + 1) & 65535], c = TAB[(o + 241) & 65535], d = TAB[(o + 242) & 65535], ku = u * u * (3 - 2 * u), kv = v * v * (3 - 2 * v); return (a + (b - a) * ku) * (1 - kv) + (c + (d - c) * ku) * kv; };
+  const rnd = (n) => TAB[(n | 0) & 65535];
+  const R = { // rock, sand and water, dark to light
+    rock: ['#150d14', '#2b1b22', '#47302c', '#6b4a38', '#946a47', '#bd9461'].map((c) => ink(c)),
+    bed: ['#241c2a', '#443845', '#6d5a55', '#96805f', '#bda877'].map((c) => ink(c)),
+    sea: ['#10306a', '#1b55a0', '#2f86c4', '#58b4d8', '#b8ecf5', '#ffffff'].map((c) => ink(c)),
+  };
+  // where it goes: the middle of Dawn Island, elsewhere a spot ahead of you
+  function begin(p, m, W) {
+    const P = W.place(), L = window.PLACES, dawn = !!P && P.id === 'dawn', a = p.face;
+    const x0 = p.x, y0 = p.y, cx = even(dawn ? P.w * L.TS / 2 : p.x + cos(a) * 170), cy = even(dawn ? P.h * L.TS / 2 : p.y + sin(a) * 110);
+    const ex = p.x + (cos(a) < -.1 ? -10 : 10), ey = p.y + 2; let way = atan2(cy - ey, cx - ex); const far = hypot(cx - ex, cy - ey); if (far < 60) way = a;
+    const len = max(dawn ? 430 : 260, far + (dawn ? 420 : 160));
+    const q = { x: cx, y: cy, x0, y0, ex: even(ex), ey: even(ey), way, len, dawn, size: dawn ? 1 : .55, reach: dawn ? PW.reach : PW.away, t: p.t - m.wu, wu: m.wu, m, who: p, mine: p === W.player, sd: floor(Math.random() * 900), done: new Set(), jag: [] };
+    // the line the island breaks along: through the middle, the way the blade lies. jag[i] = how far to the side, every 8 px
+    let o = 0; for (let i = 0; i <= 260; i++) { o = o * .72 + (hash(q.sd + i * 7.7) - .5) * 26; q.jag.push(o + sin(i * .21 + q.sd) * 14); }
+    q.sheet = seabed(q, W); return q;
+  }
+  const jagAt = (q, s) => { const u = clamp01((s + 1040) / 2080) * 259, i = floor(u); return (q.jag[i] + (q.jag[i + 1] - q.jag[i]) * (u - i)) * q.size; };
+  const wetAt = (W) => { const P = W.place(), L = window.PLACES; return (x, y) => !!P && (L.cell(P, x, y) < 0 || !!L.tile(P, x, y).water); };
+  // the sea floor laid bare: ragged hollows in the water round the land, painted once. The far wall of each is seen, the near one is only a lip
+  function seabed(q, W) {
+    const gw = q.dawn ? 800 : 420, gh = q.dawn ? 470 : 250, X = q.x - gw, Y = q.y - gh, wet = wetAt(W);
+    const c = document.createElement('canvas'); c.width = gw; c.height = gh; const g = c.getContext('2d'), img = g.createImageData(gw, gh), d = new Uint32Array(img.data.buffer);
+    const open = new Uint8Array(gw * gh);
+    for (let y = 0; y < gh; y++) for (let x = 0; x < gw; x++) {
+      const wx = X + x * 2 + 1, wy = Y + y * 2 + 1; if (!wet(wx, wy) || !wet(wx - 22, wy) || !wet(wx + 22, wy) || !wet(wx, wy - 16) || !wet(wx, wy + 16)) continue;
+      const a = atan2(wy - q.y, wx - q.x), arm = vnoise(a * 7 + 40, hypot(wx - q.x, wy - q.y) / 260, q.sd), patch = vnoise(x / 70, y / 48, q.sd + 3) * .78 + vnoise(x / 13, y / 9, q.sd + 4) * .22;
+      if (patch * .55 + arm * .45 > .56) open[y * gw + x] = 1;
+    }
+    for (let y = 1; y < gh - 1; y++) for (let x = 1; x < gw - 1; x++) {
+      const i = y * gw + x, wx = X + x * 2 + 1, wy = Y + y * 2 + 1;
+      if (!open[i]) { // the water standing round the hole: a lip of foam, broken, and a shadowed swell behind it
+        if (!wet(wx, wy)) continue;
+        if (open[i + 1] || open[i - 1] || open[i + gw] || open[i - gw]) d[i] = R.sea[vnoise(x / 5, y / 4, 31) > .66 ? 5 : vnoise(x / 9, y / 7, 33) > .45 ? 4 : 3];
+        else if ((y < gh - 4 && open[i + gw * 3]) || (y > 3 && open[i - gw * 3]) || open[i + 3] || open[i - 3]) d[i] = R.sea[1];
+        continue;
+      }
+      let up = 0; while (up < 18 && y - up - 1 >= 0 && open[i - (up + 1) * gw]) up++;
+      if (up < 18) { const fall = frac(x / 9 + rnd(x / 3)) < .16 && vnoise(x / 2, up / 5, 35) > .5; d[i] = R.sea[up < 1 ? 4 : fall && up < 14 ? 3 : up < 4 ? 2 : up < 10 ? 1 : 0]; continue; } // the wall of standing water, with falls running down it
+      const n = vnoise(x / 8, y / 6, q.sd + 9), stone = vnoise(x / 4, y / 3, q.sd + 11), crack = Math.abs(vnoise(x / 15, y / 11, q.sd + 13) - .5) < .022;
+      d[i] = crack ? R.bed[0] : stone > .74 ? R.bed[stone > .84 && dith(x * 2, y * 2) < .7 ? 4 : 3] : stone > .68 ? R.bed[0] : R.bed[n > .6 ? 3 : n > .34 + dith(x * 2, y * 2) * .1 ? 2 : 1];
+    }
+    g.putImageData(img, 0, 0); return { img: c, x: X, y: Y };
+  }
+  // how far the two halves stand apart
+  const gapOf = (q) => { const t = q.t - PW.burst; if (t < 0 || q.t >= PW.gone) return 0; const k = clamp01(t / PW.open), shut = clamp01((q.t - PW.close) / (PW.gone - PW.close)); return PW.gap * q.size * ease(k) * (1 + .14 * sin(k * PI)) * (1 - shut * shut * (3 - 2 * shut)); };
+  // on the ground, under everybody: the dark of the awakening, the ROOM over the whole island, the sea floor, the blade going down and the cracks
+  function worldUnder(g, q, W) {
+    const t = q.t, V = W.view(), out = clamp01((t - PW.close) / (PW.gone - PW.close)), dim = .42 * clamp01((t + q.wu) / .4) * (1 - out);
+    if (dim > 0) { g.fillStyle = `rgba(6,14,58,${dim})`; g.fillRect(V.x - 8, V.y - 8, V.w + 16, V.h + 16); }
+    if (t > PW.burst) { // the hollows open outward from the middle, and the sea runs back over them at the end
+      const S = q.sheet, k = ease(clamp01((t - PW.burst) / .55)), r = 1200 * k * q.size + 40; g.save(); g.beginPath(); for (let i = 0; i <= 48; i++) { const a = i * PI / 24, w = r * (1 + (hash((i % 48) * 3.7) - .5) * .2); g.lineTo(q.x + cos(a) * w, q.y + sin(a) * w * .66); } g.clip();
+      g.imageSmoothingEnabled = false; g.globalAlpha = 1 - clamp01((t - PW.close - .2) / (PW.gone - PW.close - .2)); g.drawImage(S.img, S.x, S.y, S.img.width * 2, S.img.height * 2); g.restore();
+    }
+    const S = BIG(); S.open(V.x - 8, V.y - 8, V.x + V.w + 8, V.y + V.h + 8);
+    roomOver(S, q, t, out);
+    if (t >= 0 && t < PW.close) piercing(S, q, t);
+    if (t >= PW.burst && out < 1) splits(S, q, t, out);
+    S.put(g);
+  }
+  // the ROOM grows out from the pirate until the whole island is inside: its rim on the ground, broken into the net
+  function roomOver(S, q, t, out) {
+    const k = ease(clamp01((t + q.wu) / (q.wu * .8))), rx = (q.dawn ? 735 : 300) * k, ry = rx * .6, cx = q.x0 + (q.x - q.x0) * k, cy = q.y0 + (q.y - q.y0) * k; if (out >= 1 || rx < 8) return;
+    const n = max(40, floor(rx * 3.4)), turn = t * .25;
+    for (let i = 0; i < n; i++) {
+      const a = i / n * PI * 2, w = 1 + (vnoise(a * 24, t * 2.5, 17) - .5) * .045, x = cx + cos(a) * rx * w, y = cy + sin(a) * ry * w, bright = vnoise(a * 17 - t * 4, 3, 19); if (out > 0 && hash(i * .37) < out) continue;
+      if (bright > .34) { S.set(x, y, bright > .6 ? K.white : K.pale); S.set(x, y + 2, K.cyan); if (bright > .55) S.set(x, y - 2, K.pale); }
+      const deep = 10 + 16 * Math.abs(sin((a + turn) * 23)) * (.5 + .5 * sin(a * 5 - t * 3)); // the net hanging in from the rim
+      for (let j = 4; j < deep; j += 2) { const ix = cx + cos(a) * (rx - j), iy = cy + sin(a) * (ry - j * .6); if (dith(ix, iy) < .75 - j / deep * .6) S.set(ix, iy, j < 8 ? K.blue : K.deep); }
+      if (i % 2 === 0) S.set(cx + cos(a) * (rx + 5), cy + sin(a) * (ry + 3), K.navy);
+    }
+  }
+  // the blade under the ground, seen through it: wide, long, dimmer the deeper it goes
+  function piercing(S, q, t) {
+    const k = ease(clamp01(t / .55)), L = q.len * k, c = cos(q.way), s = sin(q.way) * .8, l = hypot(c, s) || 1, ux = c / l, uy = s / l, nx = -uy, ny = ux, size = q.size;
+    const fade = 1 - clamp01((t - PW.burst - .5) / .6); if (L < 6 || fade <= 0) return;
+    const swell = t < PW.burst ? clamp01((t - .55) / (PW.burst - .55)) : 1;
+    for (let u = 0; u <= L; u += 1.6) {
+      const tip = clamp01((L - u) / (90 * size)), w = (8 + 30 * size * clamp01(u / (q.len * .5))) * tip ** .7 * (1 + .25 * swell * sin(u / 13 - t * 30)), deep = u / q.len;
+      for (let v = -w - 8; v <= w + 8; v += 1.6) {
+        const x = q.ex + ux * u + nx * v, y = q.ey + uy * u + ny * v, a = Math.abs(v), D = dith(x, y); if (D > fade) continue;
+        let col = 0;
+        if (a > w) { if (D < (1 - (a - w) / 8) * (.35 + .5 * swell)) col = K.deep; }
+        else if (a > w - 2.5) col = K.cyan;
+        else if (v < -w * .12) col = D < 1 - deep * .5 ? (deep < .45 ? K.blue : K.deep) : K.navy; // one face of the blade in shade, one in light
+        else if (v < w * .12) col = frac(u / 34 - t * 5) < .7 ? K.white : K.pale;
+        else col = D < .9 - deep * .6 ? (deep < .4 ? K.pale : K.cyan) : K.blue;
+        if (col && a <= w - 2.5 && Math.abs(v) >= w * .12 && D > .9 - deep * .6) col = 0; else if (col && deep > .45 && D > 1.45 - deep) col = 0; // the ground between grows thicker
+        if (col) S.set(x, y, col);
+      }
+    }
+    // where it goes in: the ground torn up round the hole
+    for (let i = 0; i < 22; i++) { const a = i / 22 * PI * 2, r = 16 + hash(q.sd + i) * 22, P = jag([q.ex + cos(a) * 7, q.ey + sin(a) * 4], [q.ex + cos(a) * r, q.ey + sin(a) * r * .6], 5, q.sd + i * 9, 2); for (let j = 1; j < P.length; j++) { S.line(P[j - 1][0], P[j - 1][1] + 2, P[j][0], P[j][1] + 2, K.out); S.line(P[j - 1][0], P[j - 1][1], P[j][0], P[j][1], i % 2 ? K.pale : K.cyan); } }
+    // the light gathering deep under the middle, and the ground splitting over it before it goes
+    if (swell > 0 && t < PW.burst) {
+      const beat = .85 + .15 * sin(t * 40 * (.4 + swell)), rx = (30 + 150 * swell * swell) * size * beat;
+      for (let y = -rx * .6; y <= rx * .6; y += 2) for (let x = -rx; x <= rx; x += 2) { const d = hypot(x, y / .6) / rx; if (d < 1 && dith(q.x + x, q.y + y) < (1 - d) * 1.3 * swell) S.set(q.x + x, q.y + y, d < .2 ? K.white : d < .42 ? K.pale : d < .7 ? K.cyan : K.blue); }
+      for (let i = 0; i < 10; i++) { const a = i / 10 * PI * 2 + hash(q.sd + i), r = (60 + 170 * hash(q.sd + i * 3)) * size * swell; crackLine(S, jag([q.x, q.y], [q.x + cos(a) * r, q.y + sin(a) * r * .62], 18 * size, q.sd + i * 31), swell > .6 ? K.pale : K.cyan); }
+    }
+  }
+  const crackLine = (S, P, col) => { for (let j = 1; j < P.length; j++) { const [ax, ay] = P[j - 1], [bx, by] = P[j]; S.line(ax, ay + 2, bx, by + 2, K.out); S.line(ax + 2, ay + 2, bx + 2, by + 2, K.out); S.line(ax, ay, bx, by, col); } };
+  // cracks running out from the great one to the coasts
+  function splits(S, q, t, out) {
+    const k = ease(clamp01((t - PW.burst) / .4)), c = cos(q.way), s = sin(q.way);
+    for (let i = 0; i < 18; i++) {
+      const at = (hash(q.sd + i * 5) - .5) * 620 * q.size, side = i % 2 ? 1 : -1, o = jagAt(q, at) + side * (gapOf(q) + 2), x = q.x + c * at - s * o, y = q.y + s * at + c * o;
+      const way = q.way + side * PI / 2 + (hash(q.sd + i * 9) - .5) * 1.5, r = (60 + 200 * hash(q.sd + i * 13)) * q.size * k;
+      if (hash(i) < out) continue;
+      const P = jag([x, y], [x + cos(way) * r, y + sin(way) * r * .7], 20 * q.size, q.sd + i * 57); crackLine(S, P, t < PW.burst + .7 ? K.cyan : R.rock[1]);
+      const m = P[floor(P.length / 2)], w2 = way + (i % 4 < 2 ? .9 : -.9); crackLine(S, jag(m, [m[0] + cos(w2) * r * .45, m[1] + sin(w2) * r * .3], 8, q.sd + i * 61, 3), R.rock[1]);
+    }
+  }
+  // the island comes apart: the picture is cut along the line and the two halves stand away from each other. What shows between is the chasm
+  let SNAP = null;
+  function split(g, q, W) {
+    const d = even(gapOf(q)); if (d < 2) return;
+    const cv = g.canvas, T = g.getTransform(), c = cos(q.way), s = sin(q.way), nx = -s, ny = c, V = W.view();
+    if (!SNAP) SNAP = document.createElement('canvas'); if (SNAP.width !== cv.width || SNAP.height !== cv.height) { SNAP.width = cv.width; SNAP.height = cv.height; }
+    const sg = SNAP.getContext('2d'); sg.clearRect(0, 0, SNAP.width, SNAP.height); sg.drawImage(cv, 0, 0);
+    const E = 1600, line = []; for (let u = -1040; u <= 1040; u += 8) { const o = jagAt(q, u); line.push([even(q.x + c * u + nx * o), even(q.y + s * u + ny * o)]); }
+    for (const side of [-1, 1]) {
+      const ox = even(nx * d * side), oy = even(ny * d * side);
+      g.save(); g.beginPath(); for (const [x, y] of line) g.lineTo(x + ox, y + oy);
+      const [ax, ay] = line[0], [bx, by] = line[line.length - 1]; g.lineTo(bx + ox + nx * E * side, by + oy + ny * E * side); g.lineTo(ax + ox + nx * E * side, ay + oy + ny * E * side); g.closePath(); g.clip();
+      g.setTransform(1, 0, 0, 1, 0, 0); g.imageSmoothingEnabled = false; g.drawImage(SNAP, round(ox * T.a), round(oy * T.d)); g.restore();
+    }
+    chasm(g, q, W, d, V);
+  }
+  // inside the split: rock walls where there was land, standing water and the bare floor where there was sea, and the light of the shock far down
+  function chasm(g, q, W, d, V) {
+    const c = cos(q.way), s = sin(q.way), nx = -s, ny = c, wet = wetAt(W), S = BIG(), t = q.t, flip = ny < 0 ? -1 : 1, level = Math.abs(ny);
+    const far = 14 + 42 * level, near = 5 + 12 * (1 - level), hot = 1 - clamp01((t - PW.close) / .7); // the wall across from the eye shows tall, the near one only as a lip
+    S.open(V.x - 8, V.y - 8, V.x + V.w + 8, V.y + V.h + 8);
+    const cache = new Map(), landAt = (u, side) => { const key = floor(u / 6) * 2 + (side > 0 ? 1 : 0); let v = cache.get(key); if (v === undefined) { const o = jagAt(q, u) + side * 3; cache.set(key, (v = !wet(q.x + c * u + nx * o, q.y + s * u + ny * o))); } return v; };
+    S.each((x, y) => {
+      const u = (x - q.x) * c + (y - q.y) * s, o = (x - q.x) * nx + (y - q.y) * ny - jagAt(q, u); if (o < -d || o > d) return 0;
+      const a = o * flip + d, b = d - o * flip, land = landAt(u, -flip), D = dith(x, y); // a = from the far rim, b = from the near rim
+      if (a < far * min(1, d / 24)) {
+        if (!land) return a < 3 ? R.sea[5] : frac(u / 14 + rnd(u / 6)) < .3 && frac(a / 16 - t * 4 + rnd(u / 4 + 900)) < .6 ? R.sea[4] : R.sea[a < far * .4 ? 3 : a < far * .7 ? 2 : 1];
+        const ledge = a + vnoise(u / 9, a / 14, q.sd) * 9, groove = frac(u / 17 + vnoise(u / 23, a / 9, q.sd + 2) * 1.4);
+        return a < 3 ? R.rock[5] : groove < .14 ? R.rock[1] : frac(ledge / 9) < .22 ? R.rock[1] : R.rock[max(0, (a < far * .35 ? 4 : a < far * .66 ? 3 : 2) - (groove > .62 ? 1 : 0) + (D < .12 ? 1 : 0))];
+      }
+      if (b < near * min(1, d / 24)) return landAt(u, flip) ? R.rock[b < 3 ? 4 : D < .5 ? 2 : 1] : R.sea[b < 3 ? 5 : 3];
+      // far down
+      const mid = Math.abs(o - d * .2 * flip + sin(u / 29 + t * 6) * d * .12) / d;
+      if (!land) { // the floor of the sea, with water running over it
+        if (frac(u / 41 - t * 2.2 + vnoise(u / 30, o / 12, 4)) < .12 && D < .7) return R.sea[2];
+        const st = vnoise(u / 9, o / 7, q.sd + 5); if (mid < .12 && D < hot) return K.cyan; return R.bed[st > .72 ? 3 : st > .66 ? 0 : st > .4 ? 2 : 1];
+      }
+      if (mid < (.035 + .03 * vnoise(u / 21, t * 9, 8)) * hot) return hot > .5 ? K.white : K.pale;
+      if (mid < .22 * hot) return D < .8 ? K.cyan : K.blue;
+      if (mid < .46 * hot) return D < .7 - mid ? K.blue : K.out;
+      return D < .2 && mid < .7 ? R.rock[0] : K.out;
+    });
+    S.put(g);
+  }
+  // a thrown piece of rock: a lit top, a shaded side and an outline, tumbling
+  function chip(S, x, y, r, turn) {
+    const P = [0, 1, 2, 3, 4].map((i) => { const a = turn + i * 1.2566, k = r * (.65 + .55 * hash(i + r)); return [cos(a) * k, sin(a) * k * .8]; });
+    const inside = (px, py) => { let n = false; for (let i = 0, j = 4; i < 5; j = i++) if ((P[i][1] > py) !== (P[j][1] > py) && px < (P[j][0] - P[i][0]) * (py - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) n = !n; return n; };
+    for (let py = -r - 2; py <= r + 2; py += 2) for (let px = -r - 2; px <= r + 2; px += 2) {
+      if (inside(px, py)) S.set(x + px, y + py, py < -r * .15 && px < r * .35 ? R.rock[py < -r * .45 ? 5 : 4] : px > r * .2 || py > r * .3 ? R.rock[1] : R.rock[3]);
+      else if (inside(px - 2, py) || inside(px + 2, py) || inside(px, py - 2) || inside(px, py + 2)) S.set(x + px, y + py, K.out);
+    }
+  }
+  // the sea thrown up: a splash of three jets that taper and lean apart, out of one wide skirt of foam, lit on one side, with spray torn off the tips
+  function column(S, x, y, h, w, t, seed) {
+    if (h < 6) return;
+    const jets = [[0, 1, .62, 0], [-.75, .62, .46, -.34], [.8, .5, .42, .4]].map(([at, tall, wide, lean], i) => ({ at: at * w, h: h * tall * (1 + .1 * sin(t * 11 + seed + i * 2)), w: w * wide * 1.5, lean, i }));
+    const top = floor(h * 1.12 / 2) + 2, half = floor(w * 1.6) + 2, W0 = half * 2 + 1, H = top + 6, M = new Float32Array(W0 * H); // the shape first, then its colours and outline
+    const span = (row, cx, r) => { if (r <= 0) return; for (let i = max(0, Math.ceil((cx - r) / 2) + half); i <= min(W0 - 1, floor((cx + r) / 2) + half); i++) M[row * W0 + i] = (((i - half) * 2 - cx) / r) || .01; };
+    for (let row = 1; row < H - 1; row++) {
+      const py = (row - top) * 2;
+      if (py > 0) { if (py <= 6) span(row, 0, w * 2 * sqrt(1 - (py / 7) ** 2)); continue; }
+      for (const j of jets) { const u = -py / j.h; if (u <= 1) span(row, j.at + j.lean * -py * u, j.w * ((1 - u) ** .45 + .25 * sin(clamp01((u - .7) / .3) * PI)) * (1 + .8 * (vnoise(py / 8 + t * 12, seed + j.i * 7, 3) - .5)) + 1); }
+      const skirt = 1 + py / (h * .22); if (skirt > 0) span(row, 0, w * 1.9 * skirt * skirt + 2);
+    }
+    for (let row = 0; row < H; row++) for (let i = 0; i < W0; i++) {
+      const k = row * W0 + i, v = M[k], px = (i - half) * 2, py = (row - top) * 2;
+      if (!v) { if (py > -h * .35 && ((i && M[k - 1]) || (i < W0 - 1 && M[k + 1]) || M[k - W0] || M[k + W0])) S.set(x + px, y + py, R.sea[1]); continue; }
+      const torn = -py / h - .45; if (torn > 0 && vnoise((px + seed) / 4, (py + t * 260) / 6, 11) < torn * 1.05) continue;
+      const n = vnoise((px + seed) / 5, (py + t * 210) / 17, 7), low = py > -h * .14 && n > .5;
+      S.set(x + px, y + py, low ? R.sea[n > .7 ? 5 : 4] : v < -.4 ? R.sea[n > .66 ? 5 : 4] : v > .35 ? R.sea[n > .6 ? 2 : 1] : R.sea[n > .7 ? 4 : n > .38 ? 3 : 2]);
+    }
+    for (let i = 0; i < 18; i++) { const j = jets[i % 3], u = frac(t * 1.5 + hash(seed + i)), side = hash(seed + i * 3) - .5, sx = x + j.at + j.lean * j.h + side * w * 3 * u, sy = y - j.h * .9 - u * 34 + u * u * 80; S.set(sx, sy, R.sea[u < .4 ? 5 : 4]); if (u < .5) S.set(sx, sy + 2, R.sea[3]); }
+  }
+  // over everybody: the chasm, the burst from inside, the wave it sends, thrown rock and water, and lightning
+  function worldOver(g, q, W) {
+    const t = q.t, V = W.view(), since = t - PW.burst; split(g, q, W);
+    const S = BIG(); S.open(V.x - 8, V.y - 8, V.x + V.w + 8, V.y + V.h + 8);
+    const c = cos(q.way), s = sin(q.way), size = q.size, out = clamp01((t - PW.close) / (PW.gone - PW.close));
+    if (t < 0) { // light streams down into the raised blade
+      const k = clamp01(1 + t / q.wu), hx = q.who.x + 2, hy = q.who.y - 40 - (q.who.z || 0);
+      for (let i = 0; i < 30; i++) { const u = frac(k * 3 + hash(i)), a = hash(i * 7) * PI * 2, r0 = 110 * (1 - u) + 4, r1 = r0 + 16 * u; S.line(hx + cos(a) * r0, hy + sin(a) * r0 * .8, hx + cos(a) * r1, hy + sin(a) * r1 * .8, u > .6 ? K.white : K.cyan); }
+      for (let j = 0; j < 40 + 80 * k; j += 2) { const w = max(2, 7 * (1 - j / 130)); for (let v = -w; v <= w; v += 2) S.set(hx + v, hy - j, Math.abs(v) >= w - 1 ? K.blue : K.white); }
+      star(S, hx, hy, 6 + 18 * k, q.sd, t * 2);
+    }
+    if (since >= 0) {
+      // columns of the sea where the split reaches it, and in a broken ring round the land
+      const rise = clamp01((since - .12) / .35), sink = clamp01((t - 2.3) / .9), H = ease(rise) * (1 - sink * sink);
+      const wet = wetAt(W), C0 = [];
+      for (const dir of [-1, 1]) { let u = 40; while (u < 900 * size && !wet(q.x + c * u * dir, q.y + s * u * dir)) u += 16; if (u < 900 * size) C0.push([q.x + c * (u + 50) * dir, q.y + s * (u + 50) * dir, 150, 22]); }
+      for (let i = 0; i < 9; i++) { const a = i / 9 * PI * 2 + hash(q.sd + i), x = q.x + cos(a) * (640 + hash(i) * 60) * size, y = q.y + sin(a) * (360 + hash(i * 2) * 40) * size; if (wet(x, y)) C0.push([x, y, 60 + hash(i * 5) * 70, 11 + hash(i * 3) * 7]); }
+      C0.sort((a, b) => a[1] - b[1]).forEach(([x, y, h, w], i) => column(S, even(x), even(y), h * H * size, w * size, t, q.sd + i * 9));
+      // rock thrown out of the split, with its shadow on the ground
+      for (let i = 0; i < 46; i++) {
+        const at = (hash(q.sd + i * 3) - .5) * 520 * size, side = i % 2 ? 1 : -1, born = hash(i * 7) * .5, a = since - born; if (a <= 0) continue;
+        const vz = 230 + hash(i * 11) * 260, z = vz * a - 330 * a * a; if (z < 0) continue;
+        const out_ = (20 + hash(i * 13) * 130) * a * side, x = q.x + c * at - s * (jagAt(q, at) + out_), y = q.y + s * at + c * (jagAt(q, at) + out_), r = (4 + hash(i * 17) * 11) * (.6 + .4 * size);
+        for (let px = -r; px <= r; px += 2) for (let py = -r * .4; py <= r * .4; py += 2) if ((px / r) ** 2 + (py / r / .4) ** 2 <= 1 && dith(x + px, y + py) < .6) S.set(x + px, y + py, K.out);
+        chip(S, even(x), even(y - z * size), r, i + a * (4 + hash(i) * 6) * side);
+      }
+      // the shock: a torn wave that runs out over land and sea, its front thick and ragged
+      for (let j = 0; j < 3; j++) {
+        const k = (since - j * .2) / .75; if (k <= 0 || k >= 1) continue; const rx = 40 + ease(k) * 800 * size, n = floor(rx * 3);
+        for (let i = 0; i < n; i++) {
+          const a = i / n * PI * 2, torn = vnoise(a * 26 + j * 9, k * 3, 21); if (torn < .25 + k * .4) continue;
+          const th = (26 - j * 6) * (1 - k) * (.5 + torn) + 4, lift = (1 - k) * 22 * torn;
+          for (let v = 0; v < th; v += 2) { const r = rx * (1 + (vnoise(a * 14 + j * 5, k * 2, 23) - .5) * .16) - v, x = q.x + cos(a) * r, y = q.y + sin(a) * r * .62 - lift * sin(PI * v / th); if (v > 4 && dith(x, y) < v / th * .8) continue; S.set(x, y, v < 4 ? K.white : v < th * .35 ? K.pale : v < th * .65 ? K.cyan : K.blue); }
+        }
+      }
+      // lightning out of the depths: along the split and up into the sky
+      if (t < PW.close && since > .04) {
+        const beat = floor(t * 12), bolts = [];
+        for (let i = 0; i < 6; i++) { const seed = q.sd + beat * 31 + i * 101, at = (hash(seed) - .5) * 440 * size, x = q.x + c * at - s * jagAt(q, at), y = q.y + s * at + c * jagAt(q, at); stroke(bolts, [x, y], [x + (hash(seed + 1) - .5) * 190 * size, y - (80 + hash(seed + 2) * 190) * size * (1 - out)], seed, since > 1.2 || i > 2 ? 1 : 0); }
+        weave(S, bolts);
+      }
+      // the burst: a dome of light heaved up out of the middle
+      if (since < .5) { const k = since / .5, rx = (50 + 190 * ease(k)) * size; for (let y = -rx; y <= rx * .45; y += 2) for (let x = -rx; x <= rx; x += 2) { const d = hypot(x, y < 0 ? y * 1.15 : y * 2.3) / rx; if (d > 1) continue; const e = d + vnoise((q.x + x) / 16, (q.y + y) / 16, floor(t * 20)) * .24; const X = q.x + x, Y = q.y + y; if (e > 1 || dith(X, Y) < k * 1.25 - .25) continue; S.set(X, Y, e < .45 ? K.white : e < .66 ? K.pale : e < .84 ? K.cyan : K.blue); } star(S, q.x, q.y, 120 * size * (1 - k * .6), q.sd, t); }
+    }
+    S.put(g);
+    // the impact frame: black, and only the island breaking
+    if (since >= 0 && since < .09 && !W.calm()) {
+      g.fillStyle = 'rgba(3,6,26,.93)'; g.fillRect(V.x - 8, V.y - 8, V.w + 16, V.h + 16); S.open(V.x - 8, V.y - 8, V.x + V.w + 8, V.y + V.h + 8); const bolts = [];
+      for (let i = 0; i < 9; i++) { const a = i < 2 ? q.way + i * PI : i / 9 * PI * 2 + hash(q.sd + i); const r = (i < 2 ? 620 : 260 + hash(i) * 260) * size; stroke(bolts, [q.x, q.y], [q.x + cos(a) * r, q.y + sin(a) * r * .66], q.sd + i * 43, i < 4 ? 0 : 1); }
+      weave(S, bolts); star(S, q.x, q.y, 90 * size, q.sd, .3); S.put(g);
+    }
+  }
+  // the name, huge: パンクチャー・ヴィレ, slammed on letter by letter (painted by tools/make_ope_letters.js)
+  const TITLE = { from: 1.5, gap: .05, out: 3.3, gone: .6, cw: 132, ch: 150, step: 87, rise: 9, n: 10, art: typeof Image === 'function' ? new Image() : {} };
+  TITLE.art.src = 'fx/ope-world.png';
+  let titleBuf = null, letterBuf = null;
+  function title(ctx, W) {
+    const q = WORLDS.find((o) => o.t >= TITLE.from && o.t < TITLE.out + TITLE.gone && hears(o, W)); if (!q || !TITLE.art.complete || !TITLE.art.width) return;
+    if (!titleBuf) { titleBuf = document.createElement('canvas'); letterBuf = document.createElement('canvas'); }
+    const V = W.view(), GW = Math.ceil(V.w / 2), GH = Math.ceil(V.h / 2); if (titleBuf.width !== GW || titleBuf.height !== GH) { titleBuf.width = GW; titleBuf.height = GH; }
+    const g = titleBuf.getContext('2d'), a = q.t - TITLE.from, out = max(0, (q.t - TITLE.out) / TITLE.gone), fade = 1 - out, m = GW / 800, big = .84, cx = GW / 2, cy = GH * .76, beat = floor(a * 24), far = hypot(GW, GH);
+    g.imageSmoothingEnabled = false; g.clearRect(0, 0, GW, GH);
+    const poly = (col, P) => { g.fillStyle = col; g.beginPath(); for (const [x, y] of P) g.lineTo(even(x), even(y)); g.fill(); };
+    // blades of light wheeling out from behind the name
+    g.globalAlpha = max(0, (.32 - min(.18, a * .25)) * fade);
+    for (let i = 0; i < 18; i++) { const t = i * .349 - a * .4, half = .025 + hash(i * 2.3) * .05; poly([C.white, C.cyan, C.blue, C.pale][i % 4], [[cx, cy], [cx + cos(t - half) * far, cy + sin(t - half) * far], [cx + cos(t + half) * far, cy + sin(t + half) * far]]); }
+    g.globalAlpha = .85 * fade;
+    for (let i = 0; i < 44; i++) { const t = hash(i * 9.7 + beat) * 6.283, r0 = (.34 + hash(i * 3.1 + beat) * .14) * GW, w = .005 + hash(i + beat * 2.2) * .008; poly(i % 3 ? C.white : C.cyan, [[cx + cos(t) * r0, cy + sin(t) * r0 * .5], [cx + cos(t - w) * far, cy + sin(t - w) * far], [cx + cos(t + w) * far, cy + sin(t + w) * far]]); }
+    // a band of dark torn across the screen, for the letters to stand on
+    g.globalAlpha = .7 * fade; const open = ease(clamp01(a / .12)); const top = [], bot = [];
+    for (let i = 0; i <= 40; i++) { const x = i / 40 * GW, y = cy - (i / 40 - .5) * TITLE.rise * 10 * big * m; top.push([x, y - (62 + hash(i * 3.3 + beat) * 18) * m * open]); bot.push([x, y + (62 + hash(i * 5.7 + beat) * 18) * m * open]); }
+    poly('#070d36', [...top, ...bot.reverse()]); g.globalAlpha = 1;
+    // the name: each letter drops in huge, flashes white, shakes; a shine runs across; at the end it is cut in two, as the ROOM cuts
+    const { cw, ch, step, rise, n } = TITLE, L = letterBuf.getContext('2d'); if (letterBuf.width !== cw) { letterBuf.width = cw; letterBuf.height = ch; }
+    for (let i = 0; i < n; i++) {
+      const d = a - i * TITLE.gap; if (d < 0) continue;
+      const k = min(1, d / .11), size = (1 + (1 - k) * (1 - k) * 2.2) * m * big, jolt = d < .34 ? (.34 - d) * 30 : 1;
+      const x = cx + (i - (n - 1) / 2) * step * big * m + round((hash(beat * 7 + i) - .5) * jolt) * m, y = cy - (i - (n - 1) / 2) * rise * big * m + round((hash(beat * 11 + i) - .5) * jolt) * m + sin(a * 7 - i * .8) * 3 * m;
+      L.globalCompositeOperation = 'source-over'; L.clearRect(0, 0, cw, ch); L.drawImage(TITLE.art, i * cw, 0, cw, ch, 0, 0, cw, ch); L.globalCompositeOperation = 'source-atop';
+      const shine = ((a * 1.4) % 1) * 1600 - 200 - i * step; L.fillStyle = 'rgba(255,255,255,.75)'; for (let yy = 0; yy < ch; yy++) { L.fillRect(round(shine - yy * .6), yy, 16, 1); L.fillRect(round(shine - yy * .6) + 24, yy, 5, 1); }
+      if (d >= .11 && d < .2) { L.fillStyle = C.white; L.fillRect(0, 0, cw, ch); }
+      if (!out) g.drawImage(letterBuf, round(x - cw * size / 2), round(y - ch * size / 2), round(cw * size), round(ch * size));
+      else for (const half of [0, 1]) { g.globalAlpha = fade; const dir = half ? 1 : -1; g.drawImage(letterBuf, 0, half * ch / 2, cw, ch / 2, round(x - cw * size / 2 + dir * ease(out) * 160 * m), round(y - ch * size / 2 + half * ch / 2 * size + dir * ease(out) * 36 * m), round(cw * size), round(ch / 2 * size)); g.globalAlpha = 1; }
+    }
+    if (out > 0 && out < .5) { g.globalAlpha = 1 - out * 2; poly(C.white, [[0, cy + 36 * m], [GW, cy - 36 * m - 3], [GW, cy - 36 * m + 3], [0, cy + 36 * m + 6]]); g.globalAlpha = 1; }
+    // forks of light off the letters, and glints
+    if (!out) { const S = BIG(), bolts = []; S.open(0, 0, GW * 2, GH * 2); for (let i = 0; i < 4; i++) { const seed = q.sd + floor(a * 10) * 13 + i * 101; if (hash(seed) < .35) continue; const x = cx + (hash(seed + 1) - .5) * step * n * big * m, y = cy - (x - cx) * rise / step, up = i % 2 ? 1 : -1; stroke(bolts, [x * 2, (y + up * 50 * m) * 2], [(x + (hash(seed + 2) - .5) * 220 * m) * 2, (y + up * (130 + hash(seed + 3) * 90) * m) * 2], seed, 1); } weave(S, bolts); g.save(); g.scale(.5, .5); S.put(g); g.restore();
+      for (let i = 0; i < 14 && a > .4; i++) { const t = (a * 2.6 + hash(i * 5.1)) % 1, s0 = floor(a * 2.6 + hash(i * 5.1)) * 31 + i, r = even(sin(t * PI) * (5 + hash(s0 + 2) * 11) * m), x = even(cx + (hash(s0) - .5) * step * n * big * m), y = even(cy - (x - cx) * rise / step + (hash(s0 + 1) - .5) * 110 * m); if (r < 4) continue; g.fillStyle = C.white; g.fillRect(x - r, y, r * 2 + 2, 2); g.fillRect(x, y - r, 2, r * 2 + 2); g.fillRect(x - 2, y - 2, 6, 6); } }
+    ctx.save(); ctx.imageSmoothingEnabled = false; ctx.globalAlpha = 1; ctx.drawImage(titleBuf, V.x, V.y, GW * 2, GH * 2); ctx.restore();
+  }
+  // it lives on its own once the blade is in: what my own cast strikes, the noise and the shake
+  function seeWorlds(W, dt) {
+    for (const p of crewOf(W)) { const m = p.state === 'attack' && p.move && p.move.clip === 'cast:opeworld' ? p.move : null; if (m && !m.opeW) { m.opeW = begin(p, m, W); WORLDS.push(m.opeW); if (hears(m.opeW, W)) { W.tone(70, m.wu, 'sine', .16, 160); W.tone(220, m.wu, 'triangle', .06, 1100); W.noise(m.wu, .1, 500); } } }
+    for (let i = WORLDS.length - 1; i >= 0; i--) {
+      const q = WORLDS[i], was = q.t; if (was < 0 && !(q.who.state === 'attack' && q.who.move === q.m)) { WORLDS.splice(i, 1); continue; } // hit before the stab: nothing happens
+      q.t += dt; const near = hears(q, W);
+      const strike = (share) => { if (!q.mine) return; for (const e of W.targets()) if (share === PW.first ? hypot(e.x - q.x0, e.y - q.y0) - e.r <= q.reach && (q.dawn || W.clear(q.x0, q.y0, e.x, e.y)) : q.done.has(e) && e.alive !== false) { q.done.add(e); W.damage(e, { ...q.m, m: share, lunge: 0, type: 'fruit', fruit: 'ope', clip: 'cast:opeworld', uid: {} }, atan2(e.y - q.y, e.x - q.x)); } };
+      if (was < 0 && q.t >= 0) { strike(PW.first); if (near) { W.noise(.35, .24, 2600); W.tone(1800, .3, 'triangle', .08, -1600); W.tone(60, 1.2, 'sine', .2, -20, .1); W.shake(10); } if (q.mine) W.freeze(.07); }
+      for (const [at, k] of [[.45, 3], [.65, 5], [.85, 7], [1, 9]]) if (was < at && q.t >= at && near) { W.shake(k); W.noise(.2, .08 + k * .01, 400); W.tone(40 + k * 5, .2, 'sine', .14, -10); }
+      if (was < PW.burst && q.t >= PW.burst) { strike(1 - PW.first); if (near) { W.shake(24); W.noise(1.4, .3, 900); W.noise(.8, .26, 5200); W.noise(1.8, .22, 180); [88, 60, 42].forEach((n, j) => W.tone(n, .9, 'sawtooth', .11, -18, j * .08)); W.tone(2400, .5, 'triangle', .07, -2100); } if (q.mine) W.freeze(.16); }
+      for (const at of [1.6, 2, 2.5]) if (was < at && q.t >= at && near) { W.shake(8); W.noise(.6, .12, 700); W.tone(46, .5, 'sine', .12, -12); }
+      if (was < TITLE.from && q.t >= TITLE.from && near) [392, 587, 784, 1175].forEach((f, j) => W.tone(f, .5, 'sine', .05, 70, j * .07));
+      if (was < PW.close && q.t >= PW.close && near) { W.noise(1, .14, 600); W.shake(9); W.tone(50, .7, 'sine', .16, -18, .5); }
+      if (q.t >= PW.gone) WORLDS.splice(i, 1);
+    }
+  }
+  // the view draws back over the whole island while it happens
+  let wide = 1;
+  function zoom(Z, W) {
+    const p = W.player, big = (p.state === 'attack' && p.move && p.move.clip === 'cast:opeworld') || WORLDS.some((q) => hears(q, W) && q.t < PW.close + .25);
+    wide += max(wide > 1.2 ? -.04 : -.012, min(big ? .045 : 0, (big ? PW.view : 1) - wide)); Z.v = max(Z.v, round(wide * 32) / 32);
+  }
+
   // the fruit page: what the three technique rows there do not say
   function sheet(F, W) {
     const key = (a) => W.input.name(W.input.binds[a][W.input.device === 'pad' ? 'pad' : 'kb']), row = (k, name, small, text) => `<div class="fr"><kbd>${k}</kbd><div><b>${name}</b><small>${small}</small><p>${text}</p></div></div>`;
@@ -566,9 +878,9 @@
   }
 
   window.FRUITKIT.add({
-    id: 'ope', style: 'ROOM cuts', sheet, moves: [amputate, gamma], casts, attack, deal, tick, reset, leave: (W) => reset(W.player), pack: (p) => [p.opeHeart ? 1 : 0, p.awake > 0 ? 1 : 0], hud: (p, F, W) => { const full = (F.mast || window.COMBAT.MASTERY).xp.length; return W.mastery() < full && !(p.awake > 0) ? '' : `<small class="gh">${p.awake > 0 ? `<b>Awakened ${Math.ceil(p.awake)}s</b>` : p.awakeCd > 0 ? `Awakening in ${Math.ceil(p.awakeCd)}s` : 'Hold ROOM key: Awakening'}</small>`; }, hudKey: (p) => `${Math.ceil(p.awake || 0)}.${Math.ceil(p.awakeCd || 0)}`, under, over, world, hit, veto, cast, sound: () => true, run: { 'cast:opeamp': sweep, 'cast:opegamma': thrust, 'cast:opeanes': lance, 'cast:opeshock': discharge, 'cast:opemes': take, 'cast:opecrush': crush },
+    id: 'ope', style: 'ROOM cuts', sheet, moves: [amputate, gamma], casts, attack, deal, tick, reset, leave: (W) => reset(W.player), pack: (p) => [p.opeHeart ? 1 : 0, p.awake > 0 ? 1 : 0], hud: (p, F, W) => { const full = (F.mast || window.COMBAT.MASTERY).xp.length; return W.mastery() < full && !(p.awake > 0) ? '' : `<small class="gh">${p.awake > 0 ? `<b>Awakened ${Math.ceil(p.awake)}s</b>` : p.awakeCd > 0 ? `Awakening in ${Math.ceil(p.awakeCd)}s` : 'Hold ROOM key: Awakening'}</small>`; }, hudKey: (p) => `${Math.ceil(p.awake || 0)}.${Math.ceil(p.awakeCd || 0)}`, under, over, world, zoom, fine: (ctx, now, W) => title(ctx, W), hit, veto, cast, sound: () => true, run: { 'cast:opeamp': sweep, 'cast:opegamma': thrust, 'cast:opeanes': lance, 'cast:opeshock': discharge, 'cast:opeworld': () => {}, 'cast:opemes': take, 'cast:opecrush': crush },
     status: { ope_numb: { hold: true, max: ANES.numb, draw: numb }, ope_apart: { hold: true, max: AMP.hold, draw: apart }, ope_heartless: { max: MES.hole, boss: 1, draw: heartless } },
     icons: { ope_gamma: ['.......kk', '......kwk', '.....kwbk', '....kwbk.', '...kwbk..', '..kwbk...', '.kbbk....', 'kpkk.....', 'kk.......'], ope_amputate: ['.........', '..kkkkk..', '.kwwwwwk.', '.kkkkkkk.', '.........', 'bbbbbbbbb', '.kkkkkkk.', '.kwwwwwk.', '..kkkkk..'] },
   });
-  window.COMBAT.FRUITS.ope.awake = [anes, shock]; // after add: it makes the fruit anew with the moves above
+  window.COMBAT.FRUITS.ope.awake = [anes, shock, piercer]; // after add: it makes the fruit anew with the moves above
 })();

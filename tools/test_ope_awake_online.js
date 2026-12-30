@@ -41,6 +41,12 @@ async function main() {
     const from = await calm(Q); await wait(500); await foes([[100, 0], [220, 16]], from); await Q.waitForFunction(() => window.__game.enemies.filter((e) => e.alive).length === 2, null, { timeout: 10000 }); await wait(600);
     await Q.keyboard.down('KeyZ'); await wait(80); await Q.keyboard.up('KeyZ'); await wait(850); await snap(P, 'host-sees'); await wait(2000);
     const l = await lost(); check('a guest’s Anesthesia hits the host’s enemies', l[0] > 0 && l[1] > 0, JSON.stringify(l));
+    const at = await calm(Q); await Q.evaluate(() => { window.__game.player.awake = 18; }); await wait(1500); await foes([[120, 0], [-300, 40]], at); await Q.waitForFunction(() => window.__game.enemies.filter((e) => e.alive).length === 2, null, { timeout: 10000 }); await wait(600);
+    const width = (page) => page.evaluate(() => document.getElementById('game').width);
+    await press(Q, 'KeyC'); await wait(1800); const first = await lost(); check('a guest’s World Piercer hits the host’s enemies', first.every((h) => h > 0), JSON.stringify(first));
+    await snap(P, 'host-sees-split'); check('the host’s view pulls back too', (await width(P)) === 1600, String(await width(P)));
+    await wait(1700); await snap(P, 'host-sees-name'); const both = await lost(); check('and the burst hits them again', both.every((h, i) => h - first[i] > first[i]), JSON.stringify([first, both]));
+    await wait(5000); check('the host’s view comes back', (await width(P)) === 640, String(await width(P)));
     await Q.evaluate(() => { window.__game.player.awake = 0.5; }); await wait(1500);
     check('the host sees it end', (await seen())[0] === 0, JSON.stringify(await seen()));
   }
