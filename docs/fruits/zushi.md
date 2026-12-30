@@ -23,11 +23,13 @@ Works bare-handed and with any weapon. What it creates is outlined in a darker p
 
 ## Awakening (Gravity mastery 4: hold the form key)
 
-20 s awake, then 60 s of rest, as the Ice. Built one move at a time: Z and X so far; C is still the normal one while awake. **Not to be published until all three are built.**
+20 s awake, then 60 s of rest, as the Ice. New moves on Z, X and C.
 
 - Z, Naraku (420, 40 stamina, 14 s): after a 0.7 s wind-up the island caves into a spiral pit, at a locked enemy (up to 260 px) or 140 px ahead. Whoever is within 170 x 96 px is dragged to its heart (at most 120 px, strong enemies half) and held up to 2.3 s. It wrings them three times, then the whole weight comes down (70% of the damage). The Admiral and Sea Kings only take the damage.
 - X, Tenchi Gyakuten (460, 44 stamina, 17 s): the island around the target breaks into five blocks and whoever is within 130 x 76 px falls into the sky, hangs, and crashes back (35% on the way up, 75% on landing).
 - X's picture: the tops of the blocks are the very ground that was there, cut off the screen (`cutTops`); holes, roots and air are in `fx/zushi-sky*.png`, painted by the same tool.
 - Z's picture: the ground, then the trees and props round the pit, are bent toward it in the game (`bend`, on the big pixels); the pit is painted ahead of time by `tools/make_well.py` into `fx/zushi-well.png`.
+- C, Hoshi Otoshi (750, 60 stamina, 60 s, so once an awakening): after a 1 s call a star comes down on the middle of Dawn Island (elsewhere 140 px ahead, 430 px reach, half size). Everyone under it is pressed down as it falls (20% of the damage) and blown away when it lands 2.2 s later (80%). The Admiral and Sea Kings only take the damage. The camera draws back over the island (`zoom`), and the name is written across the screen.
+- C's pictures are painted by `tools/make_star.py` into `fx/zushi-star.png`, `zushi-impact.png`, `zushi-rocks.png`, `zushi-name.png`.
 
 Tests: `node tools/test_zushi_awake.js` and `... online`.

@@ -125,7 +125,7 @@
     return { sx: .9, sy: 1.12 };
   }
 
-  // ================= the Awakening: the form key at full mastery. 20 s awake, then 60 s of rest (as the Ice). New moves on the keys, built one at a time: Z so far =================
+  // ================= the Awakening: the form key at full mastery. 20 s awake, then 60 s of rest (as the Ice). Three new moves on Z, X and C =================
   const AWAKE = { time: 20, cd: 60 };
   const awakeOf = (q, me) => (q === me ? q.awake > 0 : !!(q.fk && q.fk[0]));
   function wake(p, W) {
@@ -167,7 +167,7 @@
   // the bending of the island: what is drawn so far is taken up, twisted round the pit and drawn into it, on the same big pixels
   // the ground bends first, under everything; then, round the outside of the pit, whatever stands there (trees, chests, signs) is bent toward it too
   // hw, hh = half the bent patch, in big pixels · from, to = the ring that bends (the bend is greatest half way for a ring, at the heart for the ground)
-  const WARP = { wave: { hw: 200, hh: 116, twist: 0, pull: 0 }, ground: { hw: 140, hh: 84, from: 0, to: 140, twist: 2.5, pull: 40 }, things: { hw: 180, hh: 104, from: 78, to: 180, twist: .5, pull: 30 } };
+  const WARP = { quake: { hw: 400, hh: 225, twist: 0, pull: 0 }, wave: { hw: 200, hh: 116, twist: 0, pull: 0 }, ground: { hw: 140, hh: 84, from: 0, to: 140, twist: 2.5, pull: 40 }, things: { hw: 180, hh: 104, from: 78, to: 180, twist: .5, pull: 30 } };
   const bent = {};
   const back = (v, n) => clamp(v < 0 ? -v : v >= n ? 2 * n - 2 - v : v, 0, n - 1); // past the edge of the screen it folds back: held at the edge it smeared into stripes
   function bend(g, f, k, id, more) {
@@ -294,11 +294,120 @@
     }
   }
 
+  // ---------- C awakened, Hoshi Otoshi: a star as wide as the village is pulled down on the island ----------
+  // grab = when the weight takes hold of them, and its share · hit = when it lands, and the rest · reach = the whole of Dawn Island · away = how far elsewhere · view = how far the camera draws back
+  const H = { wu: 1, act: .4, rec: .8, grab: .35, share: .2, hit: 2.2, life: 4.4, reach: 1400, away: 430, view: 2.5 };
+  const STARS = []; // this pirate's own: only the owner strikes with them
+  const SHOWS = []; // every one that is seen
+  function aimStar(p, W) { // on Dawn Island it comes down on the middle of the island; elsewhere a little ahead
+    const P = W.place(), dawn = !!P && P.id === 'dawn', TS = window.PLACES.TS;
+    return { x: round((dawn ? P.w * TS / 2 : p.x + cos(p.face) * 140) / 2) * 2, y: round((dawn ? P.h * TS / 2 : p.y + sin(p.face) * 110) / 2) * 2, x0: p.x, y0: p.y, dawn, size: dawn ? 1 : .5 };
+  }
+  function hoshi(p, m, dt, W) { if (p.t >= m.wu && !m.sent) { m.sent = 1; STARS.push({ ...aimStar(p, W), t: 0, n: 0, got: new Set(), m: { ...m } }); } }
+  const underStar = (W, f, t) => hypot(t.x - f.x0, t.y - f.y0) - t.r <= (f.dawn ? H.reach : H.away) && (f.dawn || W.clear(f.x0, f.y0, t.x, t.y));
+  function stars(W, dt) {
+    for (let i = STARS.length - 1; i >= 0; i--) {
+      const f = STARS[i]; f.t += dt;
+      if (!f.n && f.t >= H.grab) { f.n = 1; for (const t of W.targets()) if (underStar(W, f, t)) { f.got.add(t); W.damage(t, { ...f.m, m: H.share, knock: .1, zv: 1, left: H.hit - f.t }, PI / 2); } }
+      if (f.t >= H.hit) { for (const t of W.targets()) if (f.got.has(t) || underStar(W, f, t)) W.damage(t, { ...f.m, m: 1 - H.share, stag: 0, knock: 1, zv: 2 }, Math.atan2(t.y - f.y, t.x - f.x)); W.smash(f.x, f.y, 180 * f.size, 2); STARS.splice(i, 1); }
+    }
+  }
+  // pressed down where they stand, harder and harder as it comes
+  function crushed(e, now, mark) {
+    const u = clamp(1 - mark.t / (H.hit - H.grab), 0, 1), k = e.def.weak ? 1 : .4;
+    return { sx: 1 + .24 * u * k, sy: 1 - .24 * u * k, lift: u > .5 && Math.floor(now / 50) & 1 ? -2 : 0 };
+  }
+  const STAR = new Image(); STAR.src = 'fx/zushi-star.png';
+  const HITS = new Image(); HITS.src = 'fx/zushi-impact.png';
+  const PEBBLE = new Image(); PEBBLE.src = 'fx/zushi-rocks.png';
+  const NAME = new Image(); NAME.src = 'fx/zushi-name.png';
+  const hsize = (f, v) => round(v * f.size / 2) * 2;
+  function sheet(g, img, n, cols, w, h, ax, ay, x, y, k) { // a frame of a sheet of big pixels, its anchor at x, y
+    const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(img, (n % cols) * w, Math.floor(n / cols) * h, w, h, round((x - ax * 2 * k) / 2) * 2, round((y - ay * 2 * k) / 2) * 2, round(w * k) * 2, round(h * k) * 2); g.imageSmoothingEnabled = sm;
+  }
+  const starDusk = (f) => clamp((f.t + H.wu) / H.wu, 0, 1) * (1 - clamp((f.t - H.hit - 1.2) / .9, 0, 1));
+  function starUnder(g, W) {
+    const V = W.view();
+    for (const f of SHOWS) {
+      g.fillStyle = `rgba(16,5,40,${.55 * starDusk(f)})`; g.fillRect(V.x - 8, V.y - 8, V.w + 16, V.h + 16);
+      if (f.t < 0) { // the call: the ground under the caller cracks into rings of weight that run outward
+        const k = f.t + H.wu; paint(g, (P) => { for (let i = 0; i < 4; i++) { const u = (k * 1.5 + i / 4) % 1; if (k * 1.5 >= i / 4) { ring(P, f.x0, f.y0 + 4, 14 + 150 * u, 7 + 74 * u, u > .6 ? C.deep : C.violet, { w: 2, h: 1 }); ring(P, f.x0, f.y0 + 4, 11 + 150 * u, 6 + 74 * u, C.pale, { dash: 3, turn: k * 2 }); } } });
+      }
+      if (!HITS.width || f.t < 0) continue;
+      if (f.t < H.hit) {
+        const u = f.t / H.hit, rx = hsize(f, 70 + 300 * u * u), ry = round(rx * .56);
+        g.fillStyle = `rgba(20,2,34,${.3 + .34 * u})`; for (let j = -ry; j < ry; j += 4) { const w = round(rx * Math.sqrt(1 - ((j + 2) / ry) ** 2) / 4) * 4; g.fillRect(f.x - w, round((f.y + j) / 2) * 2, w * 2, 4); }
+        const c = clamp((f.t - .2) / 1.3, 0, 1); // the ground splits outward from the middle
+        if (c > 0) { const w = round(640 * (.12 + .88 * c) / 2) * 2, h = round(400 * (.12 + .88 * c) / 2) * 2, sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(HITS, 320 - w / 2, 208 - h / 2 - (208 - 200) * c, w, h, f.x - hsize(f, w), f.y - hsize(f, h), hsize(f, w) * 2, hsize(f, h) * 2); g.imageSmoothingEnabled = sm; }
+        if (f.t > .25) sheet(g, HITS, 1 + Math.floor(f.t * 14) % 4, 5, 640, 400, 320, 208, f.x, f.y, f.size);
+      } else {
+        const a = f.t - H.hit, fade = 1 - clamp((f.t - H.hit - 1.5) / (H.life - H.hit - 1.5), 0, 1);
+        g.globalAlpha = fade; sheet(g, HITS, 0, 5, 640, 400, 320, 208, f.x, f.y, f.size); sheet(g, HITS, 5 + min(9, Math.floor(a / .12)), 5, 640, 400, 320, 208, f.x, f.y, f.size); g.globalAlpha = 1;
+      }
+    }
+  }
+  function starOver(g, W) {
+    const V = W.view(), now = performance.now() / 1000;
+    for (const f of SHOWS) {
+      const close = hypot(f.x0 - W.player.x, f.y0 - W.player.y) < 1500;
+      if (f.t < 0) { // grit and stones leave the ground round the caller, faster and faster
+        const k = f.t + H.wu;
+        if (PEBBLE.width) for (let i = 0; i < 26; i++) { const a = k - rnd(i * 2.3) * .5; if (a < 0) continue; const x = f.x0 + cos(i * 2.4) * (16 + rnd(i) * 80), y = f.y0 + sin(i * 2.4) * (8 + rnd(i) * 44), up = a * a * 130 * (.4 + rnd(i + 5)); g.fillStyle = 'rgba(214,190,255,.7)'; g.fillRect(round(x / 2) * 2, round((y - up) / 2) * 2, 2, min(up, 30)); sheet(g, PEBBLE, i % 4, 6, 32, 32, 16, 16, x, y - up, 1); }
+        continue;
+      }
+      if (f.t < H.hit) {
+        // stones torn off the ground, falling upward toward the star
+        if (PEBBLE.width) for (let i = 0; i < 80; i++) {
+          const born = .15 + rnd(i * 3.1) * 1.4, a = f.t - born; if (a < 0) continue;
+          const x = f.x + hsize(f, (rnd(i) - .5) * 900), y = f.y + hsize(f, (rnd(i + 40) - .5) * 440), up = hsize(f, min(230, a * a * 90 + a * 40)) * (.5 + rnd(i + 9));
+          g.fillStyle = 'rgba(214,190,255,.7)'; g.fillRect(round(x / 2) * 2, round((y - up) / 2) * 2, 2, min(up, 36)); sheet(g, PEBBLE, i % 6, 6, 32, 32, 16, 16, x, y - up, 1);
+        }
+        const u = clamp((f.t - .1) / (H.hit - .1), 0, 1), d = 330 * (1 - u ** 1.6) * 2 * f.size, shake = u > .7 ? (round(now * 30) & 1) * 2 : 0;
+        if (STAR.width) sheet(g, STAR, Math.floor(now * 14) % 6, 3, 464, 448, 144, 304, f.x + d * .62 + shake, f.y - 110 * f.size - d * .78, f.size);
+        if (NAME.width && close && f.t > .3) { // the name slams onto the screen
+          const a = f.t - .3, k = V.w / 1600 < .7 ? .5 : 1, z = k * (1 + 1.2 * clamp(1 - a / .14, 0, 1)), j = a < .3 ? (round(now * 30) & 1) * 4 : 0, x = V.x + V.w / 2 + j, y = V.y + V.h * .72;
+          const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false;
+          for (const n of [Math.floor(now * 12) % 2, 2]) g.drawImage(NAME, 0, n * 200, 800, 200, round((x - 800 * z) / 2) * 2, round((y - 200 * z) / 2) * 2, round(800 * z) * 2, round(200 * z) * 2);
+          g.imageSmoothingEnabled = sm;
+        }
+      } else {
+        const a = f.t - H.hit, fade = 1 - clamp((f.t - H.hit - 1.1) / .9, 0, 1);
+        if (HITS.width && fade > 0) { g.globalAlpha = fade; sheet(g, HITS, 15 + min(9, Math.floor(a / .12)), 5, 640, 400, 320, 208, f.x, f.y, f.size); g.globalAlpha = 1; }
+        if (a > .1 && a < .6) { const q = (a - .1) / .5; bend(g, f, 1 - q, 'quake', { from: max(0, q * 420 - 50), to: q * 420 + 50, push: 34 }); }
+        if (close && a < .16) { // impact frames: the picture in negative, then in hard black and white
+          const c = g.canvas; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.filter = a < .08 ? 'grayscale(1) contrast(4) invert(1)' : 'grayscale(1) contrast(3)'; const z = a < .08 ? 1.1 : 1.04; g.drawImage(c, c.width * (1 - z) / 2, c.height * (1 - z) / 2, c.width * z, c.height * z); g.filter = 'none'; g.globalCompositeOperation = 'multiply'; g.fillStyle = a < .08 ? '#efe4ff' : '#b490ff'; g.fillRect(0, 0, c.width, c.height); g.restore();
+        } else if (close && a < .5) { g.fillStyle = `rgba(250,240,255,${.85 * (1 - (a - .16) / .34)})`; g.fillRect(V.x - 8, V.y - 8, V.w + 16, V.h + 16); }
+      }
+    }
+  }
+  function seeStars(W, dt) {
+    for (const p of [W.player, ...W.mates.values()]) {
+      const m = p.state === 'attack' && p.move && p.move.clip === 'cast:zs_v' && !p.away ? p.move : null, on = !!m;
+      if (on && !p.zsStar) { const f = { ...aimStar(p, W), t: p.t - m.wu, mine: p === W.player, by: p }; SHOWS.push(f); if (hypot(f.x0 - W.player.x, f.y0 - W.player.y) < 1500) { W.noise(1.2, .2, 120); W.tone(40, 1.2, 'sine', .22, 40); W.tone(90, 1.1, 'sawtooth', .05, 200); } }
+      p.zsStar = on;
+    }
+    for (let i = SHOWS.length - 1; i >= 0; i--) {
+      const f = SHOWS[i], was = f.t; f.t += dt; const close = hypot(f.x0 - W.player.x, f.y0 - W.player.y) < 1500;
+      if (f.t < 0 && !(f.by.state === 'attack' && f.by.move && f.by.move.clip === 'cast:zs_v')) { SHOWS.splice(i, 1); continue; } // the call was broken off
+      if (close && was < 0 && f.t >= 0) { W.noise(2.3, .26, 90); W.noise(1.8, .12, 900); W.tone(520, 2.2, 'sawtooth', .06, -440); W.tone(34, 2.2, 'sine', .28, 14); W.shake(8); }
+      if (close && f.t > 0 && f.t < H.hit) W.shake(2 + round(8 * (f.t / H.hit) ** 2));
+      if (close && was < H.hit && f.t >= H.hit) { W.noise(2, .42, 70); W.noise(.8, .3, 500); W.noise(.3, .26, 3800); W.tone(26, 2, 'sine', .4, -8); W.tone(70, .9, 'sawtooth', .12, -45); W.tone(1600, .3, 'square', .04, -1300); W.shake(34); if (f.mine) W.freeze(.18); }
+      if (close && was < H.hit + .5 && f.t >= H.hit + .5) { W.noise(1.2, .24, 160); W.tone(40, 1.1, 'sine', .22, -16); W.shake(16); }
+      if (f.t > H.life) SHOWS.splice(i, 1);
+    }
+  }
+  // the camera draws back over the whole island while the star is in the sky
+  let wide = 1;
+  function zoom(Z, W) {
+    const p = W.player, casting = p.state === 'attack' && p.move && p.move.clip === 'cast:zs_v', big = casting || SHOWS.some((f) => hypot(f.x0 - p.x, f.y0 - p.y) < 1500 && f.t < H.hit + 1.3);
+    wide += max(-.04, min(.05, (big ? H.view : 1) - wide)); Z.v = max(Z.v, round(wide * 32) / 32);
+  }
+
   // The two passives. Gravity's prey: whoever your gravity has hold of takes more. Rooted: stand your ground and you are harder to hurt and to shove
-  const PASSIVE = { prey: 1.12, held: ['zs_sink', 'zs_sky', 'zs_tug', 'zs_flat', 'zs_lift', 'zs_shoved', 'zs_drawn', 'zs_pinned', 'zs_heavy', 'zs_blasted'], after: .5, take: .9, poise: .7, push: .7 };
+  const PASSIVE = { prey: 1.12, held: ['zs_star', 'zs_sink', 'zs_sky', 'zs_tug', 'zs_flat', 'zs_lift', 'zs_shoved', 'zs_drawn', 'zs_pinned', 'zs_heavy', 'zs_blasted'], after: .5, take: .9, poise: .7, push: .7 };
   const rooted = (p) => (p.zsStill || 0) >= PASSIVE.after;
   function deal(t, m) {
-    if (m.zx || m.zw || m.zu || !t.marks || !PASSIVE.held.some((k) => t.marks[k])) return 1; // Jigoku Tabi's own beats do not feed on themselves
+    if (m.zx || m.zw || m.zu || m.zv || !t.marks || !PASSIVE.held.some((k) => t.marks[k])) return 1; // Jigoku Tabi's own beats do not feed on themselves
     t.zsPrey = performance.now(); return PASSIVE.prey;
   }
   const hurt = (e, dmg, poise, p) => (rooted(p) ? { dmg: dmg * PASSIVE.take, poise: poise * PASSIVE.poise } : undefined);
@@ -324,6 +433,12 @@
   }
 
   function hit(t, m, ang, dmg, W) {
+    if (m.zv) {
+      if (t.def && (t.def.figure || t.def.king)) return; // the Admiral and a Sea King only take the weight
+      const F = window.COMBAT.RACE_FLAME[W.player.sprite && W.player.sprite.race], burn = W.player.flame && F && F.on.burn, more = burn ? { burn } : {};
+      if (m.zv === 1) return { k: 'zs_star', time: m.left, v: m.left, ...more };
+      return { k: 'zs_blasted', time: M9.down, v: round(120 * (t.def && t.def.weak ? 1 : .4)) * 100 + round((ang + PI * 2) % (PI * 2) * 100) / 100, ...more };
+    }
     if (m.zu) {
       if (m.zu !== 1 || (t.def && (t.def.figure || t.def.king))) return; // nothing lifts the Admiral or a Sea King
       const F = window.COMBAT.RACE_FLAME[W.player.sprite && W.player.sprite.race], burn = W.player.flame && F && F.on.burn;
@@ -949,7 +1064,7 @@
   }
   function world(W, dt) {
     for (let i = LAND.length - 1; i >= 0; i--) if ((LAND[i].t += dt) >= LAND[i].life) LAND.splice(i, 1);
-    root(W, dt); press(W, dt); falling(W, dt); wells(W, dt); seePits(W, dt); skies(W, dt); seeSkies(W, dt);
+    root(W, dt); press(W, dt); falling(W, dt); wells(W, dt); seePits(W, dt); skies(W, dt); seeSkies(W, dt); stars(W, dt); seeStars(W, dt);
     for (const L of LAND) if (L.n === 9 && !L.boom && L.t >= M9.fall) { L.boom = 1; L.born = performance.now(); if (hypot(L.x - W.player.x, L.y - W.player.y) < 340) { W.noise(1, .3, 90); W.noise(.4, .22, 900); W.noise(.15, .2, 4000); W.tone(40, 1.3, 'sine', .28, -14); W.tone(90, .6, 'sawtooth', .09, -60); W.shake(12); W.noise(1.6, .16, 60); if (L.mine) W.freeze(.1); } }
     for (const L of LAND) if (L.n === 9 && !L.again && L.t >= M9.fall + .64) { L.again = 1; if (hypot(L.x - W.player.x, L.y - W.player.y) < 340) { W.noise(.6, .24, 140); W.noise(.3, .14, 2600); W.tone(46, .8, 'sine', .22, -20); W.shake(9); } } // the second burst
     for (const L of LAND) if (L.n === 9 && !L.boom && hypot(L.x - W.player.x, L.y - W.player.y) < 340) W.shake(1 + round(3 * L.t / M9.fall)); // the ground trembles more the nearer it is
@@ -965,6 +1080,7 @@
     bendAll(g, 'ground'); // then: the island is bent before anything else is drawn on it
     night(g, W, dusk(W));
     for (const f of FLOATS) { airDraw(g, f, 0); if (f.tops) blocksDraw(g, f); }
+    starUnder(g, W);
     for (const f of PITS) pitDraw(g, f, 0); // the pit itself is not darkened: it is the light in the dusk
     const still = [W.player, ...W.mates.values()].filter((p) => p.fruit === 'zushi' && rooted(p));
     if (still.length) paint(g, (P) => { for (const p of still) anchor(P, p); });
@@ -975,8 +1091,8 @@
       for (const e of up) { const q = liftAt(e, e.marks.zs_lift); if (q.u < .84) for (let i = 0; i < 28; i++) { const a = i / 28 * PI * 2 + q.t * 2; if (i % 4 !== 3) B(P, e.x + cos(a) * 15, e.y + sin(a) * 7, 1, 1, i % 4 ? C.violet : C.pale); } } // the ring of ground that has let go of them
     });
   };
-  const over = (g, now, W) => { const pr = W.enemies().filter((e) => e.alive && now - (e.zsPrey || -1e9) < 360); bendAll(g, 'things'); for (const f of PITS) pitDraw(g, f, 1); for (const f of FLOATS) { airDraw(g, f, 1); waves(g, f); flash(g, f, W); } if (pr.length) paint(g, (P) => { for (const e of pr) prey(P, e, now); }); if (LAND.some((l) => l.n === 9 && l.t < 1.9)) paint(g, (P) => { for (const l of LAND) if (l.n === 9) { shower(P, l); descend(P, l); } }); const L = blows(W); if (L.length || LAND.length) paint(g, (P) => { for (const l of LAND) [burst, slide, reel, quake, null, wave, wave, hell, blast][l.n - 1]?.(P, l); for (const q of L) { if (q.u < (q.n === 8 ? 1 : .85)) [gather, drag, lure, raise, tremble, aim, (g, w) => aim(g, w, 1), doom, call][q.n - 1](P, q); if (q.n >= 8) { /* the weight comes from the sky, not from the hand */ } else if (q.n === 6) sweep(P, { ...q, d: 30 }); else if (q.n === 7) { /* the pull has no swing: the blade coming home is the picture */ } else if (q.n === 5) { geyser(P, q); rise(P, q); } else if (q.n === 4) column(P, q); else if (q.n === 3) { inward(P, q); hook(P, q); } else if (q.n === 2) { rush(P, q); sweep(P, q); } else { fall(P, q); arc(P, q); } } }); };
-  const reset = (p) => { FIELDS.length = 0; METEORS.length = 0; WELLS.length = 0; PITS.length = 0; SKIES.length = 0; FLOATS.length = 0; if (p) p.awake = p.awakeCd = 0; }, leave = () => { LAND.length = 0; reset(); };
+  const over = (g, now, W) => { const pr = W.enemies().filter((e) => e.alive && now - (e.zsPrey || -1e9) < 360); bendAll(g, 'things'); for (const f of PITS) pitDraw(g, f, 1); for (const f of FLOATS) { airDraw(g, f, 1); waves(g, f); flash(g, f, W); } starOver(g, W); if (pr.length) paint(g, (P) => { for (const e of pr) prey(P, e, now); }); if (LAND.some((l) => l.n === 9 && l.t < 1.9)) paint(g, (P) => { for (const l of LAND) if (l.n === 9) { shower(P, l); descend(P, l); } }); const L = blows(W); if (L.length || LAND.length) paint(g, (P) => { for (const l of LAND) [burst, slide, reel, quake, null, wave, wave, hell, blast][l.n - 1]?.(P, l); for (const q of L) { if (q.u < (q.n === 8 ? 1 : .85)) [gather, drag, lure, raise, tremble, aim, (g, w) => aim(g, w, 1), doom, call][q.n - 1](P, q); if (q.n >= 8) { /* the weight comes from the sky, not from the hand */ } else if (q.n === 6) sweep(P, { ...q, d: 30 }); else if (q.n === 7) { /* the pull has no swing: the blade coming home is the picture */ } else if (q.n === 5) { geyser(P, q); rise(P, q); } else if (q.n === 4) column(P, q); else if (q.n === 3) { inward(P, q); hook(P, q); } else if (q.n === 2) { rush(P, q); sweep(P, q); } else { fall(P, q); arc(P, q); } } }); };
+  const reset = (p) => { FIELDS.length = 0; METEORS.length = 0; WELLS.length = 0; PITS.length = 0; SKIES.length = 0; FLOATS.length = 0; STARS.length = 0; SHOWS.length = 0; if (p) p.awake = p.awakeCd = 0; }, leave = () => { LAND.length = 0; reset(); };
 
   const gravityBlade = K.move('Gravity Blade', 'Tap: a blade of weight runs along the ground and throws everyone in its line away. Hold: it runs home instead and drags them to you.', 'zs_z', 200, [Z.wu, Z.act, Z.rec], 22, 55, 7, { parts: 'zs_blade', icon: 'fruit_zushi_z', knock: 1 });
   const jigoku = K.move('Jigoku Tabi', 'A circle where everything weighs many times too much: whoever stands in it is pinned flat, struck four times, and stays heavy for a while after.', 'zs_x', 365, [X.wu, X.act, X.rec], 36, 120, 15, { parts: 'zs_tabi', icon: 'fruit_zushi_x', knock: 1 });
@@ -984,10 +1100,12 @@
   const narakuMove = K.move('Naraku', 'The island caves into a spiral pit that drags everyone near down to its heart, wrings them, and drops the whole weight on them.', 'zs_w', 420, [N.wu, N.act, N.rec], 40, 120, 14, { parts: 'zs_naraku', icon: 'fruit_zushi_z', knock: 1 });
   const tenchiMove = K.move('Tenchi Gyakuten', 'Down is up: the island breaks into blocks and everyone on them falls into the sky, then all of it comes crashing back.', 'zs_s', 460, [U.wu, U.act, U.rec], 44, 140, 17, { parts: 'zs_tenchi', icon: 'fruit_zushi_x', knock: 1 });
 
+  const hoshiMove = K.move('Hoshi Otoshi', 'A star is pulled out of the sky and comes down on the whole island. Everyone under it is pressed down, then blown away.', 'zs_v', 750, [H.wu, H.act, H.rec], 60, 130, 60, { parts: 'zs_hoshi', icon: 'fruit_zushi_c', knock: 1 });
+
   K.add({
     id: 'zushi',
     fruit: { name: 'Zushi Zushi no Mi', type: 'Paramecia', rarity: 'legendary', color: '#9a7ae0', dark: '#3b2a72', role: 'Gravity', passive: 'Whoever your gravity holds takes 12% more from you. Stand still and you are rooted: 10% less damage, harder to stagger and to push.', desc: 'A heavy, dark fruit that is hard to lift from the ground. They say whoever eats it decides which way things fall.',
-      moves: [gravityBlade, jigoku, meteorMove], awake: [narakuMove, tenchiMove, meteorMove] },
+      moves: [gravityBlade, jigoku, meteorMove], awake: [narakuMove, tenchiMove, hoshiMove] },
     casts: {
       // M1, first hit, eight drawings: draw back, weightless at the top, over, contact as the wind-up ends, driven down, held there, settle, stance
       zs_m1: [[0, {}], [.35, { r: [0, 0], l: [3, 5], ang: -40, lean: -1, crouch: 2, wide: 2 }], [.68, { r: [-3, -10], l: [7, 0], ang: -120, lean: -3, crouch: 0, wide: 2, hop: 3 }], [.86, { r: [6, -7], l: [4, 3], ang: -65, lean: 1, crouch: 1, wide: 3, hop: 1 }], [1, { r: [12, 2], l: [-3, 5], ang: 15, lean: 5, crouch: 4, wide: 5 }], [1.3, { r: [9, 10], l: [-5, 4], ang: 68, lean: 6, crouch: 6, wide: 5 }], [2.35, { r: [8, 10], l: [-4, 5], ang: 72, lean: 4, crouch: 4, wide: 4 }], [3, {}]],
@@ -1012,6 +1130,9 @@
       // awakened X, eight drawings: crouch, hands low, palms turn up, both arms flung high as the blocks break loose, straining, holding it all up, brought down, stance
       zs_s: [[0, {}], [.3, { r: [8, 9], l: [6, 10], ang: 85, lean: 3, crouch: 10, wide: 8 }], [.62, { r: [9, 4], l: [7, 5], ang: 20, lean: 0, crouch: 8, wide: 8 }], [1, { r: [5, -13], l: [-4, -12], ang: -80, lean: -5, crouch: 0, wide: 7, hop: 5 }], [1.4, { r: [6, -14], l: [-5, -13], ang: -88, lean: -6, crouch: 1, wide: 8, hop: 3 }], [2.2, { r: [5, -12], l: [-4, -12], ang: -90, lean: -4, crouch: 2, wide: 8 }], [2.6, { r: [10, 6], l: [8, 7], ang: 65, lean: 6, crouch: 8, wide: 8 }], [3, {}]],
 
+      // awakened C: look up, the hand rises to the sky, held on tiptoe calling, clenched, dragged down as the wind-up ends, pointed at the island, held, stance
+      zs_v: [[0, {}], [.2, { r: [3, -6], l: [3, 4], ang: -75, lean: -2, crouch: 2, wide: 4 }], [.45, { r: [1, -14], l: [-4, 4], ang: -92, lean: -4, crouch: 0, wide: 5, hop: 3 }], [.82, { r: [0, -15], l: [-5, 3], ang: -102, lean: -5, crouch: 0, wide: 6, hop: 5 }], [1, { r: [12, 4], l: [-5, 4], ang: 40, lean: 6, crouch: 6, wide: 8 }], [1.4, { r: [13, 7], l: [-6, 4], ang: 55, lean: 8, crouch: 9, wide: 8 }], [2.5, { r: [12, 7], l: [-5, 4], ang: 55, lean: 6, crouch: 8, wide: 7 }], [3, {}]],
+
       zs_x: [[0, {}], [.3, { r: [4, 1], l: [5, 2], ang: -65, lean: -1, crouch: 4, wide: 4 }], [.62, { r: [1, -12], l: [3, -11], ang: -92, lean: -3, crouch: 0, wide: 4, hop: 5 }], [.86, { r: [6, -9], l: [6, -8], ang: -40, lean: 0, crouch: 1, wide: 5, hop: 3 }], [1, { r: [13, 4], l: [9, 4], ang: 45, lean: 6, crouch: 5, wide: 8 }], [1.35, { r: [12, 9], l: [9, 9], ang: 75, lean: 7, crouch: 9, wide: 8 }], [2.45, { r: [12, 8], l: [9, 8], ang: 72, lean: 6, crouch: 8, wide: 7 }], [3, {}]],
 
       // C, eight drawings: look up, the hand rises, high over the head, held on tiptoe calling, starts down, points at the mark as the wind-up ends, held, stance
@@ -1022,9 +1143,9 @@
 
       zs_m4: [[0, {}], [.3, { r: [4, 2], l: [6, 3], ang: -50, lean: -1, crouch: 4, wide: 3 }], [.62, { r: [0, -11], l: [3, -10], ang: -100, lean: -3, crouch: 0, wide: 3, hop: 7 }], [.85, { r: [3, -10], l: [5, -9], ang: -70, lean: -1, crouch: 0, wide: 4, hop: 5 }], [1, { r: [10, 8], l: [8, 8], ang: 45, lean: 6, crouch: 6, wide: 7 }], [1.35, { r: [8, 12], l: [6, 12], ang: 80, lean: 7, crouch: 8, wide: 7 }], [2.4, { r: [7, 11], l: [5, 11], ang: 78, lean: 5, crouch: 6, wide: 6 }], [3, {}]],
     },
-    status: { zs_sky: { hold: true, max: 2.4, slow: .4, shape: skyward }, zs_sink: { hold: true, max: 2.4, slow: .4, shape: sunk, tick: slid(1) }, zs_thud: { slow: .6, shape }, zs_tip: { slow: .6, shape: tip }, zs_tug: { slow: .6, shape: yank, tick: drag3 }, zs_flat: { slow: .45, shape: flat }, zs_lift: { hold: true, max: 2, slow: .6, shape: floating, draw: aloft }, zs_shoved: { slow: .5, shape: swept, tick: slid(1), draw: cut }, zs_drawn: { slow: .5, shape: swept, tick: slid(-1), draw: cut }, zs_pinned: { hold: true, max: 2, slow: .45, shape: pinned, draw: held }, zs_heavy: { slow: .45, shape: heavied, draw: weighed }, zs_blasted: { hold: true, max: 2, slow: .5, shape: blasted, tick: slid(1) } },
-    run: { 'cast:zs_z': blade, 'cast:zs_zp': blade, 'cast:zs_x': tabi, 'cast:zs_c': meteor, 'cast:zs_w': naraku, 'cast:zs_s': tenchi }, cast: () => true, sound: () => true,
-    attack, hit, deal, hurt, stat, world, under, over, reset, leave, style: 'Gravity', gear: wake, tick: awakeTick, pack: (p) => [p.awake > 0 ? 1 : 0],
+    status: { zs_star: { hold: true, max: 2.2, slow: .4, shape: crushed }, zs_sky: { hold: true, max: 2.4, slow: .4, shape: skyward }, zs_sink: { hold: true, max: 2.4, slow: .4, shape: sunk, tick: slid(1) }, zs_thud: { slow: .6, shape }, zs_tip: { slow: .6, shape: tip }, zs_tug: { slow: .6, shape: yank, tick: drag3 }, zs_flat: { slow: .45, shape: flat }, zs_lift: { hold: true, max: 2, slow: .6, shape: floating, draw: aloft }, zs_shoved: { slow: .5, shape: swept, tick: slid(1), draw: cut }, zs_drawn: { slow: .5, shape: swept, tick: slid(-1), draw: cut }, zs_pinned: { hold: true, max: 2, slow: .45, shape: pinned, draw: held }, zs_heavy: { slow: .45, shape: heavied, draw: weighed }, zs_blasted: { hold: true, max: 2, slow: .5, shape: blasted, tick: slid(1) } },
+    run: { 'cast:zs_z': blade, 'cast:zs_zp': blade, 'cast:zs_x': tabi, 'cast:zs_c': meteor, 'cast:zs_w': naraku, 'cast:zs_s': tenchi, 'cast:zs_v': hoshi }, cast: () => true, sound: () => true,
+    attack, hit, deal, hurt, stat, world, under, over, zoom, reset, leave, style: 'Gravity', gear: wake, tick: awakeTick, pack: (p) => [p.awake > 0 ? 1 : 0],
     hud: (p, F, W) => { const max = (F.mast || window.COMBAT.MASTERY).xp.length; return W.mastery() < max && !(p.awake > 0) ? '' : `<small class="gh">${p.awake > 0 ? `<b>Awakened ${Math.ceil(p.awake)}s</b>` : p.awakeCd > 0 ? `Awakening in ${Math.ceil(p.awakeCd)}s` : 'Form key: Awakening'}</small>`; },
     hudKey: (p) => `${Math.ceil(p.awake || 0)}.${Math.ceil(p.awakeCd || 0)}`, // names that start with fruit_ are shown as written: on the fruit c and d are its own two purples (dark purple outline, not black); in the move bar k is the fruit's colour
     icons: {
