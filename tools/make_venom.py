@@ -191,4 +191,117 @@ def pool():
         frames.append(img)
     sheet(frames, 2, 'doku-pool.png')
 
-ball(); splash(); pool()
+# ---------- the tidal wave (move 2): side on (it runs to the right; mirrored for the left), coming at you, and going away ----------
+def poly(p):
+    from PIL import ImageDraw
+    S = 4; im = Image.new('L', (FW*S, FH*S), 0); ImageDraw.Draw(im).polygon([(x*S, y*S) for x, y in p], fill=255); return np.array(im.resize((FW, FH), Image.BOX)) >= 120
+def smooth(P, n=12):
+    out = []
+    for i in range(len(P)):
+        p0, p1, p2, p3 = [np.array(P[(i+k-1) % len(P)], float) for k in range(4)]
+        for t in np.linspace(0, 1, n, endpoint=False):
+            out.append(tuple(.5*((2*p1)+(-p0+p2)*t+(2*p0-5*p1+4*p2-p3)*t*t+(-p0+3*p1-3*p2+p3)*t**3)))
+    return out
+# rise, roll, crash: how high it stands, how far the lip has curled, how much is gone, the clock of its ripples
+STAGES = [(.25, .1, 0, 0), (.5, .3, 0, .1), (.75, .6, 0, .2), (.94, .85, 0, .3)] + [(1+.04*math.sin(i/8*math.tau), 1, 0, i/8) for i in range(8)] + [(.86, 1.25, 0, .15), (.64, 1.45, 0, .3), (.45, 1.5, .1, .45), (.3, 1.5, .35, .6), (.18, 1.5, .62, .75), (.1, 1.5, .85, .9)]
+def side():
+    size(272, 208); gx, gy = 128, 164; frames = []
+    for i, (hk, curl, gone, ph) in enumerate(STAGES):
+        img = blank(); r = random.Random(8); hk *= .82
+        shadow = np.hypot((xx-gx-6)/100, (yy-gy-2)/34) < 1; paint(img, shadow, (10, 0, 24), .4*(1-gone))
+        def profile(ox, oy, k, tone, seed):  # one slice of the wall, seen side on: the back slope, the crest, the lip that hangs over
+            X = lambda u: gx+ox+u*k; Y = lambda v: gy+oy-v*hk*k
+            c = min(1, curl); f = max(0, curl-1)*44
+            pts = [(-70, 2), (-54, 14), (-40, 34), (-26, 68), (2, 96), (38, 106), (70, 96), (88+f, 74), (86+f, 52-f*.5), (74+f, 40-f*.6), (70+f*.6, 54-f*.5), (58, 68), (40, 72), (24, 62), (18, 46), (26, 28), (46, 12), (84+f, 4), (96+f, -4), (20, -10), (-60, -6)]
+            if c < 1:  # before the lip has come over it is only a swelling back
+                flat = [(-70, 2), (-54, 12), (-40, 26), (-20, 52), (6, 78), (30, 96), (46, 100), (54, 94), (58, 84), (56, 76), (52, 74), (48, 72), (40, 68), (34, 60), (34, 46), (42, 28), (60, 12), (84, 4), (96, -4), (20, -10), (-60, -6)]
+                pts = [(a[0]*(1-c)+b[0]*c, a[1]*(1-c)+b[1]*c) for a, b in zip(flat, pts)]
+            wob = lambda u, v, j: (u+math.sin(ph*math.tau+j*1.7)*2, v+math.sin(ph*math.tau*2+j*2.3)*3*(v > 8))
+            P = smooth([(X(u), Y(v)) for u, v in (wob(u, v, j) for j, (u, v) in enumerate(pts))], 10)
+            m = poly(P)
+            rad = np.hypot(xx-X(40), yy-Y(44)); ang = np.arctan2(yy-Y(44), xx-X(40))
+            flow = np.sin(rad*.6+fbm(16, 4)*7+ang*1.2-ph*math.tau*2)*1.5+np.sin(rad*.23-ang*5+fbm(9, 8)*5+ph*math.tau)*1.1
+            shade(img, m, 17*k, 1.6, seed, flow=flow, tone=tone)
+            if c > .5 and hk > .5:  # the hollow under the lip
+                deep = poly(smooth([(X(u), Y(v)) for u, v in [(22, 30), (20, 50), (30, 66), (46, 72), (64, 64), (56, 62), (42, 60), (32, 50), (34, 36), (52, 18), (34, 12)]], 8)) & m
+                paint(img, deep, (16, 0, 44), .55)
+            return P, X, Y
+        profile(-24, -36, .74, -2.2, 21)  # the far end of the wall, then the middle of it, then the near end
+        profile(-13, -17, .88, -1.1, 16)
+        P, X, Y = profile(0, 6, 1.0, 0, 11)
+        for j, (u, v) in enumerate([(30, 104), (48, 106), (66, 100), (80, 88), (90, 70), (88, 54)]):  # heavy tongues off the lip
+            if curl < .5: break
+            f = max(0, curl-1)*44; px, py = X(u+f*(u > 70)), Y(v-f*.4*(u > 70)); l = (10+(j*7) % 13)*(.6+.4*((ph*2+j*.37) % 1))
+            t = line_mask([(px, py), (px+4, py+l*.5), (px+5, py+l)], 4.4, 1.2) | disc(px+5, py+l, 2.6); shade(img, t, 4, .3, 30+j, tone=1.2)
+            drop(img, px+6, py+l+9+((ph*3+j*.3) % 1)*16, 1.6, .1, 1, j == 3)
+        for j in range(0, len(P)//2+10, 3):  # foam of bubbles along its back and crest
+            x, y = P[j]; br = r.uniform(1.4, 4.6)*(1+.3*math.sin(ph*math.tau+j))
+            if r.random() < .55 and y < gy-14: bubble(img, x+r.uniform(-4, 3), y+r.uniform(-4, 3), br)
+        churn = np.zeros((FH, FW), bool)  # where it meets the ground it boils
+        for j in range(30):
+            x = gx+r.uniform(-70, 104+max(0, curl-1)*40); y = gy+r.uniform(-8, 14); br = r.uniform(3, 8); churn |= disc(x+math.sin(ph*math.tau+j)*3, y, br)
+            if j % 2 == 0: churn |= line_mask([(x, y), (x+r.uniform(-2, 10), y-r.uniform(8, 24)*(.4+((ph+j*.13) % 1)))], 3, .7)
+        shade(img, churn, 7, 1.4, 14, tone=.5)
+        for j in range(46):  # spray off the crest
+            u = (ph+r.random()) % 1; x0, y0 = X(r.uniform(-6, 84)), Y(r.uniform(84, 106)); vx, vy = r.uniform(-34, 52), r.uniform(-42, -6)
+            x, y = x0+vx*u, y0+vy*u+52*u*u
+            if 6 < x < FW-6 and 6 < y < FH-6 and curl > .4: drop(img, x, y, r.uniform(.7, 2.4)*(1-u*.4), vx, vy+104*u, r.random() < .1)
+        melt(img, gone, 3); frames.append(img)
+    sheet(frames, 4, 'doku-wave-side.png')
+
+def face(front):  # the wall seen head on: coming at you (the lip hangs toward you) or going away (its smooth back)
+    size(304, 184); gx, gy = 152, 142; frames = []
+    for i, (hk, curl, gone, ph) in enumerate(STAGES):
+        img = blank(); r = random.Random(18)
+        paint(img, np.hypot((xx-gx)/136, (yy-gy-6)/30) < 1, (10, 0, 24), .4*(1-gone))
+        H = 92*hk
+        top = []
+        for k in range(17):
+            u = k/16*2-1; h = H*(1-u**4*.72)*(1+.05*math.sin(u*6+ph*math.tau)+.025*math.sin(u*13-ph*math.tau*2))
+            top.append((gx+u*130, gy-h+u*u*18))
+        base = [(gx+u*136, gy+(1-u*u)*(16 if front else 10)) for u in np.linspace(1, -1, 9)]
+        m = poly(smooth(top+base, 8))
+        flow = np.sin((xx-gx)*.36*(1-.18*np.clip((yy-gy+H)/max(1, H), 0, 1))+fbm(14, 4)*6)*2.0+np.sin((yy-gy)*.34+fbm(9, 8)*5+(-ph if front else ph)*math.tau*2)*.9
+        shade(img, m, 22, 1.7, 41 if front else 43, flow=flow, tone=0 if front else -.4)
+        lip = np.zeros((FH, FW), bool)
+        for k in range(len(top)-1): lip |= line_mask([top[k], top[k+1]], 7*min(1, hk+.2), 7*min(1, hk+.2))
+        if front and hk > .4:
+            hollow = m & poly([(x, y+9) for x, y in top]+[(x, y+9+30*hk*curl*(1-((x-gx)/150)**2)) for x, y in reversed(top)])
+            paint(img, hollow, (16, 0, 44), .5)
+        if hk > .3:  # the crest rolls over: one thick tube along the top, ribbed as it turns
+            for k in range(len(top)-1): lip |= line_mask([(top[k][0], top[k][1]+4), (top[k+1][0], top[k+1][1]+4)], 11*hk*min(1.2, curl+.3), 11*hk*min(1.2, curl+.3))
+        ribs = np.sin((xx+(yy-gy)*1.6*np.sign(xx-gx))*.55-ph*math.tau*2)*1.3
+        shade(img, lip, 12, .8, 47, flow=ribs, tone=.9 if front else .1)
+        for k in range(1, 16):  # tongues off the lip: long toward you, short seen from behind
+            x, y = top[k]; l = ((20+(k*11) % 34) if front else (4+(k*5) % 9))*min(1.3, curl)*hk*(.7+.3*((ph*2+k*.37) % 1))
+            if l < 3: continue
+            t = line_mask([(x, y+2), (x+1, y+l)], 4.6, 1.2) | disc(x+1, y+l, 2.8); shade(img, t, 4, .3, 60+k, tone=1.1)
+            if k % 2: drop(img, x+1, y+l+8+((ph*3+k*.3) % 1)*18, 1.6, 0, 1, k == 7)
+        for k in range(46):
+            x, y = top[r.randrange(17)]; br = r.uniform(1.4, 4.8)*(1+.3*math.sin(ph*math.tau+k))
+            if hk > .35: bubble(img, x+r.uniform(-8, 8), y+r.uniform(-5, 9), br)
+        churn = np.zeros((FH, FW), bool)
+        for j in range(38):
+            u = r.uniform(-1, 1); x = gx+u*134; y = gy+(1-u*u)*(14 if front else 9)+r.uniform(-5, 6); br = r.uniform(3, 8); churn |= disc(x, y+math.sin(ph*math.tau+j)*2, br)
+            if j % 2 == 0: churn |= line_mask([(x, y), (x+u*9, y-r.uniform(7, 22)*(.4+((ph+j*.13) % 1)))], 3, .7)
+        shade(img, churn, 7, 1.4, 14, tone=.5)
+        for j in range(56):
+            u = (ph+r.random()) % 1; k = r.randrange(17); x0, y0 = top[k]; vx, vy = r.uniform(-30, 30)+(x0-gx)*.25, r.uniform(-48, -8)
+            x, y = x0+vx*u, y0+vy*u+58*u*u
+            if 6 < x < FW-6 and 6 < y < FH-6 and curl > .4: drop(img, x, y, r.uniform(.7, 2.4)*(1-u*.4), vx, vy+116*u, r.random() < .1)
+        melt(img, gone, 3); frames.append(img)
+    sheet(frames, 4, 'doku-wave-front.png' if front else 'doku-wave-back.png')
+
+def puddles():  # what the wave leaves along its way: 6 shapes of puddle
+    size(112, 64); frames = []
+    for i in range(6):
+        img = blank(); r = random.Random(100+i); cx, cy = 56, 32
+        q = np.hypot((xx-cx)/44, (yy-cy)/22)+(fbm(12, 100+i*3)-.5)*.75
+        burnt = (q < 1.16) & (q >= 1); paint(img, burnt & (noise(3, 3, 6+i)+DITH*.6 > .35), (24, 12, 20), .85); paint(img, burnt & (noise(2, 2, 7+i) > .77), (150, 200, 60), .75)
+        shade(img, q < 1, 5, .9, 3+i, flow=np.sin(q*19+fbm(9, 5+i)*9)*(q < .85), tone=-.7)
+        for j in range(5):
+            t = r.uniform(0, 6.28); d = math.sqrt(r.random())*.7; bubble(img, cx+math.cos(t)*40*d, cy+math.sin(t)*19*d, r.uniform(1.6, 4))
+        frames.append(img)
+    sheet(frames, 2, 'doku-puddle.png')
+
+ball(); splash(); pool(); side(); face(True); face(False); puddles()

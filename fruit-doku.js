@@ -582,7 +582,7 @@
     if (p.state !== 'attack' || !p.move) return false;
     if (clip === 'cast:doku_hydra') return arm(ctx, p, s, o, fx);
     if (clip === 'cast:doku_ball') return thrower(ctx, p, s, o, fx);
-    if (clip === 'cast:doku_demon' || clip === 'cast:doku_meteor') return caller(ctx, p, s, o, fx);
+    if (clip === 'cast:doku_demon' || clip === 'cast:doku_meteor' || clip === 'cast:doku_wave') return caller(ctx, p, s, o, fx);
     const armed = !bareKind(p.wb.kind), n = armed ? stepOfWeapon(p, clip) : nOf(clip); if (n < 0 || (armed && !K.armed(p, W.player))) return false;
     const m = p.move, t = p.t, hit = t - m.wu, dir = o.dir, X = Math.round(p.x), Y = Math.round(p.y);
     const fine = armed && !window.CHUNK ? steel(s, o) : null, look = armed ? s : { ...s, weapon: 'unarmed', stow: bareKind(s.weapon) ? s.stow : s.weapon }, { R, L, hand } = painted(look, o), big = R.big || 1;
@@ -754,23 +754,86 @@
     g.globalAlpha = was;
   }
 
+  // ---------- X awakened, Doku Tsunami: a wall of venom rears up in front of the caller, rolls over everyone in its way and crashes. It leaves the ground poisoned ----------
+  // start = how far ahead it rears up · go = how far it rolls · rise, roll, crash = seconds · wide = half its width · puddle: how long one lies, how often it eats
+  const DW = { dmg: 460, sweep: .8, stag: 110, start: 40, go: 330, rise: .26, roll: 1.05, crash: .55, wide: 92, drag: 46, ticks: 4, every: .5, lie: 2.6 };
+  const WAVES = [];
+  const SIDE = pic(); SIDE.src = 'fx/doku-wave-side.png';
+  const TOWARD = pic(); TOWARD.src = 'fx/doku-wave-front.png';
+  const AWAY = pic(); AWAY.src = 'fx/doku-wave-back.png';
+  const PUD = pic(); PUD.src = 'fx/doku-puddle.png';
+  casts.doku_wave = [[0, {}], [.5, { r: [-6, 8], l: [-5, 8], lean: -3, crouch: 7, wide: 6 }], [1, { r: [-4, 10], l: [-3, 10], lean: -5, crouch: 9, wide: 7 }], [1.25, { r: [10, -10], l: [8, -10], lean: 3, crouch: 1, wide: 7, hop: 4 }], [1.8, { r: [13, -5], l: [12, -5], lean: 8, crouch: 3, wide: 8 }], [2.4, { r: [11, -3], l: [10, -3], lean: 6, crouch: 3, wide: 7 }], [3, {}]];
+  const tsunami = K.move('Doku Tsunami', 'A great wave of venom rears up, rolls over everyone in front of you and crashes down, leaving the ground poisoned.', 'doku_wave', DW.dmg, [.4, .5, .4], 44, DW.stag, 16, { short: 'Tsunami' });
+  function waveCast(c, m, mine, W) {
+    const cs = Math.cos(c.a), sn = Math.sin(c.a);
+    WAVES.push({ x0: c.x, y0: c.y, a: c.a, cs, sn, m, mine, t: 0, done: new Set(), pud: [], next: 0, n: 0, crashed: 0 });
+    if (near(c, W)) { W.shake(8); W.noise(1.4, .18, 500); W.noise(.8, .12, 1400); W.tone(60, 1.1, 'sawtooth', .09, 40); }
+  }
+  // how far along it is, and where its foot stands
+  const waveD = (q) => DW.start + DW.go * Math.max(0, Math.min(1.08, (q.t - DW.rise * .5) / (DW.rise * .5 + DW.roll)));
+  const waveXY = (q, d = waveD(q)) => ({ x: q.x0 + q.cs * d, y: q.y0 + q.sn * d });
+  function waves(W, dt) {
+    for (let n = WAVES.length - 1; n >= 0; n--) {
+      const q = WAVES[n]; q.t += dt; const d = waveD(q), end = DW.rise + DW.roll;
+      const strike = (t, share, stag, knock, kind) => W.damage(t, { ...q.m, atk: Math.round((q.m.atk || 0) * share), m: 1, lunge: 0, type: 'fruit', fruit: 'doku', clip: 'cast:doku_wave', vm: kind, stag, knock }, q.a);
+      if (q.t < end + DW.crash * .5) for (const t of W.targets()) {
+        const dx = t.x - q.x0, dy = t.y - q.y0, along = dx * q.cs + dy * q.sn, off = Math.abs(dy * q.cs - dx * q.sn);
+        if (q.done.has(t) || along < -4 || along > d + DW.drag + t.r || off > DW.wide + t.r || !W.clear(q.x0, q.y0, t.x, t.y)) continue;
+        q.done.add(t); if (q.mine) strike(t, DW.sweep, q.m.stag, DW.drag, 1); if (near(q, W)) { W.shake(5); W.noise(.14, .14, 900); }
+      }
+      // puddles left behind it, one every few steps
+      const step = 44, at = DW.start + q.pud.length * step;
+      if (at < d - 20 && q.pud.length < 8 && q.t < end) { const i = q.pud.length, side = (rnd(q.x0 + i * 3.7) - .5) * 80, p = waveXY(q, at); q.pud.push({ x: even(p.x - q.sn * side), y: even(p.y + q.cs * side * .6), t: q.t, v: (i * 5) % 6 }); }
+      if (!q.crashed && q.t >= end) {
+        q.crashed = 1; const p = waveXY(q); W.smash(p.x, p.y, 90, 2);
+        for (let i = 0; i < 5; i++) { const side = (i - 2) * 44; q.pud.push({ x: even(p.x - q.sn * side + q.cs * (28 - Math.abs(i - 2) * 14)), y: even(p.y + q.cs * side * .6 + q.sn * (28 - Math.abs(i - 2) * 14)), t: q.t, v: (i + 2) % 6 }); }
+        if (near(p, W)) { W.shake(14); W.noise(.25, .28, 2200); W.noise(1.2, .2, 320); W.tone(55, .8, 'sine', .2, -18); }
+      }
+      // whoever stands in what it left is eaten away
+      if (q.n < DW.ticks && q.t >= .9 + q.n * DW.every) { q.n++; if (q.mine) for (const t of W.targets()) if (q.pud.some((p) => Math.hypot((t.x - p.x) / (46 + (t.r || 8)), (t.y - p.y) / (24 + (t.r || 8))) <= 1)) strike(t, (1 - DW.sweep) / DW.ticks, 0, 0, 2); }
+      if (q.t > end + DW.lie + .6) WAVES.splice(n, 1);
+    }
+  }
+  function puddlesDraw(g, q) {
+    const was = g.globalAlpha, over = DW.rise + DW.roll + DW.lie;
+    for (const p of q.pud) { g.globalAlpha = was * Math.min(1, (q.t - p.t) * 5, Math.max(0, (over - q.t) / .6)); sheet(g, PUD, p.v, 2, 112, 64, 56, 32, p.x, p.y); }
+    g.globalAlpha = was;
+  }
+  // which way it is seen: side on (mirrored going left), coming at you, or going away
+  function waveDraw(g, q) {
+    const end = DW.rise + DW.roll, a = q.t - end; if (a > DW.crash) return;
+    const f = q.t < DW.rise ? Math.floor(q.t / DW.rise * 4) : a < 0 ? 4 + Math.floor((q.t - DW.rise) * 14) % 8 : 12 + Math.min(5, Math.floor(a / DW.crash * 6)), p = waveXY(q);
+    if (Math.abs(q.cs) >= Math.abs(q.sn) * .9) { g.save(); g.translate(even(p.x), even(p.y)); if (q.cs < 0) g.scale(-1, 1); sheet(g, SIDE, f, 4, 272, 208, 150, 164, 0, 0); g.restore(); }
+    else if (q.sn > 0) sheet(g, TOWARD, f, 4, 304, 184, 152, 142, p.x, p.y);
+    else sheet(g, AWAY, f, 4, 304, 184, 152, 142, p.x, p.y);
+  }
+  function waveBlast(g, q, W) {
+    const a = q.t - DW.rise - DW.roll; if (a < 0 || a > .6) return;
+    const p = waveXY(q), was = g.globalAlpha;
+    if (near(p, W) && a < .06) { const V = W.view(); g.fillStyle = 'rgba(240,220,255,.7)'; g.fillRect(V.x - 8, V.y - 8, V.w + 16, V.h + 16); }
+    for (let i = 0; i < 40; i++) { const u = a * (1.2 + rnd(i * 2.9)); if (u > .7) continue; const an = q.a + (rnd(i * 5.3) - .5) * 3.4, v = 90 + rnd(i) * 190; bead(g, p.x + Math.cos(an) * v * u, p.y + Math.sin(an) * v * u * .6 - 4 * (30 + rnd(i + 7) * 60) * (u / .7) * (1 - u / .7), (i % 7 ? 6 : 10) * (1 - u), i % 9 === 0 ? '#a6ee52' : i % 3 ? H.m : H.l, H.k); }
+    if (near(p, W)) { const u = a / .45; if (u < 1) bend(g, p.x, p.y, Math.max(1, 20 + u * 220 - 30), 50 + u * 220, 12 * (1 - u)); }
+    g.globalAlpha = was;
+  }
+
   K.add({
     id: 'doku',
     fruit: {
-      name: 'Doku Doku no Mi', type: 'Paramecia', rarity: 'epic', color: '#c867e6', dark: '#3d0f5c', role: 'Venom and area denial', moves: [hydra, chloro, demon], awake: [meteor, chloro, demon],
+      name: 'Doku Doku no Mi', type: 'Paramecia', rarity: 'epic', color: '#c867e6', dark: '#3d0f5c', role: 'Venom and area denial', moves: [hydra, chloro, demon], awake: [meteor, tsunami, demon],
       passive: 'Your blows poison. Poison can’t hurt you, and whoever stays close to you is poisoned.', desc: 'A dark purple fruit that sweats something you should not touch.',
     },
     icons: { fruit_doku: window.PX && window.PX.ICONS.fruit },
     casts,
     status: { doku_venom: { light: true, max: POISON.time, draw: venomed, tick: (W, e, dt, mark) => { mark.acc = (mark.acc || 0) + dt; if (mark.acc >= POISON.tick) { mark.acc -= POISON.tick; W.drain(e, mark.v * POISON.tick, mark.by, C.l); } } } },
-    cast: (F, move, c, mine, W) => { if (move.cast === 'doku_hydra') hydraCast(c, move, mine, W); else if (move.cast === 'doku_ball') ballCast(c, move, mine, W); else if (move.cast === 'doku_demon') demonCast(c, move, mine, W); else if (move.cast === 'doku_meteor') meteorCast(c, move, mine, W); else return false; return true; },
+    cast: (F, move, c, mine, W) => { if (move.cast === 'doku_hydra') hydraCast(c, move, mine, W); else if (move.cast === 'doku_ball') ballCast(c, move, mine, W); else if (move.cast === 'doku_demon') demonCast(c, move, mine, W); else if (move.cast === 'doku_wave') waveCast(c, move, mine, W); else if (move.cast === 'doku_meteor') meteorCast(c, move, mine, W); else return false; return true; },
     sound: () => true,
-    world: (W, dt) => { hydras(W, dt); balls(W, dt); demons(W, dt); meteors(W, dt); },
+    world: (W, dt) => { hydras(W, dt); balls(W, dt); demons(W, dt); meteors(W, dt); waves(W, dt); },
     fine: (ctx) => { for (const q of DEMONS) fiend(ctx, q); },
     things: (add, ctx) => { for (const q of HYDRAS) add(Math.sin(q.a) < -.5 ? q.y - 1 : q.y + Math.max(0, Math.sin(q.a)) * Z.far * reachAt(q.t) + 6, () => dragonDraw(ctx, q), q);
       for (const q of DEMONS) { for (const c of q.spouts) add(c.y + 2, () => column(ctx, q, c), c); }
       for (const b of BALLS) add(ballAt(b).y + 4, () => ballDraw(ctx, b), b);
       for (const q of METEORS) { add(q.y - DB.ry * .7, () => splash(ctx, q, MBACK), q); add(q.y + DB.ry * .7, () => splash(ctx, q, MFRONT), q); }
+      for (const q of WAVES) add(waveXY(q).y + 24, () => waveDraw(ctx, q), q);
       for (const q of CLOUDS) { add(q.y - CL.cloud * .55, () => cloudDraw(ctx, q, false), q); add(q.y + CL.cloud * .5, () => cloudDraw(ctx, q, true), q); } },
     // bare hands: the four strikes of the fruit. A weapon keeps its own combo, numbers and reach, soaked in venom
     attack: (kind, p) => { if (kind !== 'light' || !bareKind(p.wb.kind)) return null; const n = p.combo % M1.length; return { cast: 'doku' + (n + 1), mv: M1[n] }; },
@@ -792,9 +855,9 @@
     },
     net: (from, e, d, W) => { if (e !== 'spark' || !d) return; const q = { x: Math.round(W.num(d.x, 0, 1e5)), y: Math.round(W.num(d.y, 0, 1e5)), n: W.num(d.n, 0, 3) | 0 }; if (spark(q, W) && W.keeps() && from) W.send('doku', 'spark', q); },
     body,
-    under: (ctx, now, W) => { for (const q of METEORS) lake(ctx, q); for (const [, q] of W.crew()) if (q.fruit === 'doku' && q.state !== 'dead') fumes(ctx, q, now); for (const q of DEMONS) flood(ctx, q); for (let i = FX.length - 1; i >= 0; i--) if (now - FX[i].t0 > LIFE[FX[i].kind]) FX.splice(i, 1); for (const q of FX) if (q.kind === 'pool') pool(ctx, q, Math.max(0, now - q.t0) / LIFE.pool, q.venom); else if (q.kind === 'trail') trail(ctx, q, Math.max(0, now - q.t0) / LIFE.trail); },
-    over: (ctx, now, W) => { for (const q of METEORS) { ballOver(ctx, q); blast(ctx, q, W); } for (const q of FX) if (q.kind === 'boom') boom(ctx, q, Math.max(0, now - q.t0) / LIFE.boom); else if (q.kind === 'crest') crest(ctx, q, Math.max(0, now - q.t0) / LIFE.crest); else if (q.kind === 'hit') { const k = Math.max(0, now - q.t0) / LIFE.hit; if (k < 1) splat(ctx, q, k); } },
-    leave: () => { NEAR.clear(); FX.length = 0; HYDRAS.length = 0; BALLS.length = 0; CLOUDS.length = 0; DEMONS.length = 0; METEORS.length = 0; },
-    reset: (p) => { if (p) p.awake = p.awakeCd = 0; METEORS.length = 0; NEAR.clear(); FX.length = 0; HYDRAS.length = 0; BALLS.length = 0; CLOUDS.length = 0; DEMONS.length = 0; },
+    under: (ctx, now, W) => { for (const q of WAVES) puddlesDraw(ctx, q); for (const q of METEORS) lake(ctx, q); for (const [, q] of W.crew()) if (q.fruit === 'doku' && q.state !== 'dead') fumes(ctx, q, now); for (const q of DEMONS) flood(ctx, q); for (let i = FX.length - 1; i >= 0; i--) if (now - FX[i].t0 > LIFE[FX[i].kind]) FX.splice(i, 1); for (const q of FX) if (q.kind === 'pool') pool(ctx, q, Math.max(0, now - q.t0) / LIFE.pool, q.venom); else if (q.kind === 'trail') trail(ctx, q, Math.max(0, now - q.t0) / LIFE.trail); },
+    over: (ctx, now, W) => { for (const q of METEORS) { ballOver(ctx, q); blast(ctx, q, W); } for (const q of WAVES) waveBlast(ctx, q, W); for (const q of FX) if (q.kind === 'boom') boom(ctx, q, Math.max(0, now - q.t0) / LIFE.boom); else if (q.kind === 'crest') crest(ctx, q, Math.max(0, now - q.t0) / LIFE.crest); else if (q.kind === 'hit') { const k = Math.max(0, now - q.t0) / LIFE.hit; if (k < 1) splat(ctx, q, k); } },
+    leave: () => { NEAR.clear(); FX.length = 0; HYDRAS.length = 0; BALLS.length = 0; CLOUDS.length = 0; DEMONS.length = 0; METEORS.length = 0; WAVES.length = 0; },
+    reset: (p) => { if (p) p.awake = p.awakeCd = 0; METEORS.length = 0; WAVES.length = 0; NEAR.clear(); FX.length = 0; HYDRAS.length = 0; BALLS.length = 0; CLOUDS.length = 0; DEMONS.length = 0; },
   });
 })();
