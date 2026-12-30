@@ -569,7 +569,7 @@
     if (gone <= 0) { star(g, root[0], root[1], 5); for (const [at] of GOD.stabs) { const a = after - at; if (a < 0 || a > .1) continue; for (const mk of marks) { const x = mk[0], y = mk[1] - 8; star(g, x, y, 11); for (let j = 0; j < 7; j++) { const b = j * .9 + at * 20, r0 = 6 + a * 160, r1 = r0 + 14 * (1 - a * 8); hair(g, x + cos(b) * r0, y + sin(b) * r0 * .7, x + cos(b) * r1, y + sin(b) * r1 * .7); } } } }
   }
   // awake: fine threads stir out of the ground round your feet
-  const awakeSeen = (q, me) => (q === me ? q.awake > 0 : q.fruit === 'ito' && Array.isArray(q.fk) && !!q.fk[4]);
+  const awakeSeen = (q, me) => q.fruit === 'ito' && (q === me ? q.awake > 0 : Array.isArray(q.fk) && !!q.fk[4]); // p.awake is every fruit's: ask for the fruit first, also for yourself
   function stir(g, q, now) {
     const t = now / 1000; for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + t * .5, r = 22 + 12 * rnd(i), x = q.x + cos(a) * r, y = q.y + sin(a) * r * .5, up = 14 + 22 * (.5 + .5 * sin(t * 3 + i * 2.1)), lean = sin(t * 2 + i) * 8; hair(g, q.x + cos(a) * 7, q.y + sin(a) * 3.5, x, y, C.pink); hair(g, x, y, x + lean, y - up, C.pale); dot(g, x + lean, y - up, C.white); }
   }
