@@ -590,9 +590,12 @@
     if (mvd.parts === 'escape') p.dodgedBy = null;
     p.state = 'attack'; p.t = 0; p.move = { ...mvd, uid: ++blowSeq, type: kind, clip, ranged: ranged || mvd.kind === 'shot', fired: false }; p.hitSet = new Set(); p.hitN = 0; p.buffer = null;
     if (kind === 'light' && !['neko:lunge', 'neko:air', 'hyb:leapclaw', 'hyb:air', 'hyb:airx', 'quake:ram', 'quake:drop'].includes(clip) && p.move.lunge) p.move.step = stepOf(p.move); // M1 only takes a small step
+    const fam = perk(3) && FAMILIES.mastery.finisher[famId()], since = p.comboT;
     if (kind === 'light' && !['neko:lunge', 'hyb:leapclaw', 'hyb:air', 'hyb:airx', 'quake:ram', 'quake:drop'].includes(clip)) { p.combo++; p.comboT = 0; }
+    // a gun has no combo to finish: it is shots fired one soon after another that are counted
+    if (second) p.volley = 0; else if (kind === 'light') p.volley = since < ((fam && fam.gap) || 0) ? (p.volley || 0) + 1 : 1;
     // the second finisher stays open through the last cut of the combo and `within` seconds after it; anything else closes it
-    const F = perk(3) && FAMILIES.mastery.finisher[famId()]; p.finT = F && kind === 'light' && p.combo > 0 && p.combo % set.light.length === 0 ? moveTotal(mvd) + F.within : 0;
+    p.finT = fam && kind === 'light' && (fam.after ? p.volley >= fam.after : p.combo > 0 && p.combo % set.light.length === 0) ? moveTotal(mvd) + fam.within : 0;
     if (kind !== 'light') p.combo = 0;
     return true;
   }
@@ -2689,10 +2692,10 @@
   // =============== HUD ===============
   const hpEl = $('#hp'), stEl = $('#st');
   function fitCanvas() { const s = Math.max(1, Math.min(innerWidth / 640, innerHeight / 360)); cv.style.width = 640 * s + 'px'; cv.style.height = 360 * s + 'px'; } // the same size on the page, however far the view has drawn back
-  // a kit's zoom hook asks for a wider view (1 = as always, 2.5 = the most: all of Dawn Island). Only on Dawn Island: the other places paint for the ordinary view
+  // a kit's zoom hook asks for a wider view (1 = as always, 2.5 = all of Dawn Island, 3.7 = the most: the Ope finisher's ROOM round the whole island). Only on Dawn Island: the other places paint for the ordinary view
   function viewSize() {
     const Z = { v: 1 }; if (PLACE.id === 'dawn') FK.each('zoom', Z, KW);
-    const k = Math.max(1, Math.min(2.5, Z.v)), w = Math.round(320 * k) * 2, h = Math.round(180 * k) * 2; if (w === VW && h === VH) return;
+    const k = Math.max(1, Math.min(3.7, Z.v)), w = Math.round(320 * k) * 2, h = Math.round(180 * k) * 2; if (w === VW && h === VH) return;
     VW = w; VH = h; cv.width = w; cv.height = h; over.width = w; over.height = h; ov.imageSmoothingEnabled = false; overUsed = false; LIGHT.clear(); // the screen-wide lights are painted again at the new size
   }
   const fitUi = () => document.documentElement.style.setProperty('--z', clamp(Math.min(innerWidth / 1280, innerHeight / 720), .5, 3).toFixed(3)); addEventListener('resize', () => { fitCanvas(); fitUi(); }); fitCanvas(); fitUi();

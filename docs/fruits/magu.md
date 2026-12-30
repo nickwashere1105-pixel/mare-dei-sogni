@@ -15,3 +15,14 @@ Same day 19:58Z, Nick: cooler punch, bigger shower. Punch: rocks and fire column
 20:07Z: Nick approved the big meteor shower. Dai Funka again ("make it cooler"): black armament fist with crimson lightning, ground fissures, red sky, the view draws back 1.4 times (`zoom`, Dawn Island only). Shown to Nick, waiting. Headless frame time 8 ms typical, about 25 worst.
 
 20:15Z: Dai Funka approved (no fireball on the volcano). 20:16Z: drop turned on; not published yet.
+
+## Awakening (being built one move at a time, Nick 2026-12-30)
+- Form key at full mastery: 20 s awake, then 60 s of rest. Z changes; X and C stay as they are until their awakened moves are built.
+- Z, **Splitting Earth** (look picked by Nick): 420 damage, 40 stamina, 120 stagger, 12 s. The ground splits 262 px ahead, takes everyone 36 px to each side (55% of the damage), lava bursts up in turn and a great geyser ends it (86 px, 55%). Fountains, rocks, smoke and lava lumps: `fx/magu-fissure.png`, painted by `tools/make_fissure.py`. The lava river and lakes are worked out in the game, dot by dot (`ground()` in `fruit-magu.js`). Test: `tools/test_magu_awake.js`.
+- **Not to be published until all three awakened moves are built.**
+
+### X awake: Volcanic Eruptions (Nick's own description)
+Up to 5 volcanoes push up under the closest enemies (spread 150 px apart, within 300), erupt one after another and throw lumps of magma high into the sky that rain back down; enemies no volcano reaches get the rain aimed at them. Damage shares: rising .3, eruption .4, each falling lump .1 (at most 3 per enemy). The ground cracks open round and between them (`cracks()` in fruit-magu.js), heaved turf slabs ring each foot, with dust rings, crater light, ash and violet volcanic lightning. Cones are row 6 of fx/magu-fissure.png (`volcano()` in tools/make_fissure.py, a height field). The caster sends the volcano spots in `c.l`, so a friend sees the same ones.
+
+### C awake: Daikazan (Nick's pick "Great Volcano" and Nick's description)
+The whole island erupts from beneath: cracks race out from the pirate, a mountain (fx/magu-mountain.png) and 8 vents break out, magma covers the land and sinks whatever stands on it (strips drawn over props), fires burn across it, winding chasms and new black rock reshape the coast, then it all cools black and fades (6.8 s). Name lettering: fx/magu-daikazan.png (`title()` in tools/make_fissure.py, `TITLE_FONT=` a Noto Sans JP 900 file). Reach 960 on Dawn Island (all of it), 430 elsewhere. Damage shares: quake .15, eruption .45, four burns of .1. The map itself is not changed. Zoom only applies on Dawn Island (as for Frozen World). The magma is put together once a picture at 20 a second (`compose`), then cut into rows: keep it that way, clipping every row was 6 times slower.

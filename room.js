@@ -140,7 +140,7 @@ window.ROOM = (() => {
   // an orbit leaning around the body: only its far half (back) or its near half. from, to = 0-1 along the ring
   function orbit(g, x, y, rx, ry, lean, back, from, to, c) { const n = ceil(rx * 7); g.fillStyle = c; let X = 1e9, Y = 1e9; for (let i = 0; i < n; i++) { const u = i / n; if (((u - from) % 1 + 1) % 1 > to) continue; const a = u * TAU, d = sin(a); if ((d < 0) !== !!back) continue; const a1 = round(x + cos(a) * rx), b1 = round(y + d * ry + cos(a) * lean); if (a1 === X && b1 === Y) continue; X = a1; Y = b1; g.fillRect(a1, b1, 1, 1); } }
   function under(g, p, now, V, far) {
-    if (p.room) p.room.far = far; const q = p.room, T = now / 1000, m = p.state === 'attack' && p.move, x = round(p.x), y = round(p.y), S = tall(p);
+    if (p.room) p.room.far = far; const q = p.room && p.room.hide > now ? null : p.room, T = now / 1000, m = p.state === 'attack' && p.move, x = round(p.x), y = round(p.y), S = tall(p);
     if (m && m.clip === 'cast:roomon' && p.t < m.wu) { const k = p.t / m.wu, e = 1 - (1 - k) ** 2; // the first signs: a circle draws itself on the ground, two orbits close around the body
       g.fillStyle = 'rgba(20,52,160,.2)'; for (let j = -10; j <= 10; j++) { const w = round(sqrt(max(0, 1 - (j / 10.5) ** 2)) * 24 * e * S); if (w) g.fillRect(x - w, y + j, w * 2, 1); } orbit(g, x, y, 24 * S, 24 * CFG.FLAT * S, 0, 1, T * .6, e, HEX.blue); orbit(g, x, y, 24 * S, 24 * CFG.FLAT * S, 0, 0, T * .6, e, HEX.sky); if (k > .25) { const f = (k - .25) / .75; orbit(g, x, y - 20 * S, 17 * S, 5 * S, 5, 1, -T * 1.3, f * .8, HEX.blue); orbit(g, x, y - 26 * S, 15 * S, 4 * S, -6, 1, T * 1.7, f * .7, HEX.blue); } }
     if (!q || q.k === 'wait') return; const r = nearest(size(q)), [X, Y] = spot(p, q, r); if (!sees(X, Y, r + 170, V)) return; const s = r, a0 = g.globalAlpha, gx = q.x, gy = q.y; VIEW = V;
@@ -160,12 +160,13 @@ window.ROOM = (() => {
   const youthOf = (q) => (q.k === 'open' ? clamp(1 - q.t / 1.25, 0, 1) : 0), ebbOf = (q) => (q.k === 'close' ? clamp(q.t / CFG.pull, 0, 1) : 0);
   // everybody's spheres, over everything that stands on the ground. L = the pirates, me = the one who is playing
   function over(g, L, now, V, me) {
-    let ready = false; for (const p of L) { const q = p.room; if (!q || q.k === 'wait') continue; const r = nearest(size(q)); if (r <= 60) continue; const [X, Y] = spot(p, q, r); if (!sees(X, Y, r + 12, V)) continue;
+    let ready = false; for (const p of L) { const q = p.room; if (!q || q.k === 'wait' || q.hide > now) continue; const r = nearest(size(q)); if (r <= 60) continue; const [X, Y] = spot(p, q, r); if (!sees(X, Y, r + 12, V)) continue;
       if (!ready) { if (!COPY || COPY.width !== V[2] || COPY.height !== V[3]) { COPY = document.createElement('canvas'); COPY.width = V[2]; COPY.height = V[3]; copy = COPY.getContext('2d', { alpha: false }); } copy.drawImage(g.canvas, 0, 0); ready = true; } bend(g, X, Y, r, V, now / 1000, q.k === 'close' ? 1.9 * (1 - ebbOf(q)) + (q.t > CFG.pull ? 3 : 0) : 1.9 + 4.5 * youthOf(q), q, p !== me); }
     for (const p of L) sphere(g, p, now, V, p !== me);
   }
   function sphere(g, p, now, V, low) {
-    const q = p.room, T = now / 1000; if (!q || q.k === 'wait') return; const r = nearest(size(q)), [X, Y] = spot(p, q, r); if (!sees(X, Y, r + 170, V)) return; const s = r, S = shell(s), a0 = g.globalAlpha; VIEW = V;
+    const q = p.room, T = now / 1000; if (!q || q.k === 'wait' || q.hide > now) return; // hidden while it is grown over the island (fruit-ope.js, World Piercer)
+    const r = nearest(size(q)), [X, Y] = spot(p, q, r); if (!sees(X, Y, r + 170, V)) return; const s = r, S = shell(s), a0 = g.globalAlpha; VIEW = V;
     const youth = youthOf(q), ebb = ebbOf(q), lit = 1 + youth * .7 - ebb * .35, fold = q.k === 'close' && q.t > CFG.pull;
     // repainted for every picture while it changes size, about twenty-four times a second while it stands: the camera moves in every picture anyway
     const seenTop = clamp(V[1] - Y + C0, 0, N), seenLow = clamp(V[1] + V[3] - Y + C0, 0, N);
