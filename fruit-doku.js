@@ -816,66 +816,97 @@
     g.globalAlpha = was;
   }
 
-  // ---------- C awakened, Doku Toge Jigoku: venom floods the island from your feet and bursts up as thorns, all of it at once, then the thorns fly apart ----------
-  // flood = the venom runs out · rise = the thorns burst, outward from you · burst = they fly apart · life = all gone · reach = the whole of Dawn Island · away = how far elsewhere · view = how far the camera draws back
-  const DT = { dmg: 760, first: .72, stag: 130, wu: 1, flood: .1, rise: .85, spread: .75, burst: 3.1, life: 4.9, reach: 1400, away: 300, view: 2.5, rx: 540, ry: 344 };
+  // ---------- C awakened, Doku Kyojin: the demon of the third move, as big as the island. It floods the island, stands up out of the middle of it and slams down ----------
+  // flood = the venom runs out, and takes its first bite · rise = it takes shape · rear = it draws back · slam = the blow · sink = it goes back into its flood · life = all gone
+  const DT = { dmg: 760, first: .25, stag: 130, wu: 1, flood: .1, reachAll: 1, rise: .45, roar: 1.5, rear: 2.4, slam: 2.75, again: .65, blows: 3, sink: 4.65, life: 6.3, reach: 1400, away: 300, view: 2.5 };
   const FIELDS = [];
-  const THORN = pic(); THORN.src = 'fx/doku-thorns.png';
+  // the sheets: 18 frames of the demon, three across, each standing on the middle of its foot (tools/make_venom.py)
+  const GIANT = pic(); GIANT.src = 'fx/doku-giant.png';
+  const GIANT_S = pic(); GIANT_S.src = 'fx/doku-giant-small.png';
+  const BIG = { w: 449, h: 393 }, SMALL = { w: 232, h: 203 };
+  const SLAM = pic(); SLAM.src = 'fx/doku-slam.png';
   const SEA = pic(); SEA.src = 'fx/doku-sea.png';
   const NAME = pic(); NAME.src = 'fx/doku-name.png';
-  casts.doku_toge = [[0, {}], [.35, { r: [2, -10], l: [2, -10], lean: -3, crouch: 2, wide: 5, hop: 2 }], [.7, { r: [0, -15], l: [0, -15], lean: -7, crouch: 0, wide: 7, hop: 8 }], [1, { r: [11, 11], l: [9, 11], lean: 8, crouch: 11, wide: 9 }], [1.5, { r: [11, 11], l: [9, 11], lean: 8, crouch: 11, wide: 9 }], [2.3, { r: [1, -14], l: [1, -14], lean: -4, crouch: 2, wide: 8, hop: 3 }], [2.7, { r: [7, 4], l: [6, 4], lean: 1, crouch: 2, wide: 5 }], [3, {}]];
-  const thornfield = K.move('Doku Toge Jigoku', 'Venom runs out from your feet over the whole island and bursts up as a field of thorns. Then every thorn flies apart.', 'doku_toge', DT.dmg, [DT.wu, .6, .6], 60, DT.stag, 60, { short: 'Toge' });
+  casts.doku_toge = [[0, {}], [.35, { r: [3, -6], l: [3, -6], lean: -2, crouch: 3, wide: 5 }], [.7, { r: [0, -15], l: [0, -15], lean: -7, crouch: 0, wide: 7, hop: 6 }], [1, { r: [0, -15], l: [0, -15], lean: -7, crouch: 1, wide: 7 }], [1.6, { r: [1, -13], l: [1, -13], lean: -5, crouch: 2, wide: 7 }], [2.2, { r: [10, 10], l: [10, 10], lean: 7, crouch: 9, wide: 9 }], [2.7, { r: [6, 5], l: [4, 5], lean: 2, crouch: 2, wide: 4 }], [3, {}]];
+  const thornfield = K.move('Doku Kyojin', 'Your venom demon, as big as the island, rises out of a flood of venom and slams down on everything.', 'doku_toge', DT.dmg, [DT.wu, .6, .6], 60, DT.stag, 60, { short: 'Giant' });
   function fieldCast(c, m, mine, W) {
-    const P = W.place(), dawn = !!P && P.id === 'dawn', TS = window.PLACES.TS, size = dawn ? 1 : .45;
-    const f = { x: even(dawn ? P.w * TS / 2 : c.x + Math.cos(c.a) * 130), y: even(dawn ? P.h * TS / 2 : c.y + Math.sin(c.a) * 90), x0: c.x, y0: c.y, dawn, size, m, mine, t: 0, got: new Set(), ended: 0, thorns: [] };
-    const rx = DT.rx * size, ry = DT.ry * size, far = Math.hypot(rx, ry) + Math.hypot(f.x - f.x0, f.y - f.y0);
-    for (let gy = -6; gy <= 6; gy++) for (let gx = -8; gx <= 8; gx++) {
-      const i = (gx + 10) * 31 + gy + 7, x = f.x + gx * 70 + (gy & 1) * 34 + (rnd(i * 1.3) - .5) * 36, y = f.y + gy * 60 + (rnd(i * 2.9) - .5) * 28, d = Math.hypot((x - f.x) / rx, (y - f.y) / ry), from = Math.hypot(x - c.x, y - c.y);
-      if (d > .96 || from < 46) continue;
-      const big = d + (rnd(i * 5.7) - .5) * .5;
-      f.thorns.push({ x: even(x), y: even(y), v: big < .3 ? 0 : big < .6 ? 1 : big < .85 ? 2 : 3, at: DT.rise + DT.spread * Math.min(1, from / far) + rnd(i * 7.3) * .07, out: DT.burst + rnd(i * 4.4) * .16 });
-    }
-    FIELDS.push(f);
-    if (near(c, W)) { W.shake(8); W.noise(1.2, .16, 300); W.tone(45, 1.2, 'sawtooth', .14, 30); }
+    const P = W.place(), dawn = !!P && P.id === 'dawn', TS = window.PLACES.TS, size = dawn ? 1 : .45, left = Math.cos(c.a) < -.01;
+    const x = even(dawn ? P.w * TS / 2 : c.x + Math.cos(c.a) * 120), y = even(dawn ? P.h * TS / 2 : c.y + Math.sin(c.a) * 60);
+    FIELDS.push({ x, y, gx: even(x + (dawn ? (left ? 90 : -90) : 0)), gy: even(y + (dawn ? 340 : 60)), left, x0: c.x, y0: c.y, dawn, size, m, mine, t: 0, got: new Set(), ended: 0 });
+    if (near(c, W)) { W.shake(8); W.noise(1.4, .16, 300); W.tone(45, 1.4, 'sawtooth', .14, 30); }
   }
   const inField = (W, f, t) => Math.hypot(t.x - f.x0, t.y - f.y0) - (t.r || 8) <= (f.dawn ? DT.reach : DT.away) && (f.dawn || W.clear(f.x0, f.y0, t.x, t.y));
   function fields(W, dt) {
     for (let n = FIELDS.length - 1; n >= 0; n--) {
       const f = FIELDS[n], was = f.t; f.t += dt;
       const strike = (t, share, stag, knock) => W.damage(t, { ...f.m, atk: Math.round((f.m.atk || 0) * share), m: 1, lunge: 0, type: 'fruit', fruit: 'doku', clip: 'cast:doku_toge', vm: 1, stag, knock }, Math.atan2(t.y - f.y0, t.x - f.x0));
-      // each enemy is run through as the wave of thorns reaches it
-      if (f.mine && f.t >= DT.rise && f.ended < 1) { const far = Math.hypot(DT.rx, DT.ry) * f.size + 200; for (const t of W.targets()) if (!f.got.has(t) && inField(W, f, t) && f.t >= DT.rise + DT.spread * Math.min(1, Math.hypot(t.x - f.x0, t.y - f.y0) / far)) { f.got.add(t); strike(t, DT.first, f.m.stag, 6); } }
-      if (was < DT.rise && f.t >= DT.rise) { W.smash(f.x0, f.y0, 160 * f.size, 2); if (near(f, W)) { W.shake(18); W.noise(.3, .3, 2800); W.noise(1.1, .24, 420); W.tone(50, .9, 'sine', .25, -18); W.tone(520, .5, 'square', .04, -300); } }
-      if (f.ended < 1 && f.t >= DT.burst) { f.ended = 1; if (f.mine) for (const t of W.targets()) if (f.got.has(t) || inField(W, f, t)) strike(t, 1 - DT.first, 0, 60); if (near(f, W)) { W.shake(14); W.noise(.5, .26, 3400); W.noise(.8, .18, 700); W.tone(70, .7, 'sawtooth', .12, -30); } }
+      // the flood bites each enemy as it reaches it
+      if (f.mine && f.t >= DT.flood && !f.ended) { const k = Math.min(1, (f.t - DT.flood) / (DT.reachAll - DT.flood)); for (const t of W.targets()) if (!f.got.has(t) && inField(W, f, t) && (k >= 1 || Math.hypot(t.x - f.x0, t.y - f.y0) <= k * k * 1300 * f.size)) { f.got.add(t); strike(t, DT.first, 0, 0); } }
+      if (was < DT.rise && f.t >= DT.rise && near(f, W)) { W.shake(12); W.noise(1.2, .2, 200); W.tone(38, 1.2, 'sine', .22, 10); }
+      if (was < DT.roar && f.t >= DT.roar && near(f, W)) { W.shake(14); W.noise(.9, .24, 520); W.tone(70, .9, 'sawtooth', .16, -25); W.tone(104, .8, 'square', .06, -40); }
+      // three blows, one after the other
+      if (f.ended < DT.blows && f.t >= DT.slam + f.ended * DT.again) { f.ended++; if (f.mine) for (const t of W.targets()) if (f.got.has(t) || inField(W, f, t)) strike(t, (1 - DT.first) / DT.blows, f.m.stag, 30); W.smash(f.gx, f.gy, 200 * f.size, 2); if (near(f, W)) { W.shake(24); W.noise(.3, .32, 2800); W.noise(1.4, .26, 380); W.tone(46, 1.2, 'sine', .27, -16); W.tone(120, .6, 'sawtooth', .1, -70); } }
       if (f.t > DT.life) FIELDS.splice(n, 1);
     }
+  }
+  // which blow it is on, and how long ago that blow landed
+  const blow = (t) => { const i = Math.max(0, Math.min(DT.blows - 1, Math.floor((t - DT.slam + .06) / DT.again))); return { i, a: t - DT.slam - i * DT.again, last: i === DT.blows - 1 }; };
+  // its weight: it stretches up before each blow and comes down flat and wide on it
+  function heft(t) {
+    if (t > DT.rear && t < DT.slam - .06) { const u = (t - DT.rear) / (DT.slam - .06 - DT.rear); return [1 - .05 * u, 1 + .09 * u]; }
+    if (t < DT.slam - .06 || t >= DT.sink) return [1, 1];
+    const b = blow(t);
+    if (b.a < 0) return [.95, 1.09];
+    if (b.a < .3) { const k = Math.exp(-b.a * 9) * Math.cos(b.a * 24); return [1 + .2 * k, 1 - .24 * k]; }
+    if (b.last) return [1 + Math.sin(t * 11) * .015, 1 - Math.sin(t * 11) * .025];
+    const u = Math.min(1, (b.a - .3) / (DT.again - .36)); return [1 - .05 * u, 1 + .09 * u];
+  }
+  // the demon: it comes up out of the flood, breathes, rears back, strikes, and goes down again
+  function giantDraw(g, f) {
+    const t = f.t, img = f.dawn ? GIANT : GIANT_S, S = f.dawn ? BIG : SMALL; if (t < DT.rise || !img.width) return;
+    let n, up = 1;
+    if (t < DT.roar) { const u = (t - DT.rise) / (DT.roar - DT.rise); n = Math.min(7, Math.floor(u * 8)); up = 1 - (1 - Math.min(1, u * 1.5)) ** 2; }
+    else if (t < DT.rear) n = [8, 9, 10, 11][Math.floor((t - DT.roar) * 9) % 4];
+    else if (t < DT.slam - .06) n = 12 + Math.min(2, Math.floor((t - DT.rear) / (DT.slam - .06 - DT.rear) * 3));
+    else if (t < DT.sink) { const b = blow(t); n = b.a < .27 ? 15 + Math.min(2, Math.floor((b.a + .06) / .09)) : b.last ? [17, 16][Math.floor(t * 7) % 2] : 12 + Math.min(2, Math.floor((b.a - .27) / (DT.again - .33) * 3)); }
+    else { const u = Math.min(1, (t - DT.sink) / (DT.life - .5 - DT.sink)); n = Math.max(0, 7 - Math.floor(u * 8)); up = 1 - u * u; }
+    if (up <= .02) return;
+    const h = Math.round(S.h * up), breathe = t > DT.roar && t < DT.rear ? Math.round(Math.sin(t * 9)) * 2 : 0, shudder = t > DT.roar && t < DT.roar + .5 || t > DT.slam && t < DT.sink && blow(t).a < .25 ? (Math.floor(t * 30) & 1) * 4 - 2 : 0, sm = g.imageSmoothingEnabled;
+    g.save(); g.imageSmoothingEnabled = false; g.translate(f.gx + shudder, f.gy); const [sx, sy] = heft(t); g.scale(f.left ? -sx : sx, sy);
+    g.drawImage(img, (n % 3) * S.w, Math.floor(n / 3) * S.h, S.w, h, -S.w, -h * 2 + breathe, S.w * 2, h * 2); g.restore(); g.imageSmoothingEnabled = sm;
+    // venom boils where it stands
+    const wide = S.w * .8 * Math.min(1, up * 1.4);
+    for (let i = 0; i < 26; i++) { const u = (t * 1.3 + rnd(i * 3.1)) % 1, x = f.gx + (rnd(i * 7.7) - .5) * wide * 2, y = f.gy + (rnd(i * 2.3) - .5) * 30 * f.size; bead(g, x, y - Math.sin(u * Math.PI) * (20 + rnd(i) * 60) * f.size, (8 + rnd(i + 4) * 12) * f.size * (1 - u * .6), i % 5 === 0 ? '#ff9aa8' : i % 2 ? '#c6314a' : '#8c0052', '#24001a'); }
+  }
+  // the ring of venom each blow throws out: its far half goes behind the demon, its near half in front
+  function slamDraw(g, f, near) {
+    if (f.t < DT.slam || !SLAM.width) return; const n = Math.floor(Math.max(0, blow(f.t).a) / .07); if (n > 9) return;
+    const k = f.dawn ? 1 : .5, w = even(1280 * k), h = even(800 * k), sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false;
+    const from = near ? 220 : 0, tall = near ? 180 : 220;
+    g.drawImage(SLAM, (n % 2) * 640, Math.floor(n / 2) * 400 + from, 640, tall, f.gx + (f.left ? -90 : 90) * f.size - w / 2, f.gy - 130 * f.size - h * .55 + from / 400 * h, w, tall / 400 * h); g.imageSmoothingEnabled = sm;
   }
   // the lake that runs out from the caller's feet and covers the island
   function seaUnder(g, f, W) {
     const dusk = Math.min(1, f.t / .5) * Math.min(1, Math.max(0, (DT.life - f.t) / .9)); // the sky goes dark
-    if (Math.hypot(f.x0 - W.player.x, f.y0 - W.player.y) < 1500) { const V = W.view(); g.fillStyle = `rgba(20,4,40,${.42 * dusk})`; g.fillRect(V.x - 8, V.y - 8, V.w + 16, V.h + 16); }
+    if (Math.hypot(f.x0 - W.player.x, f.y0 - W.player.y) < 1500) { const V = W.view(); g.fillStyle = `rgba(34,0,22,${.46 * dusk})`; g.fillRect(V.x - 8, V.y - 8, V.w + 16, V.h + 16); }
     if (!SEA.width) return;
-    const k = Math.min(1, Math.max(0, (f.t - DT.flood) / (DT.rise - DT.flood + .3))); if (k <= 0) return;
+    const k = Math.min(1, Math.max(0, (f.t - DT.flood) / (DT.reachAll - DT.flood))); if (k <= 0) return;
     const fade = Math.min(1, Math.max(0, (DT.life - f.t) / .9)), r = 40 + k * k * 1300 * f.size, was = g.globalAlpha, sm = g.imageSmoothingEnabled;
     g.save(); g.beginPath(); g.ellipse(f.x0, f.y0, r, r * .62, 0, 0, 6.3); g.clip(); g.globalAlpha = was * fade; g.imageSmoothingEnabled = false;
     const w = even(1200 * f.size), h = even(800 * f.size); g.drawImage(SEA, 0, (Math.floor(f.t * 6) % 3) * 400, 600, 400, f.x - w / 2, f.y - h / 2, w, h); g.restore(); g.imageSmoothingEnabled = sm;
-    if (k < 1) hoop(g, f.x0, f.y0, r, r * .62, H.l, 0, 6.3, 6, H.k);
-  }
-  function thornDraw(g, f, q) {
-    const a = f.t - q.at; if (a < 0) return;
-    const b = f.t - q.out, n = b >= 0 ? 8 + Math.floor(b / .09) : a < .2 ? Math.floor(a / .05) : 4 + Math.floor(f.t * 7 + q.x) % 4;
-    if (n < 13) sheet(g, THORN, q.v * 13 + n, 13, 72, 144, 36, 128, q.x, q.y);
+    if (k < 1) hoop(g, f.x0, f.y0, r, r * .62, '#c6314a', 0, 6.3, 6, '#24001a');
   }
   // the flashes, the rings over the ground, and the name, huge, the way a card shows it
   function fieldOver(g, f, W) {
     const V = W.view(), close = Math.hypot(f.x0 - W.player.x, f.y0 - W.player.y) < 1500; if (!close) return;
-    for (const [at, dur] of [[DT.rise, .14], [DT.burst, .12]]) { const a = f.t - at; if (a >= 0 && a < dur) { g.fillStyle = a < dur / 2 ? 'rgba(255,240,255,.92)' : 'rgba(150,60,230,.55)'; g.fillRect(V.x - 8, V.y - 8, V.w + 16, V.h + 16); } }
+    for (const [at, dur] of [[DT.roar, .1], [DT.slam, .16], [DT.slam + DT.again, .08], [DT.slam + DT.again * 2, .12]]) { const a = f.t - at; if (a >= 0 && a < dur) { g.fillStyle = a < dur / 2 ? 'rgba(255,240,240,.92)' : 'rgba(198,30,70,.55)'; g.fillRect(V.x - 8, V.y - 8, V.w + 16, V.h + 16); } }
     const was = g.globalAlpha;
-    for (const at of [DT.rise + .05, DT.burst + .05]) { const u = f.t - at; if (u <= 0 || u > .8) continue; const rx = 60 + u * 900 * f.size; g.globalAlpha = was * (1 - u / .8); hoop(g, f.x0, f.y0, rx, rx * .56, u < .2 ? '#fff0ff' : H.l, 0, 6.3, 8, H.k); const r = 20 + u * 420; if (u < .5) bend(g, f.x0, f.y0, Math.max(1, r - 40), r + 40, 16 * (1 - u * 2)); }
+    for (const [at, much] of [[DT.roar, .6], [DT.slam + .05, 1], [DT.slam + DT.again, .8], [DT.slam + DT.again * 2, 1]]) { const u = f.t - at; if (u <= 0 || u > .8) continue; const rx = 60 + u * 900 * f.size * much; g.globalAlpha = was * (1 - u / .8); hoop(g, f.gx, f.gy, rx, rx * .56, u < .2 ? '#fff0f0' : '#c6314a', 0, 6.3, 8, '#24001a'); const r = 20 + u * 420; if (u < .5) bend(g, f.gx, f.gy, Math.max(1, r - 40), r + 40, 18 * much * (1 - u * 2)); }
+    stones(g, { x: f.gx, y: f.gy, t: f.t - DT.slam + DB.hit });
     g.globalAlpha = was;
-    const a = f.t - .25; if (NAME.width && a > 0 && a < 2.1) {
+    const a = f.t - DT.roar + .2; if (NAME.width && a > 0 && a < 1.5) {
       const k = V.w / 1600 < .7 ? .5 : 1, z = k * (1 + 1.2 * Math.max(0, 1 - a / .14)), j = a < .3 ? (Math.floor(f.t * 30) & 1) * 4 : 0, x = V.x + V.w / 2 + j, y = V.y + V.h * .76, sm = g.imageSmoothingEnabled;
-      g.imageSmoothingEnabled = false; g.globalAlpha = was * Math.min(1, (2.1 - a) / .25);
+      g.imageSmoothingEnabled = false; g.globalAlpha = was * Math.min(1, (1.5 - a) / .25);
       for (const n of [Math.floor(f.t * 12) % 2, 2]) g.drawImage(NAME, 0, n * 200, 800, 200, even(x - 800 * z), even(y - 200 * z), even(1600 * z), even(400 * z));
       g.globalAlpha = was; g.imageSmoothingEnabled = sm;
     }
@@ -904,7 +935,7 @@
       for (const q of DEMONS) { for (const c of q.spouts) add(c.y + 2, () => column(ctx, q, c), c); }
       for (const b of BALLS) add(ballAt(b).y + 4, () => ballDraw(ctx, b), b);
       for (const q of METEORS) { add(q.y - DB.ry * .7, () => splash(ctx, q, MBACK), q); add(q.y + DB.ry * .7, () => splash(ctx, q, MFRONT), q); }
-      for (const f of FIELDS) for (const q of f.thorns) if (f.t >= q.at) add(q.y + 4, () => thornDraw(ctx, f, q), q);
+      for (const f of FIELDS) { add(f.gy, () => giantDraw(ctx, f), f); add(f.gy - 2, () => slamDraw(ctx, f, false), f); add(f.gy + 90 * f.size, () => slamDraw(ctx, f, true), f); }
       for (const q of WAVES) add(waveXY(q).y + 24, () => waveDraw(ctx, q), q);
       for (const q of CLOUDS) { add(q.y - CL.cloud * .55, () => cloudDraw(ctx, q, false), q); add(q.y + CL.cloud * .5, () => cloudDraw(ctx, q, true), q); } },
     // bare hands: the four strikes of the fruit. A weapon keeps its own combo, numbers and reach, soaked in venom

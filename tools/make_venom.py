@@ -304,57 +304,81 @@ def puddles():  # what the wave leaves along its way: 6 shapes of puddle
         frames.append(img)
     sheet(frames, 2, 'doku-puddle.png')
 
-# ---------- move 3, the thorn field: thorns of venom that burst out of the whole island, the lake they stand in, and the name ----------
-def curve(pts, n=14): return [tuple((1-t)**2*np.array(pts[0])+2*(1-t)*t*np.array(pts[1])+t*t*np.array(pts[2])) for t in np.linspace(0, 1, n)]
-def thorns():  # 4 thorns (rows), each 13 frames: 4 bursting up, 4 standing, 5 flying apart
-    size(72, 144); bx, by = 36, 128; frames = []
-    for v, (H, lean, w) in enumerate([(104, 9, 13), (82, -12, 12), (62, 6, 10.5), (44, -7, 9)]):
-        for f in range(13):
-            img = blank(); r = random.Random(40+v); grow = [.22, .62, 1.12, .97][f] if f < 4 else 1.0; ph = ((f-4) % 4)/4
-            h, ww = H*grow, w*(1.15 if f < 2 else 1)
-            P = curve([(bx, by), (bx+lean*.2, by-h*.62), (bx+lean*grow, by-h)], 16)
-            m = line_mask(P, ww, .7) | line_mask([(bx-w*1.5, by+1), (bx+w*1.5, by+1)], w*.5, w*.5)
-            for j in (-1, 1):  # smaller points round its foot
-                m |= line_mask(curve([(bx+j*w*.8, by+1), (bx+j*w*1.4, by-h*.14), (bx+j*w*2.2, by-h*r.uniform(.2, .3))], 8), w*.42, .6)
-            st = np.sin((yy-by)*.22+(xx-bx)*.5+fbm(8, 3+v)*5-ph*math.tau)*.9
-            if f < 8:
-                shade(img, m, ww, .7, 5+v, flow=st, tone=.1)
-                if 4 <= f:  # it sweats
-                    y = by-h*.66+((ph+v*.3) % 1)*h*.5; drop(img, bx+lean*.3+w*.7, y, 1.6, 0, 1, v == 1)
-                if f == 2:
-                    for j in range(9):
-                        a = math.pi*(1+j/8); drop(img, bx+math.cos(a)*w*2.6, by+math.sin(a)*w*2.2, r.uniform(1, 2.4), math.cos(a), math.sin(a), j % 4 == 0)
-            else:
-                k = (f-7)/5  # pieces of it thrown apart, going to drops
-                for i in range(7):
-                    y0, y1 = by-h*(i+1)/7, by-h*i/7; cut = yy-(xx-bx)*(.5 if i % 2 else -.35)+(fbm(6, 70+v)-.5)*14; piece = m & (cut >= y0) & (cut < y1)
-                    dx, dy = int((1 if i % 2 else -1)*k*(8+i*2.4)), int(-k*(10+i*5)+k*k*(30-i*2))
-                    if i < 2: dx, dy = int(dx*.3), int(k*6)
-                    moved = ndimage.shift(piece.astype(float), (dy, dx), order=0) > .5
-                    moved = ndimage.binary_erosion(moved, iterations=max(1, int(k*3))) if k > .25 else moved
-                    shade(img, moved, max(2, ww*(1-k*.5)), .7, 5+v, flow=st, tone=.6)
-                for j in range(26):
-                    a = r.uniform(0, 6.28); d = r.uniform(6, 34)*k; y = by-h*r.uniform(.05, .95)
-                    x, yd = bx+lean*.4+math.cos(a)*d, y+math.sin(a)*d+k*k*24
-                    if 3 < x < FW-3 and 3 < yd < FH-3: drop(img, x, yd, r.uniform(.8, 2.4)*(1-k*.6), math.cos(a), math.sin(a)+k*2, j % 8 == 0)
-            frames.append(img)
-    sheet(frames, 13, 'doku-thorns.png')
+# ---------- move 3, the giant: Nick's own demon (doku-demon.png, the picture of the normal third move), as big as the island ----------
+V = [(58, 0, 52), (82, 0, 74), (140, 0, 82), (198, 49, 74), (255, 154, 168)]  # the demon's own colours
+EDGE = (24, 0, 22)
+FRAMES = [(0, 0, 61, 118, 32), (62, 0, 62, 120, 29), (125, 0, 64, 120, 30), (190, 0, 70, 95, 34), (261, 0, 77, 85, 33), (339, 0, 87, 90, 36), (427, 0, 109, 106, 55), (537, 0, 120, 110, 55), (658, 0, 158, 140, 56), (817, 0, 158, 139, 56), (0, 141, 157, 139, 58), (158, 141, 156, 140, 55), (315, 141, 150, 140, 57), (466, 141, 137, 139, 57), (604, 141, 137, 148, 57), (742, 141, 170, 141, 60), (913, 141, 170, 139, 58), (0, 290, 170, 139, 57)]  # x, y, width, height, the middle of its foot (as in fruit-doku.js)
+PAL = np.array([(58, 0, 52), (82, 0, 74), (132, 0, 33), (140, 0, 82), (198, 49, 74), (255, 154, 168)], float)
+def monster(src, n, s):
+    """frame n of the picture, s times as big and redrawn: each of its colours keeps its own clean shape, then it is lit so it looks wet"""
+    x, y, w, h, ax = FRAMES[n]; f = src[y:y+h, x:x+w]
+    on = f[..., 3] > 127
+    idx = np.argmin(((f[..., None, :3]-PAL[None, None])**2).sum(3), 2); idx[~on] = len(PAL)
+    f2 = np.pad(idx, 2, constant_values=len(PAL)); W, H = int((w+4)*s), int((h+4)*s)
+    score = [ndimage.gaussian_filter(np.array(Image.fromarray(((f2 == c)*255).astype(np.uint8)).resize((W, H), Image.BICUBIC), float), s*.28) for c in range(len(PAL)+1)]
+    pick = np.argmax(score, 0); m = pick < len(PAL)
+    col = np.zeros((H, W, 4)); col[m, :3] = PAL[pick[m]]; col[m, 3] = 255
+    d = ndimage.distance_transform_edt(m); R = 9*s/2; r = np.minimum(d, R); hgt = np.sqrt(np.clip(R*R-(R-r)**2, 0, None))
+    lum = PAL.sum(1)[np.clip(pick, 0, len(PAL)-1)]; hgt += ndimage.gaussian_filter(np.where(m, lum, 0), s*.9)*.045
+    hgt = ndimage.gaussian_filter(hgt, 1.2); gy, gx = np.gradient(hgt); N = np.dstack([-gx, -gy, np.ones_like(hgt)]); N /= np.linalg.norm(N, axis=2)[..., None]
+    L = np.array((-.55, -.72, .42)); L /= np.linalg.norm(L); Hh = L+np.array((0, 0, 1)); Hh /= np.linalg.norm(Hh); spec = np.clip(N @ Hh, 0, 1); dif = np.clip(N @ L, 0, 1)
+    col[m & (spec > .93), :3] = (236, 92, 108); col[m & (spec > .975), :3] = (255, 196, 204)
+    col[m & (dif < .18), :3] *= .66
+    col[m & (np.clip(N @ np.array((.6, .7, .38)), 0, 1) > .86), :3] = (176, 36, 120)
+    lit = ndimage.binary_dilation(m, iterations=2) & ~m; col[lit] = EDGE+(255,)
+    rim = ndimage.binary_dilation(lit, iterations=2) & ~m & ~lit; col[rim] = (255, 120, 130, 255)  # a line of light round it, so it stands out of its own flood
+    return col
+def giant(s, name):
+    src = np.array(Image.open(os.path.join(OUT, '..', 'doku-demon.png')).convert('RGBA')).astype(float)
+    cw, ch = int(174*s)+6, int(152*s)+6; frames = []
+    for n, (x, y, w, h, ax) in enumerate(FRAMES):
+        col = monster(src, n, s); cell = np.zeros((ch, cw, 4))
+        hh, ww = col.shape[:2]; x0 = cw//2-int((ax+2)*s); y0 = ch-4-int((h+2)*s)  # every frame stands on the same foot
+        sx0, sy0 = max(0, -x0), max(0, -y0); sx1, sy1 = min(ww, cw-x0), min(hh, ch-y0)
+        cell[y0+sy0:y0+sy1, x0+sx0:x0+sx1] = col[sy0:sy1, sx0:sx1]; frames.append(cell)
+    sheet(frames, 3, name)
 
-def sea():  # the lake over the whole island that they stand in: 3 frames of it rippling
+def wet(img, m, R=8, seed=1, tone=0.0, flow=None, dark=False):  # liquid in the demon's colours
+    if not m.any(): return
+    tmp = blank(); shade(tmp, m, R, 1.0, seed, tone=tone, flow=flow); lum = tmp[..., :3].sum(2)
+    bands = [(0, 230, (30, 0, 30)), (230, 360, (52, 0, 46)), (360, 520, (84, 0, 56)), (520, 640, (132, 0, 60)), (640, 999, (198, 49, 74))] if dark else [(0, 170, V[0]), (170, 280, V[1]), (280, 420, V[2]), (420, 580, V[3]), (580, 999, V[4])]
+    for lo, hi, c in bands: paint(img, m & (lum >= lo) & (lum < hi), c)
+    paint(img, dil(m) & ~m, EDGE)
+
+def sea():  # its flood over the whole island: 3 frames of it rippling
     size(600, 400); cx, cy = 300, 200; frames = []
     for i in range(3):
         ph = i/3; img = blank()
         q = np.hypot((xx-cx)/270, (yy-cy)/172)+(fbm(30, 9)-.5)*.36
-        burnt = (q < 1.09) & (q >= 1); paint(img, burnt & (noise(3, 3, 12)+DITH*.6 > .35), (24, 12, 20), .85); paint(img, burnt & (noise(2, 2, 13) > .76), (150, 200, 60), .8)
-        shade(img, q < 1, 8, 1.1, 9, flow=np.sin(q*46-ph*math.tau+fbm(16, 10)*10)*1.1, tone=-1.3)
+        burnt = (q < 1.09) & (q >= 1); paint(img, burnt & (noise(3, 3, 12)+DITH*.6 > .35), (20, 0, 16), .85); paint(img, burnt & (noise(2, 2, 13) > .76), V[2], .8)
+        wet(img, q < 1, 8, 9, tone=-1.0, flow=np.sin(q*46-ph*math.tau+fbm(16, 10)*10)*1.1, dark=True)
         r = random.Random(14)
-        for j in range(70):
+        for j in range(60):
             a = r.uniform(0, 6.28); d = math.sqrt(r.random())*.94; life = (ph+r.random()) % 1
-            bubble(img, cx+math.cos(a)*270*d, cy+math.sin(a)*172*d, r.uniform(2, 6)*(.4+.6*life))
+            br = r.uniform(2, 6)*(.4+.6*life); wet(img, disc(cx+math.cos(a)*270*d, cy+math.sin(a)*172*d, br), br, j, tone=.4)
         frames.append(img)
     sheet(frames, 1, 'doku-sea.png')
 
-NAME = 'ドクトゲジゴク'
+def slam():  # the ring of venom its blow throws out over the island: 10 frames
+    size(640, 400); cx, cy = 320, 220; frames = []
+    for i in range(10):
+        t = i/9; img = blank(); r = random.Random(22); rad = 90+215*(1-(1-t)**2.2); rise = math.sin(math.pi*min(1, t*.92+.08))**.7
+        m = np.zeros((FH, FW), bool)
+        for j in range(54):
+            a = j/54*6.283+r.uniform(-.05, .05); h = r.uniform(34, 96)*rise*(.55 if math.sin(a) > 0 else 1); w = r.uniform(7, 14)*(1-.55*t)
+            bx, by = cx+math.cos(a)*rad, cy+math.sin(a)*rad*.55; ox, oy = math.cos(a)*h*.6, math.sin(a)*h*.25
+            pts = [(bx+ox*u*u, by+oy*u-h*math.sin(u*2.0)) for u in np.linspace(0, 1, 12)]
+            if h > 4: m |= line_mask(pts, w, 1.0) | disc(pts[-1][0], pts[-1][1], 3.5*(1-t*.5))
+        ringm = np.abs(np.hypot((xx-cx)/rad, (yy-cy)/(rad*.55))-1) < .11*(1-t*.6)+(noise(8, 8, 5)-.5)*.07
+        wet(img, m | ringm, 8, 51, tone=.3)
+        for j in range(120):
+            a = r.uniform(0, 6.283); v = r.uniform(.8, 1.18); x = cx+math.cos(a)*rad*v; y = cy+math.sin(a)*rad*.55*v-math.sin(math.pi*t)*r.uniform(20, 110); br = r.uniform(1.4, 4)*(1-t*.5)
+            if 6 < x < FW-6 and 6 < y < FH-6: blot = disc(x, y, br) | line_mask([(x, y), (x-math.cos(a)*br*3, y+br*3*(.5-t))], br*.7, .6); paint(img, dil(blot) & ~blot, EDGE); paint(img, blot, V[3]); paint(img, disc(x-br*.3, y-br*.3, max(.8, br*.35)), V[4])
+        if t > .7: melt(img, (t-.7)/.34, 3)
+        frames.append(img)
+    sheet(frames, 2, 'doku-slam.png')
+
+NAME = 'ドクキョジン'
 def name():  # the move's name, huge, slanted, the way a card shows it: two burst frames, then the letters alone
     from PIL import ImageDraw, ImageFont
     import urllib.request, urllib.parse, re, pathlib
@@ -367,16 +391,16 @@ def name():  # the move's name, huge, slanted, the way a card shows it: two burs
         img = blank(); r = random.Random(3)
         for i in range(40):
             a = i/40*math.tau+turn/40*math.tau+r.uniform(-.05, .05); L = r.uniform(.8, 1.25); w = r.uniform(.02, .05)
-            paint(img, poly([(cx, cy), (cx+math.cos(a-w)*330*L, cy+math.sin(a-w)*84*L), (cx+math.cos(a+w)*330*L, cy+math.sin(a+w)*84*L)]), (206, 182, 255) if i % 2 else (112, 50, 190), .8)
+            paint(img, poly([(cx, cy), (cx+math.cos(a-w)*330*L, cy+math.sin(a-w)*84*L), (cx+math.cos(a+w)*330*L, cy+math.sin(a+w)*84*L)]), (255, 154, 168) if i % 2 else (140, 0, 82), .8)
         frames.append(img)
     m = Image.new('L', (800, 200), 0); d = ImageDraw.Draw(m); w = d.textlength(NAME, font=F); d.text(((800-w)/2, 50), NAME, font=F, fill=255)
     m = m.transform((800, 200), Image.AFFINE, (1, .26, -.26*100, 0, 1, 0), resample=Image.BILINEAR); H = np.array(m) > 120
     img = blank(); ys, xs = np.nonzero(H)
-    for k in range(10, 0, -1): paint(img, np.roll(np.roll(dil(H, 5), k, 0), k, 1), (60, 10, 120))
-    paint(img, dil(H, 7), (14, 0, 34)); paint(img, dil(H, 5), (255, 255, 255)); paint(img, dil(H, 3), (150, 60, 230)); paint(img, dil(H, 2), (20, 0, 44))
+    for k in range(10, 0, -1): paint(img, np.roll(np.roll(dil(H, 5), k, 0), k, 1), (82, 0, 74))
+    paint(img, dil(H, 7), (14, 0, 34)); paint(img, dil(H, 5), (255, 255, 255)); paint(img, dil(H, 3), (198, 49, 74)); paint(img, dil(H, 2), (40, 0, 30))
     t = (yy-ys.min())/(ys.max()-ys.min())
-    for lo, hi, c in [(-1, .3, (255, 240, 255)), (.3, .52, (226, 170, 250)), (.52, .74, (176, 82, 236)), (.74, 2, (118, 34, 204))]: paint(img, H & (t >= lo) & (t < hi), c)
+    for lo, hi, c in [(-1, .3, (255, 244, 244)), (.3, .52, (255, 196, 204)), (.52, .74, (236, 92, 108)), (.74, 2, (170, 20, 70))]: paint(img, H & (t >= lo) & (t < hi), c)
     paint(img, H & ~np.roll(H, 2, 0), (255, 255, 255)); frames.append(img)
     sheet(frames, 1, 'doku-name.png')
 
-ball(); splash(); pool(); side(); face(True); face(False); puddles(); thorns(); sea(); name()
+ball(); splash(); pool(); side(); face(True); face(False); puddles(); giant(2.55, 'doku-giant.png'); giant(1.3, 'doku-giant-small.png'); sea(); slam(); name()

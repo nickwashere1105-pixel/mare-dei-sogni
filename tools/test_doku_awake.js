@@ -45,11 +45,11 @@ async function main() {
       await press(P, 'KeyX'); await wait(100); check('awake, X is the venom tidal wave', (await clip(P)) === 'cast:doku_wave', String(await clip(P)));
       await wait(1900); await snap(P, 'wave'); const end = await state(); check('the wave runs over everyone ahead, not behind or far to the side', end[0].lost > 0 && end[1].lost > 0 && end[0].poisoned && !end[2].lost && !end[3].lost, JSON.stringify(end)); await wait(3500); }
     { await P.evaluate(() => { window.__game.player.awake = 18; }); const at = await calm(P); await foes([[140, 0], [520, 60], [-90, 0]], at); await wait(400);
-      await press(P, 'KeyC'); await wait(100); check('awake, C is the thorn field', (await clip(P)) === 'cast:doku_toge', String(await clip(P)));
-      await wait(2200); await snap(P, 'thorns'); const first = await lost(); check('the camera draws back over the whole island', (await wide(P)) > 1400);
-      check('thorns run through everyone on the island, near and far, behind too', first.every((v) => v > 0), JSON.stringify(first));
-      await wait(1800); await snap(P, 'burst'); const end = await lost(); check('they fly apart and hurt them again', end.every((v, i) => v > first[i] * 1.2), JSON.stringify([first, end]));
-      await wait(3500); check('and the camera comes back', (await wide(P)) === 640); }
+      await press(P, 'KeyC'); await wait(100); check('awake, C is the giant', (await clip(P)) === 'cast:doku_toge', String(await clip(P)));
+      await wait(2200); await snap(P, 'giant'); const first = await lost(); check('the camera draws back over the whole island', (await wide(P)) > 1400);
+      check('its flood bites everyone on the island, near and far, behind too', first.every((v) => v > 0), JSON.stringify(first));
+      await wait(3300); await snap(P, 'slams'); const end = await lost(); check('its blows hurt them much more', end.every((v, i) => v > first[i] * 2), JSON.stringify([first, end]));
+      await wait(3000); check('and the camera comes back', (await wide(P)) === 640); }
     await P.evaluate(() => { window.__game.player.awake = 0.5; }); await wait(1200); a = await info(P); check('it ends and the wait starts', !a.awake && a.cd > 55 && a.fcd === 0, JSON.stringify(a));
     await press(P, 'KeyG'); check('it can not be awakened again before the wait is over', !(await info(P)).awake);
     await calm(P); await press(P, 'KeyZ'); await wait(150); check('afterwards Z is Hydra again', (await info(P)).z === 'cast:doku_hydra');
@@ -67,7 +67,7 @@ async function main() {
     const turn = async (key, at, spot) => { await Q.evaluate(() => { window.__game.player.awake = 18; }); const from = await calm(Q); await wait(400); await foes(at, from); await n(at.length)(Q); await wait(600); await press(Q, key); };
     await turn('KeyZ', [[140, 0]]); await wait(1700); await snap(P, 'host-splash'); let first = await state(); check('a guest’s venom meteor hurts and poisons the host’s enemy', first[0].lost > 0 && first[0].poisoned, JSON.stringify(first)); await wait(2400); let then = await lost(); check('and the guest’s lake keeps eating it', then[0] > first[0].lost, JSON.stringify([first, then])); await wait(2000);
     await turn('KeyX', [[220, 0]]); await wait(1900); await snap(P, 'host-wave'); first = await state(); check('a guest’s wave runs over the host’s enemy', first[0].lost > 0 && first[0].poisoned, JSON.stringify(first)); await wait(3500);
-    await turn('KeyC', [[400, 40]]); await wait(2000); await snap(P, 'host-thorns'); first = await lost(); const w = await P.evaluate(() => document.getElementById('game').width); await wait(2200); then = await lost(); check('a guest’s thorns hurt the host’s far enemy twice, and the host’s view draws back', first[0] > 0 && then[0] > first[0] * 1.2 && w > 1400, JSON.stringify([first, then, w])); await wait(4000);
+    await turn('KeyC', [[400, 40]]); await wait(2000); await snap(P, 'host-giant'); first = await lost(); const w = await P.evaluate(() => document.getElementById('game').width); await wait(3500); await snap(P, 'host-slams'); then = await lost(); check('a guest’s giant hurts the host’s far enemy, flood then blows, and the host’s view draws back', first[0] > 0 && then[0] > first[0] * 2 && w > 1400, JSON.stringify([first, then, w])); await wait(3500);
     await Q.evaluate(() => { window.__game.player.awake = 0.5; }); await wait(1500);
     const back = await P.evaluate(() => [...window.__game.mates.values()].map((q) => q.fk && q.fk[0]));
     check('the host sees it end', back[0] === 0, JSON.stringify(back));

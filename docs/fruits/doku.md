@@ -20,9 +20,9 @@
 
 
 ## Awakening (the form key at full Venom mastery: 20 s awake, then 60 s of rest)
-Nick picked each look from three stills (2026-12-30): venom only, no animals, liquid lit as a real body.
+Nick picked each look from three stills (2026-12-30): venom effects with no animals (the demon of C is the one exception, asked for by Nick), liquid lit as a real body.
 - Z, Doku Boshi: a venom meteor wound together over the nearest enemy ahead (260 px, else 140 px ahead) and dropped; splash crown, then a lake that eats whoever lies in it. 420 damage (72% on landing, the rest in 5 ticks), 14 s.
 - X, Doku Tsunami: a wave rears up in front, rolls 330 px along the aim and crashes, leaving puddles. Drawn side on, from the front or from behind by direction. 460 damage (80% as it passes), 16 s.
-- C, Doku Toge Jigoku: venom floods the island from the caster and bursts up as thorns, which then fly apart; the name appears in katakana and the camera draws back (2.5) on Dawn Island. Elsewhere a smaller field, no zoom. 760 damage (72% as the thorns arrive), 60 s.
+- C, Doku Kyojin: the demon of the unawakened third move (`doku-demon.png`, Nick's picture), as big as the island. Venom floods out from the caster, the demon stands up out of the middle of it and slams down three times; its name appears in katakana and the camera draws back (2.5) on Dawn Island. Elsewhere a smaller one, no zoom. 760 damage (25% as the flood arrives, then 25% a blow), 60 s. Nick replaced an earlier thorn field with it.
 - Damage is dealt by the caster's screen; friends receive the cast and draw the same thing (the meteor's target travels in `c.tx, c.ty`).
 - Pictures: `python3 tools/make_venom.py` paints `fx/doku-*.png` (needs numpy, pillow, scipy; downloads the name's font once). Test: `tools/test_doku_awake.js` (and `online`).
