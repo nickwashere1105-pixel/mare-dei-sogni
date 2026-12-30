@@ -2,6 +2,7 @@
 # Frames of 96 x 128 game pixels, the foot (where it stands on the ground) at (48, 112).
 # Rows 0-2: a fountain of lava, small, middling and great: 4 columns bursting up, 10 pouring (a loop), 4 dying down.
 # Row 3: four broken slabs of earth. Row 4: eight drawings of a billowing smoke. Row 5: tumbling lumps of lava, big (0-3) and small (4-7).
+# Row 6: a volcano: 0-5 rising, 6-11 pouring, 12-13 cooling.
 import os, math, random
 import numpy as np
 from PIL import Image, ImageDraw
@@ -139,9 +140,71 @@ def smoke(n):
         L.paint(m & (u > .5 + DITH * .4 + k * .5), (110, 38, 22)); L.paint(m & (u > .8 + k * .6), (206, 84, 28))
         ang = np.arctan2(yy - AY - ly, xx - AX - lx); L.paint(m & (np.abs(dd - lr * .55) < .7) & (ang < -1.2) & (ang > -2.9), (40, 26, 34))
     return L.image()
+def volcano(grow, ph, cold=0., seed=5):
+    """a cone of black rock seen from above and in front, like the island: ridges with a lit side and a shaded one, a crater full of lava,
+    streams of it running down and lying round the foot. A height field, drawn row by row from the back."""
+    R, Hh = 37 * (.55 + .45 * grow), 46 * grow
+    S = 3; xs = np.arange(-46, 46.01, 1 / S); zs = np.arange(-46, 46.01, 1 / S); X, Z = np.meshgrid(xs, zs)
+    rng = np.random.default_rng(seed)
+    def vn(sc, k): t = np.random.default_rng(seed * 10 + k).random((64, 64)); return ndimage.map_coordinates(t, [Z / sc + 32, X / sc + 32], order=1, mode='grid-wrap')
+    ang = np.arctan2(Z, X); rr = np.hypot(X, Z)
+    ribs = sum(a * np.sin(ang * f + p + vn(14, 1) * 2.2) for f, a, p in ((7, .55, 1.0), (12, .3, 4.0), (19, .15, 2.0)))
+    edge = R * (1 + .10 * ribs + (vn(7, 2) - .5) * .3)
+    k = np.clip(1 - rr / edge, 0, 1); crater = R * .27
+    hgt = Hh * k ** 1.25 / (1 - crater / R) ** 1.25
+    hgt = np.minimum(hgt, Hh) + (ribs * 2.6 + (vn(5, 3) - .5) * 6 + (vn(2.2, 4) - .5) * 2.4) * np.clip(k * 3, 0, 1) * grow
+    inside = rr < crater * (1 + (vn(4, 5) - .5) * .35)
+    hgt = np.where(inside, Hh * .86, hgt); hgt = np.where(rr < edge, np.maximum(hgt, .2), 0)
+    gz, gx = np.gradient(hgt, 1 / S); nx, ny, nz_ = -gx, 1.0, -gz; L_ = np.sqrt(nx * nx + ny * ny + nz_ * nz_)
+    light = np.clip((nx * -.72 + ny * .55 + nz_ * .25) / L_, 0, 1)
+    # streams of lava down the gullies
+    lav = np.zeros_like(X)
+    for i, a0 in enumerate((1.25, 2.35, .35, 3.6, 5.6)):
+        a = a0 + np.sin(rr * .23 + i * 2) * .17 + (vn(6, 7) - .5) * .35
+        dd = np.abs(np.angle(np.exp(1j * (ang - a)))) * rr
+        wid = 1.2 + rr / R * 1.9
+        lav = np.maximum(lav, np.clip(1 - dd / wid, 0, 1) * (rr < edge * (1.06 if i < 2 else .9)) * (rr > crater * .7))
+    pool = (rr >= edge * .93) & (rr < R * (1.12 + (vn(8, 8) - .5) * .5)) & (np.sin(ang * 2 + 1.3) + vn(9, 9) > .55)
+    flow = np.sin(rr * .7 - ph * 6.283 + vn(3, 10) * 4) * .5 + .5
+    pix = np.zeros((H, W), int) - 1; code = np.zeros((H, W)); lt = np.zeros((H, W)); ht = np.zeros((H, W)); depth = np.zeros((H, W))
+    for zi in range(len(zs)):          # back to front: nearer ground is painted over what is behind
+        sx = np.round(AX + X[zi]).astype(int); base = AY - 6 + Z[zi, 0] * .48
+        top = np.round(base - hgt[zi]).astype(int)
+        for xi in np.nonzero((rr[zi] < edge[zi]) | pool[zi])[0]:
+            x = sx[xi]
+            if not 0 <= x < W: continue
+            y0 = max(0, top[xi]); y1 = min(H - 1, int(base))
+            if y1 < y0: y1 = y0
+            c = 2 if inside[zi, xi] else 1 if lav[zi, xi] > .05 else 3 if pool[zi, xi] else 0
+            pix[y0:y1 + 1, x] = 1; code[y0:y1 + 1, x] = c; lt[y0:y1 + 1, x] = light[zi, xi]; depth[y0:y1 + 1, x] = zi
+            ht[y0:y1 + 1, x] = (lav[zi, xi] * .55 + flow[zi, xi] * .45) if c in (1, 3) else flow[zi, xi] if c == 2 else 0
+    L = Layer(); m = pix > 0
+    ROCKS = np.array([(18, 8, 10), (34, 15, 14), (54, 25, 20), (80, 40, 28), (112, 62, 42), (146, 92, 64)])
+    grain = noise(1.6, 2.2, 71) - .5
+    L.paint(m, ROCKS[np.clip(((lt + grain * .28 + DITH * .1) * 6.2 - .6).astype(int), 0, 5)])
+    crack = m & (code == 0) & (np.abs(noise(4, 7, 72) - .5) < .035); L.paint(crack, ROCKS[0]); L.paint(np.roll(crack, 1, 1) & m & (code == 0), ROCKS[4])
+    heat = ht - cold * 1.1 + DITH * .08
+    for c, lo in ((1, .30), (3, .34), (2, .62)):
+        q = m & (code == c)
+        L.paint(q, HOT[np.clip(((lo + heat * .55) * 8).astype(int), 0, 8)] if cold < .9 else ROCKS[1])
+        if c != 2: L.paint(q & (noise(2.6, 3.2, 73, 0, ph * 32) > .72 - cold * .4), ROCKS[1])
+    lipm = m & (code == 2) & (np.roll(code, 1, 0) != 2); L.paint(lipm, ROCKS[0])
+    fr = m & (code == 0) & (np.roll(code, 2, 0) == 2) & (cold < .5); L.paint(fr, (255, 150, 30))
+    jump = m & (np.roll(depth, 1, 0) < depth - 7) & np.roll(m, 1, 0); L.paint(jump & (code == 0), ROCKS[5])
+    outline(L, m, (30, 6, 5))
+    if cold < .5: L.paint((ndimage.binary_dilation(m, iterations=4) & ~ndimage.binary_dilation(m)) & (DITH > .1) & (yy > AY - 14), (255, 96, 8), .34)
+    # rubble at its foot
+    r = random.Random(seed * 7)
+    for i in range(14):
+        a = r.uniform(0, 6.283); d = R * r.uniform(1.0, 1.25); x, y = math.cos(a) * d, -6 + math.sin(a) * d * .48; sz = r.uniform(1.2, 2.8) * grow
+        q = poly([(x - sz, y), (x - sz * .4, y - sz * 1.2), (x + sz * .7, y - sz * .8), (x + sz, y + sz * .3)])
+        if q.any(): outline(L, q, (30, 6, 5)); L.paint(q, ROCKS[2]); L.paint(q & ~np.roll(q, 1, 0), ROCKS[4])
+    return L.image()
 if __name__ == '__main__':
     rows = [[geyser(s, (i + 1) / 4, 0, i / 10) for i in range(4)] + [geyser(s, 1, 0, i / 10) for i in range(10)] + [geyser(s, 1, (i + 1) / 4.5, (i % 10) / 10) for i in range(4)] for s in range(3)]
     rows.append([slab(n) for n in range(4)]); rows.append([smoke(n) for n in range(8)]); rows.append([bomb(n) for n in range(8)])
+    # row 6: the volcano, 0-5 pushing up out of the ground, 6-11 pouring (a loop), 12-13 going cold
+    rows.append([volcano((i + 1) / 6, i / 6) for i in range(6)] + [volcano(1, i / 6) for i in range(6)] + [volcano(1, 0, .55), volcano(1, 0, 1)])
     sheet = Image.new('RGBA', (W * 18, H * len(rows)))
     for j, row in enumerate(rows):
         for i, im in enumerate(row): sheet.paste(im, (i * W, j * H))

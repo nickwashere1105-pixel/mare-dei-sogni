@@ -15,7 +15,7 @@
     { m: 1.1, wu: .2, act: .11, rec: .28, stam: 13, stag: 20, range: 50, arc: 100, knock: 70, lunge: 10, st: { burn: 7, time: 2 } },
     { m: 1.6, wu: .36, act: .13, rec: .46, stam: 18, stag: 38, range: 72, arc: 100, knock: 160, lunge: 12, st: { burn: 10, time: 3 } },
   ];
-  const CLIPS = ['magujab', 'maguleft', 'maguupper', 'maguslam', 'magumeigo', 'magufunka', 'maguimpact', 'magurain', 'magusplit'];
+  const CLIPS = ['magujab', 'maguleft', 'maguupper', 'maguslam', 'magumeigo', 'magufunka', 'maguimpact', 'magurain', 'magusplit', 'maguvolcano'];
   // C, Ryusei Kazan (Meteor Volcano), as Nick asked for it: a great mass of lava is hurled into the sky and comes back down as a shower of meteors, a giant one last
   const RAIN = { seek: 260, ahead: 130, radius: 250, rise: .5, first: .8, every: .042, count: 56, fall: .46, big: 3.15, bigFall: .7, blast: 54, share: .125, most: 4, final: .5, bigBlast: 220, st: { burn: 14, time: 3 } };
   const SHOWERS = [];
@@ -55,7 +55,7 @@
     return { cast: CLIPS[n], mv: { ...M1[n], range: reach, x: [foe ? max(24, min(reach, hypot(foe.x - p.x, foe.y - p.y))) : reach - 6], jetBlow: 1 }, atk: bare ? undefined : max(W.handAtk(1.24), round(p.wb.old * 1.1)) };
   }
   // Z, X and C: turn to the closest of them first
-  function use(i, a, W) { const p = W.player; if (i < 3 && !(p.fcd[i] > 0) && W.canAct()) { const foe = quarry(p, [i === 0 && p.awake > 0 ? 250 : FUNKA.seek, BLOW.seek, RAIN.seek][i], W); if (foe) p.face = atan2(foe.y - p.y, foe.x - p.x); } }
+  function use(i, a, W) { const p = W.player; if (i < 3 && !(p.fcd[i] > 0) && W.canAct()) { const foe = quarry(p, [i === 0 && p.awake > 0 ? 250 : FUNKA.seek, p.awake > 0 ? ERUPT.seek : BLOW.seek, RAIN.seek][i], W); if (foe) p.face = atan2(foe.y - p.y, foe.x - p.x); } }
   function hit(t, mv, ang, dmg, W) {
     if (mv.meigoBurst || mv.heat) return;
     const p = W.player, clip = p.move && p.move.clip; if (!mv.kit || !mine(clip)) return;
@@ -155,16 +155,16 @@
   const LAVA = ['#3a0804', '#6e1004', '#b01e04', '#e23e04', '#fa6c08', '#ff9c16', '#ffcc3a', '#fff0a0', '#fffde0'].map(hex), BASALT = ['#140708', '#26100e', '#42201a', '#6a3626'].map(hex), BANK = hex('#2c120c'), LIP = hex('#7a4a34'), EDGE = hex('#160506');
   function ground(q) {
     const step = floor(q.t * 20); if (q.pic && q.pic.step === step) return q.pic;
-    const t = step / 20, co = cos(q.a), si = sin(q.a), ox = q.x / 2, oy = q.y / 2, len = SPLIT.len / 2, head = headAt(t) / 2; // everything here in dots of the world
-    const lakes = SPOUTS.map(([along, size, side], i) => { const age = t - born(i), p = spot(q, along, side); return age > -.05 ? [p.x / 2, p.y / 2, [12, 15, 30][size] * min(1, (age + .05) / (size === 2 ? .35 : .22))] : null; }).filter(Boolean);
+    const t = step / 20, co = cos(q.a || 0), si = sin(q.a || 0), ox = q.x / 2, oy = q.y / 2, len = SPLIT.len / 2, head = q.pools ? -99 : headAt(t) / 2, sink = q.sink || SPLIT.sink; // everything here in dots of the world
+    const lakes = q.pools ? q.pools(t) : SPOUTS.map(([along, size, side], i) => { const age = t - born(i), p = spot(q, along, side); return age > -.05 ? [p.x / 2, p.y / 2, [12, 15, 30][size] * min(1, (age + .05) / (size === 2 ? .35 : .22))] : null; }).filter(Boolean);
     // where the spatter has landed
-    for (let i = 0; i < 34; i++) { const from = i % SPOUTS.length, age = t - born(from) - .3 - rnd(i * 3 + q.seed) * .5; if (age < 0) continue; const [along, size, side] = SPOUTS[from], p = spot(q, along, side), b = rnd(i * 7 + q.seed) * PI * 2, r = [13, 17, 34][size] + rnd(i + 5) * 14; lakes.push([p.x / 2 + cos(b) * r, p.y / 2 + sin(b) * r * .62, (1.2 + rnd(i + 2) * 2) * min(1, age / .08)]); }
+    for (let i = 0; i < (q.pools ? 0 : 34); i++) { const from = i % SPOUTS.length, age = t - born(from) - .3 - rnd(i * 3 + q.seed) * .5; if (age < 0) continue; const [along, size, side] = SPOUTS[from], p = spot(q, along, side), b = rnd(i * 7 + q.seed) * PI * 2, r = [13, 17, 34][size] + rnd(i + 5) * 14; lakes.push([p.x / 2 + cos(b) * r, p.y / 2 + sin(b) * r * .62, (1.2 + rnd(i + 2) * 2) * min(1, age / .08)]); }
     if (!q.box) { const e = spot(q, SPLIT.len + 20, 0); q.box = [floor(min(q.x, e.x) / 2) - 48, floor(min(q.y, e.y) / 2) - 36, floor(max(q.x, e.x) / 2) + 48, floor(max(q.y, e.y) / 2) + 36]; }
     const [x0, y0, x1, y1] = q.box, W = x1 - x0, H = y1 - y0;
     if (!q.pic) { const c = document.createElement('canvas'); c.width = W; c.height = H; q.pic = { c, g: c.getContext('2d'), x: x0 * 2, y: y0 * 2 }; }
     const img = q.pic.g.createImageData(W, H), d = img.data;
     const jagAt = (al) => { const L = q.line; if (al <= 0) return 0; for (let i = 1; i < L.length; i++) if (al * 2 <= L[i][0]) { const [a0, c0] = L[i - 1], [a1, c1] = L[i]; return (c0 + (c1 - c0) * (al * 2 - a0) / (a1 - a0 || 1)) / 2; } return 0; };
-    const cold = min(1, max(0, (t - SPLIT.sink) / .85)), flowX = -co * t * 9, flowY = -si * t * 9 - t * 2;
+    const cold = min(1, max(0, (t - sink) / .85)), flowX = -co * t * 9, flowY = -si * t * 9 - t * 2;
     // how deep a dot lies in the lava (under 0: dry ground, that many dots away from it)
     const F = new Float32Array(W * H);
     for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
@@ -172,7 +172,7 @@
       const al = (x - ox) * co + (y - oy) * si, ac = (y - oy) * co - (x - ox) * si; let v = -9;
       if (al > -3 && al < head + 4 && al < len + 8) { const k = max(0, al) / len, wide = (3.5 + 8.5 * k) * min(1, .35 + t * 2.4) * min(1, (head - al + 3) / 14) * (al > len ? max(0, 1 - (al - len) / 8) : 1); v = wide - abs(ac - jagAt(al)); }
       // thin cracks running off the sides of it
-      for (const b of q.side) { if (b[0][0] / 2 > head || abs(al - (b[0][0] + b[b.length - 1][0]) / 4) > 14) continue; for (let n = 1; n < b.length; n++) { const a0 = b[n - 1][0] / 2, c0 = b[n - 1][1] / 2, da = b[n][0] / 2 - a0, dc = b[n][1] / 2 - c0, u = max(0, min(1, ((al - a0) * da + (ac - c0) * dc) / (da * da + dc * dc || 1))); v = max(v, 1.7 - (n - 1 + u) * .42 - hypot(al - a0 - da * u, ac - c0 - dc * u)); } }
+      for (const b of q.side || []) { if (b[0][0] / 2 > head || abs(al - (b[0][0] + b[b.length - 1][0]) / 4) > 14) continue; for (let n = 1; n < b.length; n++) { const a0 = b[n - 1][0] / 2, c0 = b[n - 1][1] / 2, da = b[n][0] / 2 - a0, dc = b[n][1] / 2 - c0, u = max(0, min(1, ((al - a0) * da + (ac - c0) * dc) / (da * da + dc * dc || 1))); v = max(v, 1.7 - (n - 1 + u) * .42 - hypot(al - a0 - da * u, ac - c0 - dc * u)); } }
       for (const [cx, cy, r] of lakes) { if (abs(x - cx) > r + 6 || abs(y - cy) > r * .62 + 6) continue; v = max(v, (r - hypot(x - cx, (y - cy) / .62)) * (r > 5 ? .75 : 1)); }
       F[j * W + i] = v + (v > -6 ? rough * min(1, max(.25, (v + 4) / 5)) : 0);
     }
@@ -193,7 +193,7 @@
       set(p, LAVA[max(0, min(8, floor(heat * 8)))]);
     }
     // bubbles that swell on it and burst
-    for (let i = 0; i < 14 && cold < .5; i++) { const u = (t * (1.1 + rnd(i) * .8) + rnd(i + 31)) % 1, turn = floor(t * (1.1 + rnd(i) * .8) + rnd(i + 31)), home = lakes[(i + turn) % max(1, min(lakes.length, SPOUTS.length))]; if (!home) continue;
+    for (let i = 0; i < 14 && cold < .5; i++) { const u = (t * (1.1 + rnd(i) * .8) + rnd(i + 31)) % 1, turn = floor(t * (1.1 + rnd(i) * .8) + rnd(i + 31)), home = lakes[(i + turn) % max(1, min(lakes.length, 5))]; if (!home) continue;
       const bx = round(home[0] + (rnd(i * 5 + turn) - .5) * home[2] * 1.3) - x0, by = round(home[1] + (rnd(i * 9 + turn) - .5) * home[2] * .6) - y0, r = u < .75 ? 1 + round(u * 2.6) : 2 + round((u - .75) * 8);
       for (let a = 0; a < 16; a++) { if (u >= .75 && a % 2) continue; const px = bx + round(cos(a / 16 * PI * 2) * r), py = by + round(sin(a / 16 * PI * 2) * r * .7), n = py * W + px; if (px > 0 && py > 0 && px < W && py < H && F[n] > 1.5) set(n * 4, LAVA[sin(a / 16 * PI * 2) < -.3 ? 8 : sin(a / 16 * PI * 2) > .5 ? 1 : 6]); } }
     q.pic.g.putImageData(img, 0, 0); q.pic.step = step; return q.pic;
@@ -225,6 +225,97 @@
     const n = max(0, min(1, q.t / .3, (SPLIT.end - q.t) / .6));
     for (let i = 0; i < 70 * n; i++) { const k = (q.t * (.7 + rnd(i + 3) * .8) + rnd(i)) % 1, p = spot(q, rnd(i + 9) * headAt(q.t), (rnd(i + 17) - .5) * 40); g.fillStyle = k < .3 ? MAG.white : k < .6 ? MAG.gold : MAG.red; g.fillRect(ev(p.x + sin(q.t * 7 + i) * 3), ev(p.y - k * 70), 2, k < .4 ? 4 : 2); }
   }
+  // ---------- X awakened, Volcanic Eruptions (as Nick described it): volcanoes push up out of the ground and blast magma into the sky, which rains back down ----------
+  // seek = how far off enemies are looked for · blow = when the first goes off, gap = between one and the next · bombs = lumps each throws · rise / burst / rain = shares of its damage
+  const ERUPT = { wu: .6, act: .3, rec: .5, seek: 300, count: 5, up: .4, blow: .62, gap: .13, pour: 1.25, bombs: 10, sink: 2.75, end: 3.8, foot: 44, blast: 62, hit: 34, rise: .3, burst: .4, rain: .1, most: 3, st: { burn: 14, time: 3 } };
+  const FIELDS = [];
+  // where they come up: under the closest enemies (a little behind each, so that it is seen), then spread ahead
+  function sites(c, W) {
+    const L = [], far = (x, y) => L.every(([a, b]) => hypot(a - x, (b - y) * 1.5) > 150);
+    const reach = W.targets().filter((e) => hypot(e.x - c.x, e.y - c.y) < ERUPT.seek + e.r), foes = reach.filter((e) => e.kind !== 'dummy');
+    for (const e of (foes.length ? foes : reach).sort((a, b) => hypot(a.x - c.x, a.y - c.y) - hypot(b.x - c.x, b.y - c.y))) if (L.length < ERUPT.count && far(e.x, e.y - 20)) L.push([round(e.x), round(e.y - 20)]);
+    for (const [along, side] of [[110, -130], [120, 140], [300, -10], [-90, -150], [-100, 150], [290, 180], [290, -200], [-220, 0], [440, 90], [440, -110]]) { const x = c.x + cos(c.a) * along - sin(c.a) * side, y = c.y + sin(c.a) * along + cos(c.a) * side - 8; if (L.length < ERUPT.count && far(x, y)) L.push([round(x), round(y)]); }
+    return L;
+  }
+  function erupt5(c, m, mine_, W) {
+    if (mine_ || !c.l || !c.l.length) c.l = sites(c, W); // the caster says where they are, so that a friend sees the same ones
+    if (!c.l.length) return true;
+    const near = mine_ || hypot(c.x - W.player.x, c.y - W.player.y) < 500, seed = abs(round(c.x * 3 + c.y)) % 97;
+    const q = { x: c.x, y: c.y, t: 0, m, mine: mine_, near, seed, sink: ERUPT.sink, said: 0, rose: new Set(), burst: new Set(), rained: new Map(), down: [] };
+    q.cones = c.l.map(([x, y], i) => ({ x, y, at: i * .07, blow: ERUPT.blow + i * ERUPT.gap, size: 1, flip: i % 2, up: 0, gone: 0 }));
+    q.rocks = []; q.cones.forEach((v, i) => { for (let k = 0; k < ERUPT.bombs; k++) { const r = rnd(seed + i * 31 + k * 7), b = rnd(seed + i * 13 + k * 3 + 5) * PI * 2, d = 40 + r * 120; q.rocks.push({ from: v, at: v.blow + .04 + k * .085, air: .95 + rnd(i + k * 5) * .4, x: v.x + cos(b) * d, y: v.y + 16 + sin(b) * d * .6, high: 170 + rnd(k * 9 + i) * 210, big: k % 3 === 0, down: 0 }); } });
+    // whoever no cone came up under gets the falling magma aimed at them
+    around(W, c.x, c.y, ERUPT.seek).filter((e) => q.cones.every((v) => hypot(v.x - e.x, v.y + 14 - e.y) > ERUPT.blast)).slice(0, 6).forEach((e, i) => { const x = e.x, y = e.y; const v = q.cones.reduce((a, b) => hypot(b.x - x, b.y - y) < hypot(a.x - x, a.y - y) ? b : a); for (let k = 0; k < ERUPT.most; k++) q.rocks.push({ from: v, at: v.blow + .1 + i * .04 + k * .22, air: 1, x: x + (k - 1) * 14, y: y + (k % 2) * 10, high: 220 + k * 50, big: k === 0, down: 0 }); });
+    // lava round every foot, and a splash of it wherever a lump comes down
+    q.pools = (t) => [...q.cones.map((v) => [v.x / 2, (v.y + 6) / 2, 30 * min(1, max(0, (t - v.at) / .5))]), ...q.rocks.filter((r) => t > r.at + r.air).map((r) => [r.x / 2, r.y / 2, (r.big ? 8 : 5) * min(1, (t - r.at - r.air) / .12)])].filter((p) => p[2] > .5);
+    const xs = q.cones.map((v) => v.x), ys = q.cones.map((v) => v.y); q.box = [floor(min(...xs) / 2) - 84, floor(min(...ys) / 2) - 52, floor(max(...xs) / 2) + 84, floor(max(...ys) / 2) + 58];
+    FIELDS.push(q);
+    if (near) { W.noise(1.3, .34, 130); W.tone(34, 1.2, 'sine', .3, 14); W.tone(70, .8, 'sawtooth', .08, 60); if (mine_) { W.shake(16); W.freeze(.08); } }
+    return true;
+  }
+  const around = (W, x, y, r) => W.targets().filter((e) => hypot(e.x - x, e.y - y) < r + e.r);
+  function fields(W, dt) {
+    for (let i = FIELDS.length - 1; i >= 0; i--) {
+      const q = FIELDS[i]; q.t += dt; if (q.t > ERUPT.end) { FIELDS.splice(i, 1); continue; }
+      const own = q.mine && W.player.state !== 'dead';
+      for (const [n, v] of q.cones.entries()) {
+        if (!v.up && q.t >= v.at + .1) { v.up = 1; if (q.near) W.noise(.3, .14, 200); // the ground throws them off their feet as it comes up
+          if (own) for (const e of around(W, v.x, v.y + 14, ERUPT.foot)) if (!q.rose.has(e)) { q.rose.add(e); W.damage(e, { ...q.m, m: ERUPT.rise, knock: 40, st: { ...ERUPT.st, k: 'magutoss' } }, atan2(e.y - v.y, e.x - v.x)); } }
+        if (!v.gone && q.t >= v.blow) { v.gone = 1;
+          if (q.near) { W.noise(1, .3, 240 + n * 60); W.noise(.5, .15, 2600); W.tone(40 + n * 5, .9, 'sine', .3, -18); W.tone(110, .3, 'square', .07, -70); if (q.mine) { W.shake(n ? 13 : 24); if (!n) W.freeze(.14); } }
+          if (own) for (const e of around(W, v.x, v.y + 14, ERUPT.blast)) if (!q.burst.has(e)) { q.burst.add(e); W.damage(e, { ...q.m, m: ERUPT.burst, knock: 110, st: ERUPT.st }, atan2(e.y - v.y, e.x - v.x)); } }
+      }
+      for (const r of q.rocks) if (!r.down && q.t >= r.at + r.air) { r.down = 1; if (q.near && r.big) { W.noise(.18, .09, 600 + rnd(r.x) * 400); W.tone(80, .14, 'sine', .08, -30); if (q.mine) W.shake(4); }
+        if (own) for (const e of around(W, r.x, r.y, ERUPT.hit)) { const had = q.rained.get(e) || 0; if (had >= ERUPT.most) continue; q.rained.set(e, had + 1); W.damage(e, { ...q.m, m: ERUPT.rain, stag: q.m.stag * .15, knock: 0, st: ERUPT.st }, atan2(e.y - r.y, e.x - r.x)); } }
+    }
+  }
+  const PEAK = 80; // how high the crater stands over the middle of the cone
+  // the cone: it pushes up, pours, goes cold and sinks back into the ground
+  function cone(g, q, v) {
+    if (!FIS.width) return; const age = q.t - v.at; if (age < 0) return;
+    const col = age < .36 ? floor(age / .06) : q.t < ERUPT.sink ? 6 + floor(age * 10) % 6 : q.t < ERUPT.sink + .3 ? 12 : 13;
+    const drop = round(max(0, (q.t - ERUPT.sink - .3) / (ERUPT.end - ERUPT.sink - .3)) * 62), shake = q.t < v.blow && age > .3 ? (floor(q.t * 30) % 2) * 2 : 0;
+    const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.save(); g.translate(ev(v.x + shake), ev(v.y + 12)); if (v.flip) g.scale(-1, 1);
+    const was = g.globalAlpha; g.globalAlpha = was * min(1, (ERUPT.end - q.t) / .35);
+    g.drawImage(FIS, col * FW, 6 * FH, FW, FH - drop, -96, -224 + drop * 2, FW * 2, (FH - drop) * 2);
+    g.globalAlpha = was; g.restore(); g.imageSmoothingEnabled = sm;
+  }
+  // what goes up out of its crater: the column of magma, and the ash over it
+  function blast(g, q, v) {
+    const age = q.t - v.blow; if (age < 0 || age > ERUPT.pour) return;
+    const col = age < .16 ? floor(age / .04) : age < ERUPT.pour - .4 ? 4 + floor(age * 12) % 10 : 14 + min(3, floor((age - ERUPT.pour + .4) / .1));
+    cel(g, col, v.size, v.x, v.y + 14 - PEAK, v.flip);
+    if (age < .3) cel(g, col, 0, v.x, v.y + 16 - PEAK, !v.flip);
+  }
+  function fieldThings(add, g) {
+    for (const q of FIELDS) {
+      for (const v of q.cones) {
+        add(v.y, () => cone(g, q, v), q); add(v.y + 1, () => blast(g, q, v), q);
+        for (let k = 0; k < 7; k++) { const u = (q.t - v.blow - k * .14) / 1.25; if (u <= 0 || u >= 1) continue; const x = v.x + (rnd(k * 7 + v.x) - .5) * 50 * (.3 + u) + u * u * 26, y = v.y - PEAK - 30 - u * 190; add(v.y - 2 + k * .01, () => cel(g, min(7, floor(u * 7)), 4, x, y + 40, k % 2), q); }
+      }
+    }
+  }
+  function fieldUnder(g) {
+    for (const q of FIELDS) { const pic = ground(q), was = g.globalAlpha, sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.globalAlpha = was * min(1, (ERUPT.end - q.t) / .5); g.drawImage(pic.c, pic.x, pic.y, pic.c.width * 2, pic.c.height * 2); g.globalAlpha = was; g.imageSmoothingEnabled = sm; }
+  }
+  // where a lump of it is: up out of the crater, high over everything, and down
+  const flight = (r, u) => [r.from.x + (r.x - r.from.x) * u, r.from.y + (r.y - r.from.y) * u - (PEAK * (1 - u) + 4 * r.high * u * (1 - u))];
+  function fieldOver(g, q, W) {
+    if (!q.near) return; const u = q.t - ERUPT.blow, first = q.cones[0];
+    if (u < 1.1) gloom(g, { t: u + .07, near: true }, W);
+    if (u >= 0 && u < .07) { const [cx, cy] = W.camera(), a = u < .035; g.fillStyle = a ? 'rgba(12,0,0,.82)' : 'rgba(255,110,20,.6)'; g.fillRect(ev(cx) - 40, ev(cy) - 40, 1360, 800);
+      for (let i = 0; i < 30; i++) { const b = i / 30 * PI * 2 + rnd(i) * .2, r = 50 + rnd(i + 5) * 60; g.fillStyle = a ? '#fff' : '#1a0303'; for (let d = r; d < 640; d += 2) { const w = 2 + floor((d - r) / 100) * 2; g.fillRect(ev(first.x + cos(b) * d) - w / 2, ev(first.y - PEAK + sin(b) * d) - w / 2, w, w); } }
+      for (const v of q.cones) { cone(g, q, v); cel(g, a ? 3 : 6, v.size, v.x, v.y + 14 - PEAK, v.flip); } }
+    // the lumps in the air, each with its tail of fire
+    for (const r of q.rocks) {
+      const k = (q.t - r.at) / r.air; if (k < 0 || k >= 1) { const after = q.t - r.at - r.air; if (after >= 0 && after < .36) cel(g, after < .08 ? 1 : 14 + min(3, floor((after - .08) / .07)), 0, r.x, r.y + 2, r.big); continue; }
+      for (let j = 7; j > 0; j--) { const b = k - j * .022; if (b < 0) continue; const [x, y] = flight(r, b); g.fillStyle = j < 3 ? MAG.gold : j < 5 ? MAG.orange : MAG.deep; const w = j < 3 ? 6 : j < 5 ? 4 : 2; g.fillRect(ev(x + sin(j * 2.3 + q.t * 30) * 2), ev(y), w, w); }
+      const [x, y] = flight(r, k); cel(g, (r.big ? 0 : 4) + floor(q.t * 12 + r.x) % 4, 5, x, y + 40, r.x < r.from.x);
+    }
+    const n = max(0, min(1, q.t / .3, (ERUPT.end - q.t) / .7));
+    for (let i = 0; i < 90 * n; i++) { const v = q.cones[i % q.cones.length], k = (q.t * (.5 + rnd(i + 3) * .7) + rnd(i)) % 1; g.fillStyle = k < .3 ? MAG.white : k < .6 ? MAG.gold : MAG.red; g.fillRect(ev(v.x + (rnd(i + 17) - .5) * 130 + sin(q.t * 6 + i) * 4), ev(v.y + 20 - k * 190), 2, k < .4 ? 4 : 2); }
+  }
+
   // being awake: the ground cracks and glows under you and the magma licks up behind your back
   function auraUnder(g, q, now) {
     const t = now / 1000;
@@ -390,7 +481,7 @@
     D(.3, -.05, -20, 10, -1.5, 1), D(.6, -.16, -36, 17, -1.7, .85), D(.88, -.08, -46, 23, -1.6, .6), D(1, .18, -38, 24, -.6, .5, { trail: 1 }),
     D(1.4, .42, 20, 21, 1.5, 1), D(2.3, .42, 21, 20, 1.5, .85), D(2.7, .34, 13, 13, 1.2, .5), D(3.1, .2, 6, 6, .4, .2),
   ];
-  const LIST = { 'cast:magusplit': [RAISE, 'r'], 'cast:magurain': [CAST_UP, 'r'], 'cast:maguimpact': [KAZAN, 'r'], 'cast:magufunka': [TOUCH, 'r'], 'cast:magumeigo': [HAND, 'r'], 'cast:magujab': [PUNCH, 'r'], 'cast:maguleft': [PUNCH, 'l'], 'cast:maguupper': [UPPER, 'r'], 'cast:maguslam': [SLAM, 'r'] };
+  const LIST = { 'cast:magusplit': [RAISE, 'r'], 'cast:maguvolcano': [CAST_UP, 'r'], 'cast:magurain': [CAST_UP, 'r'], 'cast:maguimpact': [KAZAN, 'r'], 'cast:magufunka': [TOUCH, 'r'], 'cast:magumeigo': [HAND, 'r'], 'cast:magujab': [PUNCH, 'r'], 'cast:maguleft': [PUNCH, 'l'], 'cast:maguupper': [UPPER, 'r'], 'cast:maguslam': [SLAM, 'r'] };
   const moment = (p, m) => (p.t < m.wu ? p.t / m.wu : p.t < m.wu + m.act ? 1 + (p.t - m.wu) / m.act : min(3, 2 + (p.t - m.wu - m.act) / m.rec));
 
   // what is held goes to the end of the fist, pointed the way of the blow. cells = [x, y, colour], hx, hy = the hand they were painted in
@@ -435,7 +526,7 @@
       if (d.haki) { haki(ctx, ex, ey, a, d.s, t); for (let i = 0; i < 4; i++) spite(ctx, ex, ey, rnd(i + floor(t * 12)) * PI * 2, d.s * .7, d.s * 1.2 + 16, i * 9, floor(t * 24)); }
       if (d.orb) ball(ctx, ev(p.x + c * d.x * 20), ey - d.orb * .7, d.orb, t, 3, 0, 0, 0, .45);
       drips(ctx, ex, ey, d.s, t, n);
-      if ((hand || clip === 'cast:magurain') && u < 1) for (let i = 0; i < 16; i++) { const q = (t * 3 + rnd(i + 2)) % 1, b = rnd(i + 8) * PI * 2, rr = (1 - q) * 40 + 6; ctx.fillStyle = q < .4 ? MAG.red : q < .75 ? MAG.orange : MAG.white; ctx.fillRect(ev(ex + cos(b) * rr), ev(ey + sin(b) * rr * .8), q > .6 ? 4 : 2, q > .6 ? 4 : 2); } // the heat drawn in
+      if ((hand || clip === 'cast:magurain' || clip === 'cast:maguvolcano') && u < 1) for (let i = 0; i < 16; i++) { const q = (t * 3 + rnd(i + 2)) % 1, b = rnd(i + 8) * PI * 2, rr = (1 - q) * 40 + 6; ctx.fillStyle = q < .4 ? MAG.red : q < .75 ? MAG.orange : MAG.white; ctx.fillRect(ev(ex + cos(b) * rr), ev(ey + sin(b) * rr * .8), q > .6 ? 4 : 2, q > .6 ? 4 : 2); } // the heat drawn in
       if (holds && grip) carried(ctx, held, grip[0], grip[1], ex + cos(a) * d.s, ey + sin(a) * d.s, a);
       ctx.globalAlpha = was;
     };
@@ -475,6 +566,7 @@
     if (m.cast === 'maguimpact') return loose(c, m, mine_, W);
     if (m.cast === 'magurain') return hurl(c, m, mine_, W);
     if (m.cast === 'magusplit') return split(c, m, mine_, W);
+    if (m.cast === 'maguvolcano') return erupt5(c, m, mine_, W);
     if (m.cast !== 'magufunka') return false;
     const near = mine_ || hypot(c.x - W.player.x, c.y - W.player.y) < 420, x = c.x + cos(c.a) * 17, y = c.y + sin(c.a) * 10 + 1;
     const reach = W.targets().filter((e) => hypot(e.x - c.x, e.y - c.y) < FUNKA.seek + e.r), foes = reach.filter((e) => e.kind !== 'dummy'); // a training dummy only when there is nobody else
@@ -591,7 +683,7 @@
   }
   // the view draws back for it, so that the whole of the blast is seen
   function zoom(Z, W) {
-    let v = 1; for (const q of SPLITS) if (q.near) { const k = max(0, min(1, (q.t - .1) / .4, (2.9 - q.t) / .5)); v = max(v, 1 + .28 * k * k * (3 - 2 * k)); } for (const q of BLOWS) if (q.near && q.boom >= 0) { const k = max(0, min(1, (q.boom - .05) / .16, (1.9 - q.boom) / .5)); v = max(v, 1 + .4 * k * k * (3 - 2 * k)); }
+    let v = 1; for (const q of FIELDS) if (q.near) { const k = max(0, min(1, (q.t - .05) / .45, (3.6 - q.t) / .5)); v = max(v, 1 + .75 * k * k * (3 - 2 * k)); } for (const q of SPLITS) if (q.near) { const k = max(0, min(1, (q.t - .1) / .4, (2.9 - q.t) / .5)); v = max(v, 1 + .28 * k * k * (3 - 2 * k)); } for (const q of BLOWS) if (q.near && q.boom >= 0) { const k = max(0, min(1, (q.boom - .05) / .16, (1.9 - q.boom) / .5)); v = max(v, 1 + .4 * k * k * (3 - 2 * k)); }
     Z.v = max(Z.v, round(v * 32) / 32);
   }
   // the blow itself, drawn over everything
@@ -787,7 +879,7 @@
     for (let i = 0; i < 7; i++) { const k = (t - .25 - i * .03) / .9; if (k <= 0 || k >= 1) continue; const b = rnd(i + q.seed) * PI * 2; smoke(g, x + cos(b) * 20 * (.5 + k), y + sin(b) * 9 - k * 38, 8 * (.5 + k), .4 * (1 - k)); }
   }
   function world(W, dt) {
-    veins(W, dt); blows(W, dt); showers(W, dt); splits(W, dt);
+    veins(W, dt); blows(W, dt); showers(W, dt); splits(W, dt); fields(W, dt);
     for (const q of SINGE.splice(0)) if (q.e.alive && W.player.state !== 'dead') { W.damage(q.e, HEAT, q.a); BURSTS.push({ x: q.e.x, y: q.e.y - 20, a: q.a, t: 0, kind: 1, seed: 11 }); W.noise(.2, .1, 2600); }
     for (let i = PEND.length - 1; i >= 0; i--) {
       const q = PEND[i]; if ((q.t -= dt) > 0) continue; PEND.splice(i, 1);
@@ -801,7 +893,7 @@
       const own = p === W.player, near = own || hypot(p.x - W.player.x, p.y - W.player.y) < 340, big = m.clip === 'cast:maguslam';
       if (!q.said) { q.said = 1; if (near) { W.noise(m.wu + .1, .05, 260); W.tone(big ? 48 : 64, m.wu + .15, 'sawtooth', big ? .08 : .05, 30); } }
       if (m.clip === 'cast:magumeigo') { if (!q.done && m.x && m.x[3]) { q.done = 1; inside(W, p, m); } continue; }
-      if (m.clip === 'cast:magufunka' || m.clip === 'cast:maguimpact' || m.clip === 'cast:magurain' || m.clip === 'cast:magusplit') continue; // Z, X and C speak for themselves
+      if (m.clip === 'cast:magufunka' || m.clip === 'cast:maguimpact' || m.clip === 'cast:magurain' || m.clip === 'cast:magusplit' || m.clip === 'cast:maguvolcano') continue; // Z, X and C speak for themselves
       if (q.done || p.t < m.wu + m.act * (big ? .45 : .35)) continue; q.done = 1;
       const tip = TIPS.get(p), reach = (m.x && m.x[0]) || 46, c = cos(p.face), s = sin(p.face);
       const x = big ? p.x + c * reach * .9 : tip ? tip.x : p.x + c * reach, y = big ? p.y + s * reach * .8 + 2 : tip ? tip.y : p.y - 24 + s * reach;
@@ -846,6 +938,7 @@
   function under(ctx, now, W) {
     for (const p of awakeCrew(W)) auraUnder(ctx, p, now);
     splitUnder(ctx);
+    fieldUnder(ctx);
     for (const q of BLOWS) if (q.boom >= 0) scar(ctx, q);
     for (const B of BURSTS) {
       if (B.t < 0) continue;
@@ -859,6 +952,7 @@
   // what stands up out of the ground is sorted with the bodies
   function things(add, ctx, now, W) {
     splitThings(add, ctx);
+    fieldThings(add, ctx);
     for (const p of awakeCrew(W)) add(p.y - 2, () => auraBack(ctx, p, now), p);
     for (const q of VEINS) if (q.up >= 0) add(q.ty - 1, () => punch(ctx, q));
     for (const p of [W.player, ...W.mates.values()]) { const h = holeOf(p, W); if (h && h.t > 0 && !p.away && (p === W.player ? p.fruit === 'magu' : true)) add(p.y + 1, () => molten(ctx, p, h)); }
@@ -918,6 +1012,7 @@
     }
     for (const q of SHOWERS) sky(ctx, q);
     for (const q of SPLITS) splitOver(ctx, q, W);
+    for (const q of FIELDS) fieldOver(ctx, q, W);
     for (const p of awakeCrew(W)) auraOver(ctx, p, now);
     for (const q of BLOWS) { if (q.boom >= 0) { gloom(ctx, q, W); after(ctx, q); } smash(ctx, q, W); }
   }
@@ -936,16 +1031,18 @@
   const ryuseiMove = K.move('Ryusei Kazan', 'You hurl a mass of lava into the sky and it comes back down as a shower of meteors over a wide ring, a giant one last.', 'magurain', 500, [.62, .25, .6], 44, 120, 22, { knock: 0, jetBlow: 1 });
   const splitMove = K.move('Splitting Earth', 'You drive your fist into the ground. It splits open ahead of you and lava bursts up all along the crack, a great geyser last.', 'magusplit', 420, [SPLIT.wu, SPLIT.act, SPLIT.rec], 40, 120, 12, { knock: 0, jetBlow: 1 });
 
+  const eruptMove = K.move('Volcanic Eruptions', 'Volcanoes push up out of the ground under your enemies and blast magma into the sky, which rains back down on them.', 'maguvolcano', 460, [ERUPT.wu, ERUPT.act, ERUPT.rec], 42, 130, 16, { knock: 0, jetBlow: 1 });
+
   K.add({
     id: 'magu',
     fruit: { name: 'Magu Magu no Mi', type: 'Logia', rarity: 'epic', color: '#ff7a16', dark: '#7a1608', role: 'Heavy damage and burns', passive: 'Magma body: every 10 seconds an ordinary enemy’s blow goes through you. Whoever hits you from close up catches fire.', desc: 'Your body becomes magma: slow, very hot, and everything it touches burns.',
-      moves: [funkaMove, daiMove, ryuseiMove], awake: [splitMove, daiMove, ryuseiMove] },
+      moves: [funkaMove, daiMove, ryuseiMove], awake: [splitMove, eruptMove, ryuseiMove] },
     status: { magutoss: tossed },
     icons: window.PX ? { fruit_magu: window.PX.ICONS.fruit } : {},
-    casts: { magusplit: [[0, { r, l: [2, 8] }], [.6, { r, l: [6, 0], lean: -6, crouch: 1, wide: 5 }], [.88, { r, l: [7, -2], lean: -9, hop: 6, wide: 6 }], [1.4, { r, l: [-7, 5], lean: 10, crouch: 11, wide: 11 }], [2.3, { r, l: [-7, 5], lean: 9, crouch: 10, wide: 11 }], [3, { r, l: [2, 8] }]], magujab: jab('r', 'l'), maguleft: jab('l', 'r'), maguupper: upper, maguslam: slam, magumeigo: meigo, magufunka: funka, maguimpact: punch_, magurain: volley },
+    casts: { maguvolcano: volley, magusplit: [[0, { r, l: [2, 8] }], [.6, { r, l: [6, 0], lean: -6, crouch: 1, wide: 5 }], [.88, { r, l: [7, -2], lean: -9, hop: 6, wide: 6 }], [1.4, { r, l: [-7, 5], lean: 10, crouch: 11, wide: 11 }], [2.3, { r, l: [-7, 5], lean: 9, crouch: 10, wide: 11 }], [3, { r, l: [2, 8] }]], magujab: jab('r', 'l'), maguleft: jab('l', 'r'), maguupper: upper, maguslam: slam, magumeigo: meigo, magufunka: funka, maguimpact: punch_, magurain: volley },
     attack, use, cast, sound: () => true, zoom, hit, hurt, pack, tick, world, body, under, things, over, gear: wake,
     hud: (p, F, W) => { const top = (F.mast || window.COMBAT.MASTERY).xp.length; return W.mastery() < top && !(p.awake > 0) ? '' : `<small class="gh">${p.awake > 0 ? `<b>Awakened ${ceil(p.awake)}s</b>` : p.awakeCd > 0 ? `Awakening in ${ceil(p.awakeCd)}s` : 'Form key: Awakening'}</small>`; },
     hudKey: (p) => `${ceil(p.awake || 0)}.${ceil(p.awakeCd || 0)}`,
-    reset: (p) => { PEND.length = 0; SINGE.length = 0; SPLITS.length = 0; if (p) { p.maguCd = 0; p.maguHole = null; p.awake = p.awakeCd = 0; } }, leave: () => { PEND.length = 0; BURSTS.length = 0; VEINS.length = 0; BLOWS.length = 0; SHOWERS.length = 0; SINGE.length = 0; SPLITS.length = 0; },
+    reset: (p) => { PEND.length = 0; SINGE.length = 0; SPLITS.length = 0; FIELDS.length = 0; if (p) { p.maguCd = 0; p.maguHole = null; p.awake = p.awakeCd = 0; } }, leave: () => { PEND.length = 0; BURSTS.length = 0; VEINS.length = 0; BLOWS.length = 0; SHOWERS.length = 0; SINGE.length = 0; SPLITS.length = 0; FIELDS.length = 0; },
   });
 })();

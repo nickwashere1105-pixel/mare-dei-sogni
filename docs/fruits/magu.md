@@ -20,3 +20,6 @@ Same day 19:58Z, Nick: cooler punch, bigger shower. Punch: rocks and fire column
 - Form key at full mastery: 20 s awake, then 60 s of rest. Z changes; X and C stay as they are until their awakened moves are built.
 - Z, **Splitting Earth** (look picked by Nick): 420 damage, 40 stamina, 120 stagger, 12 s. The ground splits 262 px ahead, takes everyone 36 px to each side (55% of the damage), lava bursts up in turn and a great geyser ends it (86 px, 55%). Fountains, rocks, smoke and lava lumps: `fx/magu-fissure.png`, painted by `tools/make_fissure.py`. The lava river and lakes are worked out in the game, dot by dot (`ground()` in `fruit-magu.js`). Test: `tools/test_magu_awake.js`.
 - **Not to be published until all three awakened moves are built.**
+
+### X awake: Volcanic Eruptions (Nick's own description)
+Up to 5 volcanoes push up under the closest enemies (spread 150 px apart, within 300), erupt one after another and throw lumps of magma high into the sky that rain back down; enemies no volcano reaches get the rain aimed at them. Damage shares: rising .3, eruption .4, each falling lump .1 (at most 3 per enemy). Cones are row 6 of fx/magu-fissure.png (`volcano()` in tools/make_fissure.py, a height field). The caster sends the volcano spots in `c.l`, so a friend sees the same ones.
