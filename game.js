@@ -1392,7 +1392,7 @@
     place: () => PLACE, walkable, clear: (x0, y0, x1, y1) => PLACES.clear(PLACE, x0, y0, x1, y1), settle: (x, y, r) => PLACES.settle({ ...PLACE, obstacles }, x, y, r), obstacles: () => obstacles, smash,
     wall: (o) => { obstacles.push(o); NAV.forget(); }, unwall: (o) => { const i = obstacles.indexOf(o); if (i >= 0) { obstacles.splice(i, 1); NAV.forget(); } },
     send: (f, e, d) => tell({ k: 'fk', f, e, d }), request: (f, e, d) => askKeeper({ k: 'fk', f, e, d }), answer: (id, f, e, d) => whisper(id, { k: 'fk', f, e, d }),
-    later, EFX, ZONES, projectiles, particles, floater, toast, tone, noise, spark, calm: () => !shakeOn, camera: () => [camX, camY], view: () => ({ x: camX, y: camY, w: VW, h: VH }), ac: () => AC, on: () => soundOn, shake: (v) => { shake = Math.max(shake, v); }, freeze: (v) => { hitStop = Math.max(hitStop, v); },
+    later, EFX, ZONES, projectiles, particles, floater, toast, tone, noise, spark, calm: () => !shakeOn, camera: () => [camX, camY], view: () => ({ x: camX, y: camY, w: VW, h: VH }), shake: (v) => { shake = Math.max(shake, v); }, freeze: (v) => { hitStop = Math.max(hitStop, v); },
   });
   FK.status(NIKA.STATUS); // what Gear 5 leaves on an enemy (Dawn Whip's coil)
   // everything you see of an ability, and (only for its owner: mine) the parts that hit by themselves
