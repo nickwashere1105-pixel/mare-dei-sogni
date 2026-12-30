@@ -347,7 +347,7 @@ html #flame:not([style*=none])~#prompts{bottom:208px}
 html #flame{left:18px;bottom:150px;width:190px;background:var(--ink);border-left:2px solid var(--ln);font-size:16px;padding:3px 8px 5px}html #flame b{font-weight:400}html #flame.on i{background:linear-gradient(90deg,#ff5a1a,#ffd060)}
 /* the fruit and weapon moves: two strips, no frames. The weapon strip sits left of the fruit strip, and takes the corner when there is no fruit */
 html #fruits,html #wmoves{position:absolute;bottom:16px;right:16px;width:212px;padding:4px 7px;background:var(--ink);border-top:2px solid var(--ln);font-size:15px;line-height:1}
-html #wmoves{right:238px;width:196px}html #fruits[style*=none]+#wmoves{right:16px}
+html #wmoves{right:238px;width:196px}
 html #fruits{display:block}html #fruits .fic{display:none}
 html #fruits .fnm{min-width:0;padding-top:1px}html #fruits .fnm .x{display:none}
 html #fruits .fnm b{font-size:16px;line-height:18px;font-weight:400}html #fruits .fnm small{font-size:14px;line-height:14px}html #fruits .fnm em{font-size:14px}
@@ -423,12 +423,17 @@ html #hud #prompts{left:16px;bottom:104px;font-size:13px;gap:3px}html #prompts .
 html #hud #flame{left:16px;bottom:104px;border-left:1px solid #fff;font-size:14px}html #hud #flame:not([style*=none])~#prompts{bottom:164px}
 /* the moves: thin lists over the weapon */
 html #hud #fruits,html #hud #wmoves{bottom:166px;right:16px;border:0;border-image:none;border-top:1px solid var(--ln);background:linear-gradient(270deg,rgba(0,0,0,.82),rgba(0,0,0,.5));padding:4px 8px 5px;font-size:13px}
-html #hud #fruits{width:246px}html #hud #wmoves{width:246px;right:272px}html #hud #fruits[style*=none]+#wmoves{right:16px}
+html #hud #fruits{width:246px}
+/* the weapon's moves stand right beside its card */
+html #hud #wmoves{width:246px;right:286px;bottom:16px;min-height:74px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;border:1px solid rgba(255,255,255,.4)}
+html #hud #wmoves .wab kbd{width:auto;min-width:20px;padding:0 3px;text-align:center}
+html #hud #wmoves .ab.now span,html #hud #wmoves .ab.now small{color:var(--gold);font-weight:600}
 html #hud #fruits.geared{border-top-color:#e0574a}html #hud #fruits.g5{border-top-color:var(--gold)}html #hud #fruits.sz{border-top-color:#5cb4f6}
 html #hud #fruits .fnm>b{font-family:var(--head);font-size:16px;line-height:20px;font-style:normal;text-transform:none}
 html #hud #fruits .ab,html #hud #wmoves .ab{height:23px;font-size:14px;gap:8px}html #hud #fruits .ab canvas{width:15px;height:15px}
 html #hud #fruits .fab kbd,html #hud #wmoves .wab kbd{border:1px solid #000!important;background:#fff!important;width:20px;height:18px;line-height:15px}
 html #hud #fruits .ab.cd kbd,html #hud #wmoves .ab.cd kbd,html #hud #wmoves .ab.off kbd{background:#4a4950!important;color:#c8c6ce!important;box-shadow:0 0 0 1px #6a6870}
+html #hud #wmoves .wab .ab kbd{width:auto;min-width:20px;padding:0 3px}
 html #fruits .ab>i,html #wmoves .ab>i{height:1px;background:#fff}
 /* the captain in front of you, and the Admiral */
 html #hud #boss .bn{font-size:22px;line-height:24px;font-style:normal;text-transform:none;color:#fff;text-shadow:var(--edge)}

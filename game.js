@@ -2756,31 +2756,32 @@
     if (RF) { const sera = PC.race === 'seraphim'; fl.className = 'box ' + (p.flame ? 'on' : 'offf') + (sera ? ' sera' : ''); fl.innerHTML = `<b>${esc(RF.name)}: ${p.flame ? 'ON' : p.buffs.burst ? 'BURST' : 'OFF'}</b><small>${keyOf('flame')}${p.flameCd > 0 ? ' · ' + Math.ceil(p.flameCd) + 's' : ''}</small><div><i style="width:${p.heat}%"></i></div>`; }
     if (armed) { hs.innerHTML = `<small>${keyOf('haki')}</small>${p.haki > 0 || p.hakiCd > 0 ? `<em>${Math.ceil(p.haki > 0 ? p.haki : p.hakiCd)}</em>` : !HT.arm && p.kingCd > 0 ? `<em>${Math.ceil(p.kingCd)}</em>` : ''}`; hs.prepend(PX.icon('fist', 6, { p: '#2a1a4a', k: '#a98aff' })); hs.classList.toggle('off', !(p.haki > 0) && (HT.arm ? p.hakiCd > 0 : p.kingCd > 0)); hs.classList.toggle('lit', p.haki > 0); }
   }
-  // the two moves of the weapon in your hand (F and Y, swords.js): their own panel, beside the fruit's. A weapon without moves of its own shows nothing
+  // every move of the weapon in your hand, in a panel next to its card: F (and Y for a weapon with moves of its own, swords.js), the technique of your style, and the finisher your mastery has opened
   const wmEl = $('#wmoves'); let WROWS = [];
   // F is sometimes the fruit's own for as long as you fight its way (Y always stays the weapon's)
   const fTaken = () => (isFull() ? 'Flying' : isHyb() && clawOn() && hybLv() >= 8 ? 'Predator Dash' : fistOn() ? 'Tremor Guard' : isDrg() && seiOn() ? 'Dragon Dash' : '');
   const boundKey = (a) => (IN.binds[a][IN.device === 'pad' ? 'pad' : 'kb'] ? keyOf(a) : '—'); // Y has no button of its own on a controller
   function renderWeaponMoves() {
-    const p = player, w = p.wb.w, ids = SWORDS.of(w.id);
-    write('wmOn', !!ids, (on) => { wmEl.style.display = on ? '' : 'none'; });
-    if (!ids) return;
-    const keys = ['skill', 'skill2', 'styletech'].map(boundKey), taken = fTaken(), T = techSkill();
-    write('wmRows', w.id + '|' + T.name + '|' + keys.join('|'), () => {
-      const box = wmEl.querySelector('.wab'); box.innerHTML = [...ids.map((id) => SWORDS.MOVES[id].name), T.name].map((name, i) => `<div><i></i><kbd>${esc(keys[i])}</kbd><span>${esc(name)}</span><small></small></div>`).join('');
-      WROWS = [...box.children].map((e) => ({ e, bar: e.firstChild, says: e.lastChild })); for (const k of ['c', 'w', 't']) for (let i = 0; i < 3; i++) was['wm' + k + i] = null;
+    const p = player, w = p.wb.w, ids = SWORDS.of(w.id), T = techSkill();
+    write('wmOn', true, () => { wmEl.style.display = ''; });
+    const fin = !armedForm() && perk(3) && FAMILIES.mastery.finisher[famId()], taken = fTaken(), kitF = (FK.armed(p, p) && FK.of(p).skill) || ''; // a fruit's own way of fighting may give F another name
+    const cost = (stam) => Math.round(stam * p.wb.stamMul * (famWeapon().stam || 1) * famSave());
+    const own = ids ? ids.map((id, i) => ({ key: i ? 'skill2' : 'skill', name: (!i && kitF) || SWORDS.MOVES[id].name, stam: SWORDS.MOVES[id].stam, cd: (p.wcd && p.wcd[id]) || 0, max: SWORDS.MOVES[id].cd, why: i ? '' : taken }))
+      : [{ key: 'skill', name: kitF || p.wb.skill.name, stam: ({ ...p.wb.set.skill.mv, ...p.wb.skill }).stam || 0, cd: 0, why: taken }];
+    const rows = [...own];
+    if (ids || T.name !== p.wb.skill.name) rows.push({ key: 'styletech', name: T.name, stam: T.stam, cd: ids ? p.tcd || 0 : 0, max: FAMILIES.tech.cd, why: techWhy() }); // a plain weapon's technique is often its F move again: listed once
+    if (fin) rows.push({ key: 'heavy', name: SWORDS.MOVES[fin.move].name, cd: 0, why: '', says: p.finT > 0 ? 'Now!' : 'after combo', ready: p.finT > 0 });
+    const keys = rows.map((r) => boundKey(r.key));
+    write('wmRows', w.id + '|' + rows.map((r) => r.name).join('|') + '|' + keys.join('|'), () => {
+      const box = wmEl.querySelector('.wab'); box.innerHTML = rows.map((r, i) => `<div><i></i><kbd>${esc(keys[i])}</kbd><span>${esc(r.name)}</span><small></small></div>`).join('');
+      WROWS = [...box.children].map((e) => ({ e, bar: e.firstChild, says: e.lastChild })); for (const k of ['c', 'w', 't']) for (let i = 0; i < 4; i++) was['wm' + k + i] = null;
     });
-    ids.forEach((id, i) => {
-      const M = SWORDS.MOVES[id], cd = (p.wcd && p.wcd[id]) || 0, cost = Math.round(M.stam * p.wb.stamMul * (famWeapon().stam || 1) * famSave()), off = i === 0 && taken, R = WROWS[i];
-      write('wmc' + i, `ab ${off ? 'off' : cd > 0 ? 'cd' : ''} ${p.st < cost * 0.5 || p.exhausted ? 'low' : ''}`, (v) => { R.e.className = v; });
-      wide('wmw' + i, R.bar, !off && cd > 0 ? Math.min(100, (cd / M.cd) * 100) : 0);
-      write('wmt' + i, off || (cd > 0 ? Math.ceil(cd) + 's' : cost + ' ST'), (v) => { R.says.textContent = v; });
+    rows.forEach((r, i) => {
+      const R = WROWS[i], paid = r.says ? 0 : cost(r.stam);
+      write('wmc' + i, `ab ${r.why ? 'off' : r.cd > 0 ? 'cd' : ''} ${r.ready ? 'now' : ''} ${!r.says && (p.st < paid * 0.5 || p.exhausted) ? 'low' : ''}`, (v) => { R.e.className = v; });
+      wide('wmw' + i, R.bar, !r.why && r.cd > 0 ? Math.min(100, (r.cd / r.max) * 100) : 0);
+      write('wmt' + i, r.why || (r.cd > 0 ? Math.ceil(r.cd) + 's' : r.says || paid + ' ST'), (v) => { R.says.textContent = v; });
     });
-    // the third row: the technique of your style
-    const R = WROWS[2], why = techWhy(), cd = p.tcd || 0, cost = Math.round(T.stam * p.wb.stamMul * (famWeapon().stam || 1) * famSave());
-    write('wmc2', `ab ${why ? 'off' : cd > 0 ? 'cd' : ''} ${p.st < cost * 0.5 || p.exhausted ? 'low' : ''}`, (v) => { R.e.className = v; });
-    wide('wmw2', R.bar, !why && cd > 0 ? Math.min(100, (cd / FAMILIES.tech.cd) * 100) : 0);
-    write('wmt2', why || (cd > 0 ? Math.ceil(cd) + 's' : cost + ' ST'), (v) => { R.says.textContent = v; });
   }
   // what a fruit of its own file adds under the three abilities
   function kitPanel(fs, p, F) { const html = FK.ask(p, 'hud', p, F, KW) || ''; let el = fs.querySelector('.fkit'); if (!el) { if (!html) return; el = document.createElement('div'); el.className = 'fkit'; el.style.gridColumn = '1/-1'; fs.append(el); was.fkit = ''; } write('fkit', html, (v) => { el.innerHTML = v; }); }
