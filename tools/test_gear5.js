@@ -47,10 +47,13 @@ async function main() {
     check('Dawn Cymbal: hits everybody between the plates', c1.every((e) => e.lost > 0), JSON.stringify(c1));
     check('Dawn Cymbal: ordinary enemies scatter, a captain does not', ran[0] > 60 && ran[1] > 60 && ran[2] < 40, JSON.stringify(ran));
     // Mole Pistol (third set of keys): the small fists on the way do nothing, the uppercut hits once
-    await press(P, 'Tab'); await wait(900); await press(P, 'Tab'); await wait(900);
+    await press(P, 'Tab'); await wait(900);
     await wait(1500); const f4 = await still(P); await set([['marine', 138, -6]], f4); await wait(400);
-    await P.keyboard.down('KeyZ'); await wait(80); await P.keyboard.up('KeyZ'); await wait(1400); const m1 = await read(f4); await wait(900); const m2 = await read(f4);
-    check('Mole Pistol: the uppercut reaches a far enemy and hits once', m1[0].lost > 0 && m2[0].lost === m1[0].lost, JSON.stringify([m1, m2]));
+    await P.keyboard.down('KeyZ'); await wait(80); await P.keyboard.up('KeyZ'); await wait(500); const mk = await P.evaluate(() => window.__game.player.move && window.__game.player.move.parts); await wait(900); const m1 = await read(f4); await wait(900); const m2 = await read(f4);
+    check('Mole Pistol: the uppercut reaches a far enemy and hits once', mk === 'mole' && m1[0].lost > 0 && m2[0].lost === m1[0].lost, JSON.stringify([m1, m2]));
+    await wait(1500); const f5 = await still(P); await set([['marine', 84, -4], ['marine', 150, 4]], f5); await wait(400);
+    await P.keyboard.down('KeyX'); await wait(80); await P.keyboard.up('KeyX'); await wait(1150); const chain = await P.evaluate(() => (window.__game.player.move && window.__game.player.move.x || []).slice()); await wait(1200); const z = await read(f5);
+    check('Lightning: hits everybody on its line, and knows where to jump', z.every((e) => e.lost > 0) && chain.length >= 6, JSON.stringify([chain, z]));
   } else {
     await P.evaluate(() => { window.__game.openMenu('online'); [...document.querySelectorAll('.mi')].find((b) => b.textContent.includes('Open a new room')).click(); }); await P.waitForFunction(() => document.querySelector('.roomcode'), null, { timeout: 30000 });
     const code = await P.evaluate(() => document.querySelector('.roomcode').textContent.trim()), J = await open(), Q = J.page;
@@ -70,10 +73,13 @@ async function main() {
     await wait(1500); const f3 = await still(Q); await set([['marine', 64, -6], ['marine', 82, 8]], f3); await Q.waitForFunction(() => window.__game.enemies.filter((e) => e.alive).length === 2, null, { timeout: 10000 }); await wait(600);
     const c0 = await read(f3); await cast(Q, 'KeyC'); await wait(800); const c1 = await read(f3);
     check('a guest’s Dawn Cymbal scatters the host’s enemies', c1.every((e, i) => e.lost > 0 && Math.hypot(e.x - c0[i].x, e.y - c0[i].y) > 60), JSON.stringify([c0, c1]));
-    await press(Q, 'Tab'); await wait(900); await press(Q, 'Tab'); await wait(900);
+    await press(Q, 'Tab'); await wait(900);
     await wait(1500); const f4 = await still(Q); await set([['marine', 138, -6]], f4); await Q.waitForFunction(() => window.__game.enemies.filter((e) => e.alive).length === 1, null, { timeout: 10000 }); await wait(600);
     await cast(Q, 'KeyZ'); await wait(800); const mm = await read(f4);
     check('a guest’s Mole Pistol hits the host’s enemy', mm[0].lost > 0, JSON.stringify(mm));
+    await wait(1500); const f5 = await still(Q); await set([['marine', 84, -4], ['marine', 150, 4]], f5); await Q.waitForFunction(() => window.__game.enemies.filter((e) => e.alive).length === 2, null, { timeout: 10000 }); await wait(600);
+    await cast(Q, 'KeyX'); await wait(800); const z = await read(f5);
+    check('a guest’s Lightning hits the host’s enemies', z.every((e) => e.lost > 0), JSON.stringify(z));
     check('no errors on the guest', !J.errors.length, J.errors.join(' | '));
   }
   check('no errors in the game', !H.errors.length, H.errors.join(' | '));
