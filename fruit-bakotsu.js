@@ -299,7 +299,104 @@
   // the sky goes dark for the storm
   function gloom(g, now, W) {
     let a = 0; for (const S of STORMS) { if (hypot(S.x0 - W.player.x, S.y0 - W.player.y) > 700) continue; const t = stormTime(S, now); a = max(a, .72 * clamp((t + .3) / .3, 0, 1) * clamp((CUTSTORM.life - t) / .4, 0, 1)); }
+    for (const S of QUAKES) { if (hypot(S.x - W.player.x, S.y - W.player.y) > 700) continue; const t = quakeTime(S, now); a = max(a, .66 * clamp((t + .4) / .4, 0, 1) * clamp((QUAKE.life - t) / .5, 0, 1)); }
     if (a <= 0) return; const was = g.globalAlpha, [cx, cy] = W.camera(); g.globalAlpha = was * a; g.fillStyle = '#0c1420'; g.fillRect(cx - 40, cy - 40, 720, 440); g.globalAlpha = was;
+  }
+
+  // ---------- X awakened, Hoof Quake ----------
+  // the horse rears and comes down: the ground splits outward, ghost fire erupts along the splits, a second stamp, and then it all goes up at once.
+  // reach = how far the splits run (squashed to the ground's angle), stamp = the second blow, end = the great eruption (after the first blow), life = all gone
+  const QUAKE = { reach: 220, squash: .58, run: .34, stamp: .55, end: 1.15, life: 2.3, splits: 11, first: .2 };
+  const QUAKES = [];
+  const inQuake = (x, y, e) => hypot(e.x - x, (e.y - y) / (QUAKE.squash + .14)) < QUAKE.reach + e.r;
+  function quake(p, mv, dt, W) {
+    if (!mv.hum) { mv.hum = 1; W.tone(46, mv.wu + .1, 'sawtooth', .1, 90); W.noise(mv.wu, .08, 500); }
+    p.invuln = max(p.invuln, .08);
+    if (p.t < mv.wu) return;
+    const t = p.t - mv.wu;
+    const caught = () => W.targets().filter((e) => inQuake(mv.qx, mv.qy, e) && W.clear(mv.qx, mv.qy, e.x, e.y));
+    const strike = (e, share) => W.damage(e, { ...mv, atk: Math.round((mv.atk || 0) * share), m: 1, stag: share > .5 ? mv.stag : 0, knock: share > .5 ? mv.knock : 0 }, atan2(e.y - mv.qy, e.x - mv.qx));
+    if (!mv.off) { mv.off = 1; mv.qx = p.x; mv.qy = p.y; mv.got = new Set(); W.noise(.7, .32, 300); W.tone(42, .9, 'sine', .34, -16); W.tone(120, .3, 'square', .08, -80); W.freeze(.1); W.shake(22); }
+    // each enemy takes a first bite as the split reaches them
+    if (!mv.done) for (const e of caught()) if (!mv.got.has(e) && t >= QUAKE.run * min(1, hypot(e.x - mv.qx, (e.y - mv.qy) / QUAKE.squash) / QUAKE.reach)) { mv.got.add(e); strike(e, QUAKE.first); }
+    if (t >= QUAKE.stamp && !mv.again) { mv.again = 1; W.noise(.6, .3, 420); W.tone(38, .8, 'sine', .32, -14); W.tone(1600, .2, 'triangle', .07, -900); W.freeze(.08); W.shake(20); }
+    if (t >= QUAKE.end && !mv.done) {
+      mv.done = 1; for (const e of caught()) strike(e, 1 - QUAKE.first);
+      W.noise(1, .34, 3000); W.noise(.8, .24, 260); W.tone(34, 1.2, 'sine', .36, -10); W.tone(1400, .4, 'triangle', .1, -1100); W.shake(26); W.freeze(.18);
+    }
+  }
+  // the splits: jagged paths from the hooves, and the places along them where fire comes up
+  function quakeMap(S) {
+    const r = (i) => rnd(i + S.seed), paths = [], vents = [];
+    for (let i = 0; i < QUAKE.splits; i++) {
+      let a = (i + r(i) * .5) / QUAKE.splits * PI * 2; const L = QUAKE.reach * (.72 + .3 * r(i + 20)), pts = [[S.x, S.y]]; let x = S.x, y = S.y;
+      for (let j = 1; j <= 6; j++) { const b = a + (r(i * 9 + j) - .5) * 1.1; x += cos(b) * L / 6; y += sin(b) * L / 6 * QUAKE.squash; pts.push([x, y]); }
+      paths.push(pts);
+      for (const j of i % 2 ? [3, 6] : [2, 4, 6]) if (!(j === 6 && i % 3 === 0)) vents.push({ x: pts[j][0], y: pts[j][1], at: QUAKE.run * j / 6, big: .7 + .5 * r(i * 7 + j), seed: i * 11 + j });
+    }
+    return { paths, vents };
+  }
+  function quakeSeen(p, m, now) {
+    let S = QUAKES.find((q) => q.m === m);
+    if (!S) { if (p.t > m.wu + .2 || QUAKES.length > 7) return; S = { p, m, x: p.x, y: p.y, t: p.t - m.wu, at: now, seed: (round(p.x) * 5 + round(p.y) * 11) % 991 }; Object.assign(S, quakeMap(S)); QUAKES.push(S); }
+    S.t = p.t - m.wu; S.at = now;
+  }
+  const quakeTime = (S, now) => S.t + (now - S.at) / 1000;
+  // how high the horse is off the ground: reared before each of the two blows
+  const rear = (t, wu) => { const up = (u) => u <= 0 || u >= 1 ? 0 : u < .75 ? sin(u / .75 * PI / 2) : 1 - ((u - .75) / .25) ** 2; return max(20 * up(t / wu), 14 * up((t - wu - .2) / (QUAKE.stamp - .2))); };
+  // on the ground: the splits and the rings, under everyone's feet
+  function quakeGround(g, now, W) {
+    for (let n = QUAKES.length - 1; n >= 0; n--) {
+      const S = QUAKES[n], t = quakeTime(S, now);
+      if (t > QUAKE.life || S.p.state === 'dead') { QUAKES.splice(n, 1); continue; }
+      if (t < 0 || hypot(S.x - W.player.x, S.y - W.player.y) > 900) continue;
+      const was = g.globalAlpha, fade = clamp((QUAKE.life - t) / .5, 0, 1), grow = min(1, t / QUAKE.run), hot = t >= QUAKE.end - .2; g.globalAlpha = was * fade;
+      for (const pts of S.paths) {
+        const legs = grow * (pts.length - 1);
+        const each = (fn) => { for (let j = 0; j < legs && j < pts.length - 1; j++) { const [ax, ay] = pts[j], [bx, by] = pts[j + 1], u = min(1, legs - j); fn(ax, ay, lerp(ax, bx, u), lerp(ay, by, u), 1 - j / 7.5); } };
+        each((x0, y0, x1, y1, w) => needle(g, x0 - (x1 - x0) * .2, y0 - (y1 - y0) * .2, x1 + (x1 - x0) * .2, y1 + (y1 - y0) * .2, 24 * w + 6, '#120c18'));
+        each((x0, y0, x1, y1, w) => needle(g, x0 - (x1 - x0) * .2, y0 - (y1 - y0) * .2, x1 + (x1 - x0) * .2, y1 + (y1 - y0) * .2, 16 * w + 2, FIRE[4]));
+        each((x0, y0, x1, y1, w) => needle(g, x0 - (x1 - x0) * .2, y0 - (y1 - y0) * .2, x1 + (x1 - x0) * .2, y1 + (y1 - y0) * .2, (hot ? 12 : 8) * w, FIRE[hot ? 0 : 1]));
+      }
+      g.globalAlpha = was;
+      for (const [born, much] of [[0, 1], [.1, .7], [QUAKE.stamp, 1.15], [QUAKE.end, 1.4]]) { const u = (t - born) / .45; if (u > 0 && u < 1) { const R = 20 + QUAKE.reach * much * sqrt(u); flat(g, S.x, S.y, R, u < .35 ? FIRE[0] : FIRE[2], 0, 0); flat(g, S.x, S.y, R - 5, FIRE[1], 3, floor(u * 20)); flat(g, S.x, S.y, R - 11, FIRE[3], 4, floor(u * 14)); } }
+    }
+  }
+  // standing up out of the ground: the fire, each tongue in its place among the pirates and enemies
+  function quakeThings(add, g, now) {
+    for (const S of QUAKES) {
+      const t = quakeTime(S, now); if (t < 0) continue;
+      const surge = t < QUAKE.end ? 0 : max(0, 1 - (t - QUAKE.end) / .7), die = clamp((QUAKE.life - t) / .7, 0, 1), beat = t >= QUAKE.stamp ? max(0, 1 - (t - QUAKE.stamp) / .35) : 0;
+      for (const v of S.vents) {
+        const age = t - v.at; if (age < 0) continue;
+        const high = (26 + 30 * v.big) * min(1, age / .12) * (1 + max(0, 1 - age / .3) * .9 + beat * .7 + surge * 2) * die; if (high < 6) continue;
+        add(v.y + 2, () => blaze(g, v.x, v.y + 2, 1, 9 + 5 * v.big + surge * 6, high, .1, now, v.seed + S.seed));
+      }
+      const mid = (56 * max(0, 1 - t / .5) + 40 + beat * 50 + surge * 130) * die;
+      if (mid > 8) add(S.y - 6, () => blaze(g, S.x, S.y + 2, 1, 26 + surge * 22, mid, 0, now, S.seed + 3));
+      // blades of light thrown up with each blow
+      for (const [born, n, len] of [[0, 15, 66], [QUAKE.stamp, 17, 82], [QUAKE.end, 23, 130]]) { const u = (t - born) / .28; if (u > 0 && u < 1) add(S.y + 60, () => { burst(g, S.x, S.y - 10, n, 20 + u * 150, len * (1 - u), 13 * (1 - u) + 2, n, FIRE[4]); burst(g, S.x, S.y - 10, n, 22 + u * 150, len * .9 * (1 - u), 7 * (1 - u) + 1, n, u < .5 ? FIRE[0] : FIRE[2]); }); }
+    }
+  }
+  // over everything: the flash of the first blow, and at the end the black and white frames and the cuts that part the screen
+  function quakeOver(g, now, W) {
+    for (const S of QUAKES) {
+      const t = quakeTime(S, now); if (t < 0 || hypot(S.x - W.player.x, S.y - W.player.y) > 700) continue;
+      const [cx, cy] = W.camera(), wash = (col) => { g.fillStyle = col; g.fillRect(cx - 40, cy - 40, 720, 440); };
+      if (t < .07) wash('rgba(230,255,240,.6)');
+      if (t >= QUAKE.end && !S.opened) {
+        if (!S.boom) S.boom = now; const fl = (now - S.boom) / 1000;
+        if (fl < .11) {
+          const black = fl < .06, col = black ? '#ffffff' : BONE.o; wash(black ? '#120c18' : '#f1f7f4');
+          for (const pts of S.paths) for (let j = 0; j < pts.length - 1; j++) needle(g, ...pts[j], ...pts[j + 1], 12 * (1 - j / 7), col);
+          for (let i = 0; i < 40; i++) { const a = (i + rnd(i)) / 40 * PI * 2, R = 40 + rnd(i + 7) * 80, L = 120 + rnd(i + 3) * 320; needle(g, S.x + cos(a) * R, S.y + sin(a) * R * .7, S.x + cos(a) * (R + L), S.y + sin(a) * (R + L) * .7, 6, col, .3); }
+        } else {
+          S.opened = 1; const segs = [];
+          for (let i = 0; i < 9; i++) { const a = i / 9 * PI + rnd(i + S.seed) * .3, L = 260 + rnd(i + 5) * 120, ox = (rnd(i + 11) - .5) * 90, oy = (rnd(i + 13) - .5) * 50 - 20; segs.push([S.x + ox - cos(a) * L, S.y + oy - sin(a) * L * .7, S.x + ox + cos(a) * L, S.y + oy + sin(a) * L * .7]); }
+          BOOMS.push({ x: S.x, y: S.y, segs, main: [segs[0], segs[3], segs[6]], t0: now });
+        }
+      }
+    }
   }
 
   // ---------- X, Bone Gallop ----------
@@ -420,6 +517,8 @@
     // coiled, the arm thrown up and held there, one stroke down and across, held until the hooves land
     // as the drawn stroke, but the arm held out until the great slash has fallen
     bakowz: [[0, {}], [.4, { r: [-2, 7], l: [-3, 6], lean: 5, wide: 4 }], [1, { r: [-4, 7], l: [-4, 6], lean: 7, wide: 4 }], [1.12, { r: [13, 2], l: [-7, 5], lean: 9, wide: 5 }], [1.9, { r: [13, 3], l: [-7, 5], lean: 7, wide: 5 }], [1.96, { r: [6, 10], l: [-5, 6], lean: 8, wide: 5 }], [2.6, { r: [0, 6], l: [-3, 6], lean: 2, wide: 3 }], [3, {}]],
+    // rears, both arms up, comes down with everything; up again for the second stamp
+    bakowx: [[0, {}], [.7, { r: [1, -9], l: [-1, -9], lean: -6, wide: 4 }], [1, { r: [2, -10], l: [0, -10], lean: -7, wide: 4 }], [1.04, { r: [11, 8], l: [-9, 8], lean: 9, crouch: 5, wide: 8 }], [1.24, { r: [3, -8], l: [-2, -8], lean: -5, wide: 5 }], [1.39, { r: [11, 9], l: [-9, 9], lean: 9, crouch: 6, wide: 8 }], [1.75, { r: [12, -3], l: [-11, -3], lean: -2, wide: 7 }], [2.3, { r: [9, 5], l: [-8, 5], lean: 3, wide: 5 }], [3, {}]],
     bakohc: [[0, {}], [.55, { r: [-3, 7], l: [1, 7], lean: 6, wide: 5 }], [1, { r: [-5, 8], l: [0, 8], lean: 8, wide: 5 }], [1.09, { r: [-2, -11], l: [-4, 5], lean: -4, wide: 4 }], [1.28, { r: [-4, -12], l: [-5, 5], lean: -6, wide: 4 }], [1.3, { r: [13, 7], l: [-9, 2], lean: 10, wide: 5 }], [1.53, { r: [12, 8], l: [-9, 3], lean: 9, wide: 5 }],
       // then both hands, faster than they can be followed
       [1.58, { r: [13, -6], l: [-8, 6], lean: 7, wide: 6 }], [1.63, { r: [-8, 6], l: [13, 5], lean: 8, wide: 6 }], [1.68, { r: [13, 6], l: [-6, -8], lean: 6, wide: 6 }], [1.73, { r: [-7, -8], l: [13, -3], lean: 7, wide: 6 }], [1.77, { r: [13, 0], l: [-8, 7], lean: 9, wide: 6 }], [1.81, { r: [-8, 0], l: [13, 4], lean: 8, wide: 6 }], [1.85, { r: [13, -7], l: [-7, 4], lean: 7, wide: 6 }], [1.89, { r: [-7, 6], l: [13, -4], lean: 8, wide: 6 }], [1.93, { r: [13, 6], l: [-9, -2], lean: 10, wide: 7 }], [2.4, { r: [8, 8], l: [-6, 6], lean: 4, wide: 4 }], [3, {}]],
@@ -1264,9 +1363,10 @@
     if (h !== q.h) { q.h = h; if (SHIFTS.length < 8) SHIFTS.push({ p, t0: now }); }
     const seat = h && p.state !== 'dead' && !p.swim ? { k: q.k, ph: q.ph, go: q.run < .02 ? 0 : min(1, q.run), now } : null;
     if (p.state === 'attack' && p.move && clip === 'cast:bakowz') stormSeen(p, p.move, now, W);
+    const quaking = p.state === 'attack' && p.move && clip === 'cast:bakowx'; if (quaking) quakeSeen(p, p.move, now);
     if (blows(ctx, p, s, seat ? { ...o, dir: seat.k > 0 ? 1 : 3, bkH: seat } : o, fx, clip, now, S, W, seat)) return true;
     if (!seat) return false;
-    const y = p.y - ((fx && fx.lift) || 0), awake = me ? p.awake > 0 : !!(p.fk && p.fk[5]);
+    const y = p.y - ((fx && fx.lift) || 0) - (quaking ? ev(rear(p.t, p.move.wu)) : 0), awake = me ? p.awake > 0 : !!(p.fk && p.fk[5]);
     if (awake) { // awakened: ghost fire pours off the horse
       // it bursts up as he wakes, then burns steadily; at a run it lies back
       if (!q.woke) q.woke = now; const flare = max(0, 1 - (now - q.woke) / 800);
@@ -1310,6 +1410,7 @@
     }
     for (const M of MARKS) add(M.t.y + 66, () => struck(g, M, now));
     for (let i = SHIFTS.length - 1; i >= 0; i--) if (now - SHIFTS[i].t0 > 440 || now < SHIFTS[i].t0) SHIFTS.splice(i, 1);
+    quakeThings(add, g, now);
     for (const q of SHIFTS) add(q.p.y + 90, () => shift(g, q, now));
     for (let i = HOOVES.length - 1; i >= 0; i--) if (now - HOOVES[i].t0 > 360 || now < HOOVES[i].t0) HOOVES.splice(i, 1);
     for (const q of HOOVES) add(q.y - 1, () => hooves(g, q, now));
@@ -1317,7 +1418,7 @@
     for (const q of SNAPS) add(q.t.y + 140, () => snap(g, q, now));
     graveThings(add, g, now);
   }
-  const clear = () => { BLOWS.length = 0; MARKS.length = 0; PENDING.length = 0; RUNS.clear(); TRAILS.length = 0; RIDES.clear(); PATHS.length = 0; REAPS.clear(); BOOMS.length = 0; CHARGES.clear(); WAKE.length = 0; DRAWS.length = 0; SNAPS.length = 0; HOOVES.length = 0; SHIFTS.length = 0; CUTS.length = 0; STORMS.length = 0; SIXES.clear(); SPLITS.clear(); NOVAS.length = 0; };
+  const clear = () => { BLOWS.length = 0; MARKS.length = 0; PENDING.length = 0; RUNS.clear(); TRAILS.length = 0; RIDES.clear(); PATHS.length = 0; REAPS.clear(); BOOMS.length = 0; CHARGES.clear(); WAKE.length = 0; DRAWS.length = 0; SNAPS.length = 0; HOOVES.length = 0; SHIFTS.length = 0; CUTS.length = 0; STORMS.length = 0; QUAKES.length = 0; SIXES.clear(); SPLITS.clear(); NOVAS.length = 0; };
   const reset = (p) => { p.awake = p.awakeCd = 0; solid(p); if (p.bkH || p.bkZv != null) { p.bkH = 0; p.bkZv = null; p.z = p.zv = 0; saddle(p); } RUNS.delete(p); RIDES.delete(p); REAPS.delete(p); for (let i = PENDING.length - 1; i >= 0; i--) if (PENDING[i].p === p) PENDING.splice(i, 1); };
 
   K.add({
@@ -1332,7 +1433,7 @@
     },
     icons: { bako_graves: ['.......ss', '.s....sSs', '..s..sSs.', '...ssSs..', '...sSs...', '..sSsss..', '.sSs...s.', 'sSs......', 'ss.......'], bako_gallop: ['.ss......', 's..s.....', 's..s.....', '....ss...', '...s..s..', '...s..s..', '......ss.', '.....s..s', '.....s..s'], bako_cut: ['........s', '.......ss', '......sS.', '.....sSs.', 's...sSs..', '.s.sSs...', '..sSs....', '.sSs.s...', 'ss....s..'], fruit_bakotsu: ['....ke...', '...k.....', '..ccccc..', '.cc.c.cc.', 'c.cc.cc.c', 'cccccccc.', 'cc.....cc', '.c.....c.', '..ccccc..'] },
     status: { bako_chill: { max: CHILL, draw: chilled }, bako_freeze: { hold: true, max: FREEZE, tint: 'rgba(214,224,226,.55)', draw: (g, e, now, m) => frozen(g, e, now, m, FREEZE) }, bako_grave: { hold: true, max: CUT.hold, tint: 'rgba(214,224,226,.55)', draw: (g, e, now, m) => frozen(g, e, now, m, CUT.hold) } },
-    casts, attack, veto, hit, deal, stat, gear, dodge, air, body, things, cast, tick, world, run: { 'cast:bakoz': cut, 'cast:bakox': gait, 'cast:bakoc': reap, 'cast:bakohz': pass, 'cast:bakohx': sixfold, 'cast:bakohc': sunderRun, 'cast:bakowz': storm }, pack: (p) => [p.bkN | 0, p.bkX | 0, p.bkY | 0, p.bkS | 0, p.bkH | 0, p.awake > 0 ? 1 : 0], under: (g, now, W) => { dim(g, now, W); night(g, now, W); gloom(g, now, W); }, over: (g, now, W) => { sunder(g, now, W); rush(g, now, W); drawFlash(g, now, W); impact(g, now, W); shatter(g, now, W); storming(g, now, W); }, reset, leave: clear,
+    casts, attack, veto, hit, deal, stat, gear, dodge, air, body, things, cast, tick, world, run: { 'cast:bakoz': cut, 'cast:bakox': gait, 'cast:bakoc': reap, 'cast:bakohz': pass, 'cast:bakohx': sixfold, 'cast:bakohc': sunderRun, 'cast:bakowz': storm, 'cast:bakowx': quake }, pack: (p) => [p.bkN | 0, p.bkX | 0, p.bkY | 0, p.bkS | 0, p.bkH | 0, p.awake > 0 ? 1 : 0], under: (g, now, W) => { dim(g, now, W); night(g, now, W); gloom(g, now, W); quakeGround(g, now, W); }, over: (g, now, W) => { sunder(g, now, W); rush(g, now, W); drawFlash(g, now, W); impact(g, now, W); shatter(g, now, W); storming(g, now, W); quakeOver(g, now, W); }, reset, leave: clear,
     style: 'Grave Hooves',
     _: { BLOWS, MARKS, PENDING, CUTS, TRAILS, BOOMS, REAP, PACE, HOOVES, SNAPS, HYB, PASS, SIX, SPLIT },
   });
@@ -1340,6 +1441,7 @@
   MOUNTED = [K.move('Passing Slash', 'One drawn stroke as you flash straight through. As your hand comes home it clicks, every cut along the way opens and the cold stops them.', 'bakohz', 230, [.55, .26, .85], 24, 70, 8, { parts: 'bakocut', short: 'Iai Pass', icon: 'bako_cut', knock: 30, radius: 0 }),
     K.move('Six Riders', 'You come apart into six riders who ring your enemy and cross through one after another. Then the ground holds still, and everything cut there opens at once.', 'bakohx', 260, [.4, sixAct, .45], 32, 100, 13, { parts: 'bakogallop', short: 'Six Riders', icon: 'bako_gallop', knock: 60, radius: 0 }),
     K.move('World Split', 'The horse leaps and one stroke parts the world. As the hooves land a storm of cuts fills the screen, and they all open at once.', 'bakohc', 480, [.55, splitAct, .55], 46, 140, 22, { parts: 'bakoreap', short: 'World Split', icon: 'bako_graves', knock: 90, radius: 0 })];
-  // awakened: the same three keys. So far Z is new; X and C are the horse's own until theirs are built
-  window.COMBAT.FRUITS.bakotsu.awake = [K.move('Storm of Cuts', 'You flash straight through. Behind you cut after cut opens, faster and faster, then one great slash along the whole way and they all take at once.', 'bakowz', 420, [.45, 1.3, .45], 32, 140, 14, { parts: 'bakocut', short: 'Cut Storm', icon: 'bako_cut', knock: 60, radius: 0 }), MOUNTED[1], MOUNTED[2]];
+  // awakened: the same three keys. So far Z and X are new; C is the horse's own until its is built
+  window.COMBAT.FRUITS.bakotsu.awake = [K.move('Storm of Cuts', 'You flash straight through. Behind you cut after cut opens, faster and faster, then one great slash along the whole way and they all take at once.', 'bakowz', 420, [.45, 1.3, .45], 32, 140, 14, { parts: 'bakocut', short: 'Cut Storm', icon: 'bako_cut', knock: 60, radius: 0 }),
+    K.move('Hoof Quake', 'The horse rears and stamps. The ground splits all around you, ghost fire erupts along the splits, and after a second stamp it all goes up at once.', 'bakowx', 460, [.55, 1.4, .4], 38, 150, 16, { parts: 'bakogallop', short: 'Quake', icon: 'bako_gallop', knock: 80, radius: 0 }), MOUNTED[2]];
 })();

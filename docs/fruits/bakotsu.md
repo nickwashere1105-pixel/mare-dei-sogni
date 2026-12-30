@@ -48,4 +48,5 @@ Each move is shown to Nick as a film before the next. Freezes last 2 s at most, 
 ## Awakening (in the making)
 - G: two legs, then the horse; G again on horseback awakens it (full Bakotsu mastery): 20 s, then 60 s of rest. G while awake ends it and returns to two legs. Ghost fire pours off the horse.
 - Z, Storm of Cuts (Nick picked it from three stills, 2026-12-30): a 300 px charge, cuts opening behind ever faster, then one great slash along the whole way at 1.2 s; everyone within 90 px of the line takes 420 and is frozen. 32 stamina, 14 s.
-- X and C are still the horse's own (Six Riders, World Split) until their awakened moves are picked and built.
+- X, Hoof Quake (Nick picked it): the horse rears and stamps; splits run 220 px all around with ghost fire erupting along them, a second stamp at 0.55 s, the great eruption at 1.15 s. A first bite (20%) as the split reaches each enemy, the rest of 460 at the eruption, frozen. 38 stamina, 16 s.
+- C is still the horse's own (World Split) until its awakened move is picked and built.

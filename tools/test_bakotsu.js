@@ -54,6 +54,12 @@ async function together(browser, S) {
     for (let t = 0; t < 3200; t += 80) { await wait(80); const v = await H.page.evaluate(() => { const q = [...window.__game.mates.values()][0]; return { clip: q.move && q.move.clip, fk: q.fk }; }); if (v.clip === 'cast:bakowz' && Array.isArray(v.fk) && v.fk[5] === 1) seen = true; if (!pic && t >= 900 && process.env.SHOTS) { pic = true; await H.page.screenshot({ path: path.join(process.env.SHOTS, 'bakowz.png') }); } }
     const hp = await H.page.evaluate(() => window.__game.enemies[0].hp);
     check("two players, awakened Z: the guest's storm hurts on the host", hp < 9000, String(hp)); check('two players, awakened Z: the host sees the move and the awakened horse', seen);
+    await wait(2500); await J.page.evaluate(() => { const p = window.__game.player; p.awake = 18; p.st = p.maxSt; p.fcd = [0, 0, 0]; p.state = 'move'; p.move = null; });
+    await H.page.evaluate(() => { const G = window.__game, q = [...G.mates.values()][0]; window.GAME.DEV.clear(); const e = window.GAME.DEV.spawn('brute', q.x + 60, q.y); e.cd = 999; e.def = { ...e.def, detect: 0, speed: 0, poise: 9000 }; e.hp = e.maxHp = 9000; e.poise = 9000; e.wm = false; e.wander = 999; }); await wait(900);
+    await tap('KeyX'); let seenX = false, picX = false;
+    for (let t = 0; t < 3200; t += 80) { await wait(80); const v = await H.page.evaluate(() => { const q = [...window.__game.mates.values()][0]; return q.move && q.move.clip; }); if (v === 'cast:bakowx') seenX = true; if (!picX && t >= 800 && process.env.SHOTS) { picX = true; await H.page.screenshot({ path: path.join(process.env.SHOTS, 'bakowx.png') }); } }
+    const hpX = await H.page.evaluate(() => window.__game.enemies[0].hp);
+    check("two players, awakened X: the guest's quake hurts on the host", hpX < 9000, String(hpX)); check('two players, awakened X: the host sees the move', seenX);
   }
   check('two players: no errors on either side', !H.errors.length && !J.errors.length, [...H.errors, ...J.errors].slice(0, 4).join(' | '));
 }
@@ -251,7 +257,14 @@ async function together(browser, S) {
   const early = await page.evaluate(() => 9000 - window.__game.enemies[0].hp); await run(1600);
   const late = await page.evaluate(() => 9000 - window.__game.enemies[0].hp);
   check('awake, Z is Storm of Cuts', clipZ === 'cast:bakowz', String(clipZ)); check('nothing is taken until the great slash, then it all is', early === 0 && late > 0, `${early} ${late}`);
-  await G1(); w = await who(); check('G once more ends it and goes back to two legs', !w.awake && w.h === 0 && w.cd > 55, JSON.stringify(w));
+  await run(2000); await page.evaluate(() => { const G = window.__game, p = G.player, e = G.enemies[0]; e.x = p.x - 100; e.y = p.y; p.state = 'move'; p.move = null; p.st = p.maxSt; p.fcd = [0, 0, 0]; });
+  const hp0 = await page.evaluate(() => window.__game.enemies[0].hp);
+  await page.keyboard.down('KeyX'); await run(60); await page.keyboard.up('KeyX');
+  const clipX = await page.evaluate(() => window.__game.player.move && window.__game.player.move.clip); await run(1000);
+  const bite = hp0 - await page.evaluate(() => window.__game.enemies[0].hp); await run(1400);
+  const whole = hp0 - await page.evaluate(() => window.__game.enemies[0].hp);
+  check('awake, X is Hoof Quake', clipX === 'cast:bakowx', String(clipX)); check('it bites behind too, then the eruption takes much more', bite > 0 && whole > bite * 2, `${bite} ${whole}`);
+  await run(1500); await G1(); w = await who(); check('G once more ends it and goes back to two legs', !w.awake && w.h === 0 && w.cd > 55, JSON.stringify(w));
   check('no errors on the page', !errors.length, errors.slice(0, 3).join(' | '));
   await together(browser, S);
   console.log(passed + ' passed, ' + failed + ' failed');
