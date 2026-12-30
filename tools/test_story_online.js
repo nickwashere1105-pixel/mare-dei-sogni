@@ -24,10 +24,10 @@ module.exports = async (check, pirate, end) => {
   const go = async (to, door) => { await both((P) => P.ev(([to, door]) => { window.GAME.travel(to, door); }, [to, door])); await wait(3500); };
   await go('sab-yard');
   await J.use(167.4, 50.6); await same('clues', 'the guest accepts, both have the quest');
-  await H.use(156.8, 50.4); await go('q1-cabin', 'q1-gang'); await J.use(7, 6.4); await H.use(19, 6.6); await same('report', 'the clues count for the crew, whoever finds them');
+  await H.use(156.8, 50.4); await go('q1-cabin', 'q1-gang'); await J.use(18, 10.4); await H.use(33, 9.6); await same('report', 'the clues count for the crew, whoever finds them');
   await go('sab-yard', 'q1-plank'); await J.use(167.4, 50.6); await same('valves', 'the report');
   await H.use(178.5, 50.4); await J.use(160, 50.4); await H.use(163.4, 50.4); await wait(5000); await both((P) => P.through()); await same('enter', 'the valves turned by two people open the hatch');
-  await go('q1-hold', 'q1-ladder'); await H.put(29, 11); await J.put(28, 11); await wait(2500);
+  await go('q1-hold', 'q1-ladder'); await H.put(39, 13); await J.put(38, 13); await wait(2500);
   const n = async (P) => (await P.foes()).filter((e) => e.alive).length;
   let [a, b] = await both(n); check('one salvage crew, the same for both', a === 4 && b === 4, `${a} ${b}`);
   await H.through(); await J.through(); await same('crew', 'the crew fight'); await H.use(39, 13); await god();
@@ -39,8 +39,14 @@ module.exports = async (check, pirate, end) => {
   const marks = await J.ev(() => window.__game.enemies.find((e) => e.kind === 'q1_boss') && window.__game.enemies.find((e) => e.kind === 'q1_boss').hp); check('the guest sees him', marks > 0, marks);
   await H.ev(() => { const e = window.__game.enemies.find((e) => e.kind === 'q1_boss'); e.hp = Math.floor(e.maxHp * .39); }); for (let i = 0; i < 5; i++) { await wait(700); await god(); }
   [a, b] = await both((P) => P.ev(() => STORYFIGHTS.broken())); check('the beam breaks on both screens', a && b, `${a} ${b}`);
-  await H.ev(() => { const e = window.__game.enemies.find((e) => e.kind === 'q1_boss'); e.hp = 0; e.alive = false; e.state = 'dead'; e.deadT = 0; }); await wait(5000); await H.through(); await J.through(); await same('recover', 'he falls for both');
-  await J.use(30, 8); await H.use(32.5, 8); await same('return', 'pin found by one, map by the other');
+  // the two screens show the same man doing the same thing, and his blows land on the guest
+  const look = (P) => P.ev(() => { const e = window.__game.enemies.find((e) => e.kind === 'q1_boss'); return { x: Math.round(e.x), y: Math.round(e.y), pose: e.b.pose, hp: Math.round(e.hp) }; });
+  await H.ev(() => { const e = window.__game.enemies.find((e) => e.kind === 'q1_boss'); e.b.cast = null; e.b.queue = []; ENFORCER.cast(e, 'cargo'); }); await wait(900); [a, b] = await both(look); check('the guest sees the same move, in the same place', a.pose === b.pose && Math.hypot(a.x - b.x, a.y - b.y) < 24, JSON.stringify([a, b]));
+  await wait(4000); await god(); const was = await J.ev(() => window.__game.player.hp);
+  await H.ev(() => { const e = window.__game.enemies.find((e) => e.kind === 'q1_boss'), p = window.__game.player; e.b.cast = null; e.b.queue = []; }); await J.put(27, 20); await H.put(20, 25);
+  await H.ev(() => { const e = window.__game.enemies.find((e) => e.kind === 'q1_boss'); e.b.cast = null; e.b.queue = []; e.x = 30 * 16; e.y = 20 * 16; ENFORCER.cast(e, 'grave'); }); let low = was; for (let i = 0; i < 24; i++) { await wait(500); low = Math.min(low, await J.ev(() => window.__game.player.hp)); await H.god(); } check('his blows hurt the guest', low < was, `${was} ${low}`); await god(); await wait(1500);
+  await H.ev(() => { const e = window.__game.enemies.find((e) => e.kind === 'q1_boss'); e.hp = 0; }); for (let i = 0; i < 14; i++) { await wait(1000); await god(); } await H.through(); await J.through(); await same('recover', 'he falls for both');
+  await J.use(39, 8); await H.use(41.5, 8); await same('return', 'pin found by one, map by the other');
   [a, b] = await both((P) => P.bag()); check('both have one pin and one map', a.items.length === 2 && b.items.length === 2 && [...a.items, ...b.items].every((i) => i.endsWith('×1')), JSON.stringify([a, b]));
   const before = [a.coins, b.coins]; // the bonus for the silenced warning line is already in here
   await go('sab-yard'); await H.use(167.4, 50.6); await wait(2000); await same('done', 'complete for both');

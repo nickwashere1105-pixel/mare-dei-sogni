@@ -154,13 +154,20 @@ window.STORYART = (() => {
   function frag(g, x, y) { box(g, x - 10, y - 30, 20, 16, '#e4d0a4', '#f4e8c4', '#b49c70'); R(g, '#646a7c', x - 4, y - 34, 8, 6); stroke(g, [[x - 8, y - 20], [x - 2, y - 24], [x + 2, y - 18], [x + 8, y - 22]], '#8a6a5a'); R(g, '#1c0f18', x + 2, y - 28, 2, 6); R(g, '#1c0f18', x + 6, y - 28, 4, 2); R(g, '#1c0f18', x + 8, y - 26, 2, 4); R(g, '#1c0f18', x + 6, y - 24, 4, 2); }
   // the anchor, lying where it fell, with its chain
   function anchor(g, x, y) { shadow(g, x, y, 56); for (let i = 0; i < 9; i++) box(g, x + 18 + i * 8, y - 6 + even(sin(i * 1.3) * 4), i & 1 ? 8 : 6, i & 1 ? 4 : 6, '#646a7c', '#98a0ae', '#464a5c'); box(g, x - 22, y - 8, 40, 6, '#5c6478', '#8a94a8', '#3c4254'); box(g, x + 8, y - 18, 6, 26, '#5c6478', '#8a94a8', '#3c4254'); box(g, x - 26, y - 14, 6, 8, '#5c6478', '#8a94a8', '#3c4254'); box(g, x - 24, y - 20, 12, 6, '#5c6478', '#8a94a8', '#3c4254'); box(g, x - 26, y - 4, 6, 8, '#5c6478', '#8a94a8', '#3c4254'); box(g, x - 24, y + 4, 12, 6, '#5c6478', '#8a94a8', '#3c4254'); box(g, x + 18, y - 8, 6, 8, '#98a0ae', '#d0d6e0', '#646a7c'); }
-  // the support beam: whole and cracked, or broken with its cargo slid off. k = 0..1 while it falls
+  // the things of the landing under the ship, painted with the brush of Sabaody (sabaody-art.js) once and kept
+  const MADE = new Map();
+  function made(key, w, h, paint) { if (!MADE.has(key)) { const S = new SABAODYART.Sheet(w + 4, h + 4); paint(S, SABAODYART.P); S.line(); MADE.set(key, S.canvas()); } return MADE.get(key); }
+  const slab = (S, x, y, w, h, R, v = .7) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) S.tone(x + i, y + j, R, v - j / h * .22 - i / w * .1 + (j < 2 || i < 2 ? .2 : 0)); };
+  const stand = (g, c, x, y) => g.drawImage(c, even(x - c.width / 2), even(y - c.height + 4));
+  // a mooring post: something to get behind
+  function post(g, x, y) { shadow(g, x, y, 34); stand(g, made('post', 32, 62, (S, P) => { S.lathe(18, 52, 62, () => 15, P.stone, { bend: 4 }); S.lathe(18, 12, 54, (t) => 9 + t * 1.5, P.wood, { bend: 3, paint: (u, t) => (t > .5 && t < .78 ? (Math.floor(t * 30 + u * 2) % 2 ? P.cream : P.gold) : abs(t - .18) < .06 ? P.stone : null) }); S.lathe(18, 4, 16, (t) => 8 + sin(t * 3.14) * 7, P.teal, { bend: 4 }); }), x, y); }
+  // the support beam: whole and cracked, or broken with its cargo slid off
   function beam(g, x, y, broken) {
-    shadow(g, x, y, 30);
-    if (!broken) { box(g, x - 8, y - 76, 16, 76, '#83532f', '#a8713f', '#5a3624'); box(g, x - 14, y - 82, 28, 8, '#83532f', '#a8713f', '#5a3624'); box(g, x - 10, y - 8, 20, 8, '#646a7c', '#98a0ae', '#464a5c'); stroke(g, [[x - 6, y - 46], [x, y - 40], [x - 2, y - 36], [x + 6, y - 30]], '#2a1a12'); return; }
-    box(g, x - 8, y - 32, 16, 32, '#83532f', '#a8713f', '#5a3624'); for (const [dx, h] of [[-8, 10], [-2, 4], [4, 14]]) box(g, x + dx, y - 32 - h, 4, h, '#a8713f', '#c89058', '#744a2c'); box(g, x - 10, y - 8, 20, 8, '#646a7c', '#98a0ae', '#464a5c'); stroke(g, [[x + 16, y - 4], [x + 56, y + 12]], '#2a1a12', 14); stroke(g, [[x + 18, y - 6], [x + 54, y + 8]], '#83532f', 8);
+    shadow(g, x, y, broken ? 44 : 30);
+    if (!broken) stand(g, made('beam', 30, 86, (S, P) => { slab(S, 9, 8, 16, 72, P.wood, .82); slab(S, 2, 2, 30, 10, P.wood, .95); slab(S, 6, 78, 22, 10, P.stone, .75); for (let i = 0; i < 22; i++) S.rect(10 + (i < 8 ? i : i < 14 ? 16 - i : i - 6), 34 + i, 2, 2, P.dark[1]); }), x, y);
+    else { stand(g, made('stump', 26, 34, (S, P) => { slab(S, 8, 8, 14, 22, P.wood, .78); slab(S, 4, 28, 22, 8, P.stone, .7); for (let i = 0; i < 14; i++) S.rect(8 + i, 8 - Math.abs((i % 6) - 3) * 2, 2, 6, P.cream[3]); }), x, y); g.drawImage(made('fallen', 62, 22, (S, P) => { slab(S, 2, 4, 56, 14, P.wood, .74); slab(S, 52, 2, 10, 18, P.wood, .9); for (let i = 0; i < 12; i++) S.rect(2 + (i % 3) * 2, 4 + i, 4, 2, P.cream[3]); }), even(x + 8), even(y - 14)); }
   }
-  function cargo(g, x, y) { shadow(g, x, y, 34); box(g, x - 16, y - 26, 32, 24, '#a8713f', '#c89058', '#744a2c'); stroke(g, [[x - 16, y - 26], [x + 14, y - 4]], '#744a2c'); for (const dy of [-22, -8]) R(g, '#646a7c', x - 16, y + dy, 32, 2); }
+  function cargo(g, x, y) { shadow(g, x, y, 34); stand(g, made('cargo', 34, 32, (S, P) => { slab(S, 2, 2, 34, 11, P.wood, 1); slab(S, 2, 13, 34, 21, P.wood, .66); for (const a of [6, 28]) slab(S, a, 2, 4, 32, P.teal, .7); slab(S, 14, 18, 10, 9, P.cream, .85); }), x, y); }
 
-  return { load, den, denPortrait, shipPic, ship, bubble, mooring, gangplank, valve, hatch, bench, crate, animal, logbook, snail, bell, alarm, mech, frag, anchor, beam, cargo, box, stroke, shadow, even };
+  return { load, den, denPortrait, shipPic, ship, bubble, mooring, gangplank, valve, hatch, bench, crate, animal, logbook, snail, bell, alarm, mech, frag, anchor, beam, cargo, post, box, stroke, shadow, even };
 })();

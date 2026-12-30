@@ -10,7 +10,7 @@
     { id: 'report', do: ['den'], obj: 'Report your findings to Den.' },
     { id: 'valves', valves: true, obj: 'Find the three pressure valves and activate them in the recorded order.' },
     { id: 'enter', go: 'q1-hold', obj: 'Enter the concealed compartment beneath the ship.' },
-    { id: 'confront', scene: 'crew', place: 'q1-hold', near: [30, 11, 9], obj: 'Look for the signal mechanism.' },
+    { id: 'confront', scene: 'crew', place: 'q1-hold', near: [38, 14, 9], obj: 'Look for the signal mechanism.' },
     { id: 'crew', fight: 'crew', obj: 'Defeat the salvage crew.' },
     { id: 'arrive', scene: 'boss', place: 'q1-hold', obj: 'Something heavy is coming.' },
     { id: 'boss', fight: 'boss', obj: 'Defeat the Salvage Enforcer.' },
@@ -140,15 +140,15 @@
 
   // ---------- below ----------
   const CREW = [['g1', 'There! The hatch is open!'], ['rifle', 'Someone’s already inside.'], ['g2', 'Where’s the marker?'], ['bruiser', 'Doesn’t matter. Take it and leave.'], ['g1', 'You heard him. Drop whatever you found.'], ['you', 'Who are you?'], ['g1', 'Nobody you need to know. Put the marker down.'], ['you', 'What marker?'], ['rifle', 'The metal pin. Don’t play stupid.'], ['g2', 'We don’t have time for this.'], ['bruiser', 'Last chance.'], ['g1', 'Fine. Take it off them.']];
-  const BOSS = [['act', 'A heavy chain scrapes across the floor from the far passage.'], ['boss', 'Move away from the plate.'], ['you', 'You came all this way for a piece of metal?'], ['boss', 'You don’t know what you’re holding.'], ['you', 'Then explain it.'], ['boss', 'Not my job.'], ['act', 'He raises the anchor.'], ['boss', 'Last warning.']];
-  const FALLEN = [['act', 'The Enforcer drops to one knee. The anchor falls and slides across the floor.'], ['boss', 'No… the marker…'], ['you', 'Who sent you?'], ['boss', 'You think I’m paid to know names?'], ['you', 'Then tell me what the marker does.'], ['boss', 'It tells the route where to open. That’s all I know.'], ['act', 'He reaches for the chain, then stops.'], ['boss', 'You should have left it alone.']];
+  const BOSS = [['act', 'Iron scrapes along the floor in the far passage.'], ['boss', 'Move away from the plate.'], ['you', 'You came all this way for a piece of metal?'], ['boss', 'You don’t know what you’re holding.'], ['you', 'Then explain it.'], ['boss', 'Not my job.'], ['act', 'He raises both axes.'], ['boss', 'Last warning.']];
+  const FALLEN = [['act', 'The Enforcer drops to one knee. His axes fall and slide across the floor.'], ['boss', 'No… the marker…'], ['you', 'Who sent you?'], ['boss', 'You think I’m paid to know names?'], ['you', 'Then tell me what the marker does.'], ['boss', 'It tells the route where to open. That’s all I know.'], ['act', 'He reaches for the chain, then stops.'], ['boss', 'You should have left it alone.']];
   const LOOKS = {
     prints: say('act', 'The dust has been disturbed recently. Several people came through here after the ship returned.'),
     frames: say('act', 'These frames are shaped to hold cargo containers, but they are empty. The bolts are still tight. Whatever they carried was removed carefully.'),
     bell: say('act', 'The warning bell has been silenced. Its clapper was removed and left beside the mounting bracket. Someone did not want this compartment to make a sound.'),
     bell2: say('act', 'The missing bell clapper fits the empty mounting bracket. Someone silenced the compartment’s warning signal before the ship was moved.'),
     pulley: say('act', 'A heavy cable runs away into the roots. It is under tension, but it is not moving now.'),
-    anchor: say('act', 'The anchor is heavy and worn. Its chain has been polished by repeated use. It was not brought here as a weapon originally; it looks like a tool adapted for fighting.'),
+    anchor: say('act', 'The axes are heavy and worn. Their handles have been polished by repeated use. They were not made to be weapons originally; they look like salvage tools adapted for fighting.'),
     beam: say('act', 'The support beam was already cracked. The Enforcer’s swing finished the job.'),
     passage: say('act', 'The passage continues into the mangrove roots, but the way ahead is blocked by a sealed pressure door. The mechanism beside it is missing a component.'),
     mech: say('act', 'The mechanism is connected to the ship’s modified coating through a network of thin resin channels. It seems to transmit vibrations to the passage beneath the roots.', 'A small metal pin sits in the centre. It has three grooves cut into it, matching the marks on the pressure valves.'),
@@ -165,8 +165,7 @@
     g2: ['The pin is ours!', 'Don’t let them reach the tunnel!', 'Move, move!', 'I said cover me!'],
     rifle: ['Hold still!', 'Line up the shot…', 'They’re moving again!', 'Keep them out of the doorway!'],
     bruiser: ['Come closer!', 'Let’s see you block this!', 'Out of my way!'],
-    signal: ['The signal went through! Get the marker!', 'We have company coming. Finish this!'],
-    q1sweep: 'Clear the way!', q1chain: 'Come here!', q1slam: 'Down!', q1drag: 'You can’t hide behind that guard!', q1swing: 'I’m not leaving empty-handed!', beam: 'Get out of my way!',
+    signal: ['The signal went through! Get the marker!', 'We have company coming. Finish this!'], beam: 'Get out of my way!',
     hurt: ['Gah!', 'Stay down!', 'You little…!', 'That was a lucky hit!', 'I won’t lose this!'],
   };
   // ---------- secrets ----------
@@ -192,24 +191,24 @@
     animal: { place: 'sab-yard', x: 151.6, y: 52.4, label: 'Look between the boards' },
     paper: { place: 'sab-yard', x: 148, y: 50.6, label: 'Look under the crate' },
     // the cabin
-    exit: { place: 'q1-cabin', x: 12, y: 13, label: 'Go back to the dock' },
-    log: { place: 'q1-cabin', x: 7, y: 6.4, label: 'Read the logbook' },
-    desk: { place: 'q1-cabin', x: 5, y: 6.4, label: 'Look over the desk' },
-    snail: { place: 'q1-cabin', x: 19, y: 6.6, label: 'Look at the Den Den Mushi' },
+    exit: { place: 'q1-cabin', x: 20, y: 21, label: 'Go back to the dock' },
+    log: { place: 'q1-cabin', x: 18, y: 10.4, label: 'Read the logbook' },
+    desk: { place: 'q1-cabin', x: 21.5, y: 10.4, label: 'Look over the desk' },
+    snail: { place: 'q1-cabin', x: 33, y: 9.6, label: 'Look at the Den Den Mushi' },
     // the compartment
-    ladder: { place: 'q1-hold', x: 4, y: 6, label: 'Climb back up' },
-    prints: { place: 'q1-hold', x: 9, y: 12, label: 'Look at the boot prints' },
-    frames: { place: 'q1-hold', x: 14, y: 7, label: 'Look at the empty frames' },
-    bell: { place: 'q1-hold', x: 22, y: 5, label: 'Look at the warning bell' },
-    pulley: { place: 'q1-hold', x: 35, y: 6, label: 'Look at the cable' },
-    mech: { place: 'q1-hold', x: 30, y: 7, label: 'Look at the mechanism' },
-    frag: { place: 'q1-hold', x: 32.5, y: 7, label: 'Look at the paper under the clamp' },
-    alarm: { place: 'q1-hold', x: 39, y: 13, label: 'Warning line — disable?' },
-    anchor: { place: 'q1-hold', x: 27, y: 14, label: 'Look at the anchor' },
-    beam: { place: 'q1-hold', x: 19, y: 16, label: 'Look at the broken support' },
-    passage: { place: 'q1-hold', x: 41, y: 8, label: 'Look into the service passage' },
+    ladder: { place: 'q1-hold', x: 4, y: 7, label: 'Climb back up' },
+    prints: { place: 'q1-hold', x: 11, y: 17, label: 'Look at the boot prints' },
+    frames: { place: 'q1-hold', x: 16, y: 8, label: 'Look at the empty frames' },
+    bell: { place: 'q1-hold', x: 28, y: 6, label: 'Look at the warning bell' },
+    pulley: { place: 'q1-hold', x: 46, y: 7, label: 'Look at the cable' },
+    mech: { place: 'q1-hold', x: 39, y: 8, label: 'Look at the mechanism' },
+    frag: { place: 'q1-hold', x: 41.5, y: 8, label: 'Look at the paper under the clamp' },
+    alarm: { place: 'q1-hold', x: 51, y: 18, label: 'Warning line — disable?' },
+    anchor: { place: 'q1-hold', x: 34, y: 23, label: 'Look at the axes' },
+    beam: { place: 'q1-hold', x: 20.5, y: 23, label: 'Look at the broken support' },
+    passage: { place: 'q1-hold', x: 52, y: 9, label: 'Look into the service passage' },
   };
-  const FIGHT = { place: 'q1-hold', at: [30, 12], from: [40, 8] };
+  const FIGHT = { place: 'q1-hold', at: [38, 16], from: [52, 9] };
 
   const D = { STEPS, QUEST, FLAGS, CLUES, KNOCKS, FIRST, ASKS, OFFER, AFTER, REPORT, OPENED, HINT3, RETURN, BARKS_DOCK, ROPE, ROPE2, ROPE3, LOG, LOG2, LOG3, DESK, SNAIL, SNAIL_AFTER, SNAIL_REPEAT, LOCKED, SHOUTS, PET, VALVE, CREW, BOSS, FALLEN, LOOKS, ITEMS_TEXT, ANIMAL, FALSE1, PAPER, JOURNAL, REWARD, SHIP, SPOTS, FIGHT,
     CAST: { den: 'Den', g1: 'Salvage Grunt', g2: 'Salvage Grunt', rifle: 'Salvage Rifleman', bruiser: 'Salvage Bruiser', boss: 'Salvage Enforcer', voice: 'Den Den Mushi', log: 'Captain’s logbook', paper: 'The newspaper' } };

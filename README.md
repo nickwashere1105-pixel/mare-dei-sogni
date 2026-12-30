@@ -229,7 +229,11 @@ Everything that can be put on or held is seen on the pirate: in the world, in ev
 - `fonts/`: Bangers and Pixelify Sans (Open Font License), served from here
 
 ## The first quest: The Ship That Returned Empty
-Starts with Den at the Old Berth (Grove 56 quay, `sab-yard`). Three clues, three hull valves, the compartment under the ship, a salvage crew and the Salvage Enforcer. The crew shares the progress; each pirate is paid once. Files: `story-data.js` (all words and spots), `story-core.js` (rules), `story.js` (in the game, save, online), `story-places.js` (cabin and compartment), `story-fights.js` (the two fights), `story-art.js`, `story-ui.js` (the talking window). Den's talking picture is made by `tools/make_den.py`. Checks: `node tools/check_story.js`, `node tools/test_story.js` and `node tools/test_story.js online`.
+Starts with Den at the Old Berth (Grove 56 quay, `sab-yard`). Three clues, three hull valves, the hold under the ship, a salvage crew and the Salvage Enforcer. The crew shares the progress; each pirate is paid once.
+- Files: `story-data.js` (all words and spots), `story-core.js` (rules), `story.js` (in the game, save, online), `story-places.js` (cabin and hold, painted with Sabaody's brush), `story-fights.js` (the crew fight and what wakes the boss), `story-art.js`, `story-ui.js` (the talking window)
+- The boss: `enforcer.js` (moves, scenes, online) and `enforcer-view.js` (what you see). One phase, built like the Admiral's fight; Kizaru's own files are not touched
+- Nick's sprites: `tools/make_den.py`, `tools/make_mobs.py` (pirates and Marines, game-wide), `tools/make_enforcer.py`. A sprite drawn 1 pixel to 1 must call `CHUNK.sharp`, or the game halves it and it blurs
+- Checks: `node tools/check_story.js`, `node tools/test_story.js` and `node tools/test_story.js online`
 
 ## Online co-op (up to 5 pirates)
 Menu (Esc) → Play online → open a room and send the code or the link (`game.html?room=CODE`).

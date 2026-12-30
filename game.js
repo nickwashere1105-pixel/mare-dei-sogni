@@ -244,7 +244,9 @@
   const TESTER = { foeLv: 0, tick: null }; // set only by the developer menu (GAME.TEST, below)
   const enemies = [], projectiles = [], particles = [], floaters = [];
   const dummy = { kind: 'dummy', x: props[2].x, y: props[2].y, r: 7, hp: Infinity, maxHp: Infinity, alive: true, name: 'Training Dummy', flash: 0, shake: 0, dps: [], state: 'idle', poise: 1e9 };
-  const MINDOF = () => ADMIRAL; // who thinks for an enemy that has a mind of its own
+  const MINDOF = (t) => (t && t.def.mind ? ENFORCER : ADMIRAL); // two boss fights: the Admiral's, and the Salvage Enforcer's (enforcer.js)
+  const BF = { get running() { return ADMIRAL.running || ENFORCER.running; }, get frozen() { return ADMIRAL.frozen || ENFORCER.frozen; }, respawnTime: () => (ENFORCER.here ? ENFORCER : ADMIRAL).respawnTime(), skip: () => (ENFORCER.here ? ENFORCER : ADMIRAL).skip() };
+  // who thinks for an enemy that has a mind of its own
   function spawnEnemy(type, x, y) {
     const E = COMBAT.ENEMIES[type];
     const top = Math.round(E.hp * enemyScale() * grow(type, 'hp'));
@@ -763,16 +765,16 @@
     return 'hit';
   }
   function die() {
-    const p = player; FK.ask(p, 'reset', p, KW); p.hp = 0; p.state = 'dead'; p.t = 0; p.lock = null; p.poison = 0; p.buffs = {}; if (!['hybrid', 'dragon'].includes(p.form)) p.form = null; p.healing = null; gearOff(); p.gear = null; p.rs = p.hm = 0; SFX.die(); ADMIRAL.fell();
+    const p = player; FK.ask(p, 'reset', p, KW); p.hp = 0; p.state = 'dead'; p.t = 0; p.lock = null; p.poison = 0; p.buffs = {}; if (!['hybrid', 'dragon'].includes(p.form)) p.form = null; p.healing = null; gearOff(); p.gear = null; p.rs = p.hm = 0; SFX.die(); ADMIRAL.fell(); ENFORCER.fell();
     // equipment and items are always kept; currency loss is configurable for the future death penalty
     if (ITEMS.CURRENCY.deathLoss > 0) { inv.coins = Math.floor(inv.coins * (1 - ITEMS.CURRENCY.deathLoss)); save(); } banner('DEFEATED', 'red', CFG.respawnTime * 1000);
   }
-  function toSpawn() { player.safe = null; if (ADMIRAL.running) return pullIn(player); const k = NET.online ? NET.id % 5 : 0; player.x = spawnPoint.x + [0, 22, -4, 26, -22][k]; player.y = spawnPoint.y + [0, 6, 24, 28, 14][k]; } // friends do not land on top of each other
+  function toSpawn() { player.safe = null; if (BF.running) return pullIn(player); const k = NET.online ? NET.id % 5 : 0; player.x = spawnPoint.x + [0, 22, -4, 26, -22][k]; player.y = spawnPoint.y + [0, 6, 24, 28, 14][k]; } // friends do not land on top of each other
   const pullIn = (p) => { const k = NET.online ? NET.id % 5 : 0, s = PLACE.arena.players[k]; p.x = s.x; p.y = s.y; p.vx = p.vy = 0; p.safe = null; }; // to your place in the arena
   function respawn(rest) {
     const p = player; p.fe = 100; p.feOut = 0; if (!rest) p.fire = p.fireCd = p.kaenAt = 0; if (!rest && p.form) { p.form = null; p.formCd = 0; p.hf = 0; applyStats(); } p.hp = p.maxHp; p.st = p.maxSt; p.exhausted = false; if (rest) refillTonics(); p.poison = 0; p.state = 'move'; p.t = 0; p.vx = p.vy = 0; p.invuln = 1; p.heat = 100; p.gearCd = 0; if (!rest) { p.form = null; p.formCd = 0; p.hf = 0; } if (rest) p.fcd = [0, 0, 0];
     if (!rest) { toSpawn(); if (PLACE.ship) { toast('You wake up in the infirmary of the ship. Somebody has carried you down.'); travel('ship-mid', 'sickbed'); } }
-    if (ADMIRAL.running) return; // the fight goes on: only the third fall of the crew ends it (admiral.js)
+    if (BF.running) return; // the fight goes on: only the third fall of the crew ends it (admiral.js)
     if (NET.online) { if (rest) askKeeper({ k: 'rest' }); return; } // friends may still be fighting: whoever runs the enemies here decides when they return
     for (const o of BREAKS) if (o.gone) o.gone = 1; if (ENCOUNTER.on) ENCOUNTER.reset(); spawnAll(); projectiles.length = 0; for (let i = pickups.length - 1; i >= 0; i--) if (pickups[i].fromEnemy) pickups.splice(i, 1);
   }
@@ -886,7 +888,7 @@
         if (p.t >= d.use.time) { p.state = 'move'; p.t = 0; p.use = null; }
         break;
       }
-      case 'dead': if (!ADMIRAL.frozen && p.t >= (ADMIRAL.running ? ADMIRAL.respawnTime() : CFG.respawnTime)) respawn(false); break;
+      case 'dead': if (!BF.frozen && p.t >= (BF.running ? BF.respawnTime() : CFG.respawnTime)) respawn(false); break;
     }
     if (rolled && sprinted) complete('move');
   }
@@ -1729,7 +1731,6 @@
   function swingAtMe(e) {
     const a = e.atk, p = player; if (e.hitDone || !a || a.tag === 'heal') return false;
     const dx = p.x - e.x, dy = p.y - e.y;
-    if (a.tag && a.tag[0] === 'q') return STORYFIGHTS.hit(e, a, p, () => hitPlayer(e, a.dmg * grow(e.kind, 'dmg'), a.stag)); // the anchor has shapes of its own
     if ((isFull() || p.ride != null) && p.z > FUL.fly.high && e.def.weak && Math.hypot(dx, dy) < a.reach + p.r + 12 && AZURE.lowOf(p.move && p.state === 'attack' ? p.move.clip : '', p.move, p.t) < .3) { e.hitDone = true; floater(e.x, e.y - 62, 'too high', '#9ac0e0'); return false; } // the small ones cannot reach you up there. Captains and bosses jump
     if (Math.hypot(dx, dy) < a.reach + p.r + (p.wide || 0) && PLACES.clear(PLACE, e.x, e.y, p.x, p.y) && angDiff(Math.atan2(dy, dx), e.face) < ((a.arc || e.def.arc) / 2) * Math.PI / 180) { e.hitDone = true; return hitPlayer(e, a.dmg * grow(e.kind, 'dmg'), a.stag) === 'parry'; }
     return false;
@@ -1792,7 +1793,7 @@
     if (n) rescale();
   }
   // enemies are tougher with more pirates; the ones already wounded keep the same share of health
-  function rescale() { if (!keeps()) return; for (const e of enemies) { const m = Math.round((e.def.boss ? ADMIRAL.hpFor() : e.def.hp * grow(e.kind, 'hp')) * enemyScale()); if (m !== e.maxHp) { if (e.alive) e.hp = Math.max(1, Math.round(e.hp * m / e.maxHp)); e.maxHp = m; } } }
+  function rescale() { if (!keeps()) return; for (const e of enemies) { const m = Math.round((e.def.boss ? MINDOF(e).hpFor() : e.def.hp * grow(e.kind, 'hp')) * enemyScale()); if (m !== e.maxHp) { if (e.alive) e.hp = Math.max(1, Math.round(e.hp * m / e.maxHp)); e.maxHp = m; } } }
 
   // ---- who does an enemy fight? The nearest pirate, with some patience before changing its mind ----
   function pickTarget(e, dt) {
@@ -1807,7 +1808,7 @@
     if (what === 'bell' ? !enemies.some((e) => e.alive) : !enemies.some((e) => e.alive && e.state !== 'idle')) reviveIsland();
   }
   let wiped = false;
-  function checkWipe() { const all = mates.size > 0 && player.state === 'dead' && !ADMIRAL.running && !ADMIRAL.frozen && [...mates.values()].every((q) => q.state === 'dead'); if (all && !wiped) { wiped = true; if (ENCOUNTER.on) ENCOUNTER.reset(); tell({ k: 'say2', t: 'Everyone has fallen.' }); toast('Everyone has fallen.'); } if (wiped && !all) { wiped = false; reviveIsland(); } }
+  function checkWipe() { const all = mates.size > 0 && player.state === 'dead' && !BF.running && !BF.frozen && [...mates.values()].every((q) => q.state === 'dead'); if (all && !wiped) { wiped = true; if (ENCOUNTER.on) ENCOUNTER.reset(); tell({ k: 'say2', t: 'Everyone has fallen.' }); toast('Everyone has fallen.'); } if (wiped && !all) { wiped = false; reviveIsland(); } }
 
   // ---- sending ----
   let sentAt = 0, lastPos = null;
@@ -1859,10 +1860,10 @@
   function takeOver(going) {
     if (!going) { spawnAll(); return; } eid = Math.max(eid, ...enemies.map((e) => e.id)); const homes = PLACE.foes.map(([k, x, y]) => ({ k, x, y }));
     for (const e of enemies) { let b = -1, bd = 1e9; homes.forEach((h, i) => { const d = Math.hypot(h.x - e.x, h.y - e.y); if (h.k === e.kind && d < bd) { bd = d; b = i; } }); if (b >= 0) { e.homeX = homes[b].x; e.homeY = homes[b].y; homes.splice(b, 1); } e.tg = 0; e.tgT = 0; e.mine = 0; e.way = null; }
-    if (ENCOUNTER.state === 'won') ADMIRAL.clearAway(); else if (ENCOUNTER.state !== 'idle') { ENCOUNTER.reset(); toast('Whoever held this fight together is gone: it starts again.'); tell({ k: 'say2', t: 'Whoever held this fight together is gone: it starts again.' }); } rescale();
+    if (ENCOUNTER.state === 'won') (ENFORCER.here ? ENFORCER : ADMIRAL).clearAway(); else if (ENCOUNTER.state !== 'idle') { ENCOUNTER.reset(); toast('Whoever held this fight together is gone: it starts again.'); tell({ k: 'say2', t: 'Whoever held this fight together is gone: it starts again.' }); } rescale();
   }
   // somebody has come to the place I run: how the encounter stands, and what is already broken (l = for so many milliseconds more)
-  function greet(id) { if (!keeps() || !NET.online) return; if (PLACE.arena) { whisper(id, ENCOUNTER.pack()); ADMIRAL.welcome(id); } BREAKS.forEach((o, i) => { if (o.hx != null) whisper(id, { k: 'shob', i, x: o.x, y: o.y }); if (o.gone) whisper(id, { k: 'brk', i, a: 0, l: Math.round(o.gone - performance.now()) }); }); }
+  function greet(id) { if (!keeps() || !NET.online) return; if (PLACE.arena) { whisper(id, ENCOUNTER.pack()); (PLACE.arena.enforcer ? ENFORCER : ADMIRAL).welcome(id); } BREAKS.forEach((o, i) => { if (o.hx != null) whisper(id, { k: 'shob', i, x: o.x, y: o.y }); if (o.gone) whisper(id, { k: 'brk', i, a: 0, l: Math.round(o.gone - performance.now()) }); }); }
 
   // ---- receiving: friends ----
   function readMate(q, d) {
@@ -1929,7 +1930,7 @@
   const FX = new Set(['ab', 'burst', 'heal', 'king', 'cry', 'puff', 'toon', 'brk']);
   // what happens in my place. from = who did it, 0 = me
   function local(from, m) {
-    if (m.k === 'shot') ghostShot(m); if (FX.has(m.k)) friendFx(from, m); if (m.k === 'adm') ADMIRAL.message(m, from); if (m.k === 'say2') toast(cut(m.t, 80)); if (m.k === 'tune') SHIPFX.sing(num(m.n, 0, 9) | 0); if (m.k === 'fk') FK.ask({ fruit: cut(m.f, 12) }, 'net', from, cut(m.e, 12), m.d, KW);
+    if (m.k === 'shot') ghostShot(m); if (FX.has(m.k)) friendFx(from, m); if (m.k === 'adm') ADMIRAL.message(m, from); if (m.k === 'enf') ENFORCER.message(m, from); if (m.k === 'say2') toast(cut(m.t, 80)); if (m.k === 'tune') SHIPFX.sing(num(m.n, 0, 9) | 0); if (m.k === 'fk') FK.ask({ fruit: cut(m.f, 12) }, 'net', from, cut(m.e, 12), m.d, KW);
     if (!keeps()) { // from the one who runs the enemies here
       if (m.k === 'shgo') shGo(loc(num(m.by, 0, 1e6) | 0), m); if (m.k === 'shno' && shAsk) { shNo(); floater(player.x, player.y - 58, cut(m.t, 40), '#8ab8e8'); SHAMBLES.SOUND.no(1); } if (m.k === 'shob') { const o = BREAKS[m.i | 0]; if (o) { if (o.hx == null) { o.hx = o.x; o.hy = o.y; } o.x = num(m.x, 0, WW, o.x); o.y = num(m.y, 0, WH, o.y); NAV.forget(); } }
       if (m.k === 'enc') ENCOUNTER.read(m); if (m.k === 'hurt') showHurt(m.i, num(m.d, 0, ON.maxHit)); if (m.k === 'back') toast('The Marines are back.'); if (m.k === 'mend') mend();
@@ -2063,7 +2064,7 @@
   let sheetC = null; function cutOut(g, c) { sheetC = sheetC || Object.assign(document.createElement('canvas'), { width: c.width, height: c.height }); const q = sheetC.getContext('2d'); q.globalCompositeOperation = 'source-over'; q.clearRect(0, 0, c.width, c.height); for (const [a, b] of [[-3, 0], [3, 0], [0, -3], [0, 3], [-2, -2], [2, -2], [-2, 2], [2, 2]]) q.drawImage(c, a, b); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#fbf6e6'; q.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'destination-over'; g.drawImage(sheetC, 0, 0); g.globalCompositeOperation = 'source-over'; }
   function drawChar(s, x, y, o, fx = {}) {
     if (s.sheet) return MOBS.draw(ctx, s, x, y, o, Math.abs(fx.rot || 0) > 1.4 && fx.down == null ? { ...fx, rot: 0, down: 1 } : fx); // drawn from a sheet (mobs.js)
-    const R = PX.paint(s, o); HANDS = R.hand; if (s.big) return STORYFIGHTS.big(ctx, PX, R, Math.round(x), Math.round(y) - Math.round(fx.lift || 0), fx); if (!fx.rot && !fx.squash && !fx.sx && !fx.swim && PX.stand(ctx, R, Math.round(x), Math.round(y) - Math.round(fx.lift || 0), fx.tint, fx.alpha)) return;
+    const R = PX.paint(s, o); HANDS = R.hand; if (!fx.rot && !fx.squash && !fx.sx && !fx.swim && PX.stand(ctx, R, Math.round(x), Math.round(y) - Math.round(fx.lift || 0), fx.tint, fx.alpha)) return;
     sc.clearRect(0, 0, 160, 150); PX.place(sc, R, { x: SPX - 24, y: SPY - 61 });
     if (fx.sheet) cutOut(sc, spr); if (fx.tint) { sc.globalCompositeOperation = 'source-atop'; sc.fillStyle = fx.tint; sc.fillRect(0, 0, 160, 150); sc.globalCompositeOperation = 'source-over'; }
     ctx.save(); ctx.translate(Math.round(x), Math.round(y));
@@ -2516,7 +2517,7 @@
   }
   const stars = (x, y, now) => STRIKE.dizzy(ctx, x, y, now);
   function renderEnemy(e, now) {
-    const E = e.def; let pose = 'idle', t = now, fx = {}; const sk = e.alive && !INKED ? shApart(e) : 0; if (E.figure) { if (e.alive) { if (sk > 0 && e.b) SHAMBLES.pieces(ctx, e.x, e.y, (g) => KIZUNA.draw(g, 80, 126, { fine: 0, pose: 'hurt', k: .5, t: 0, left: e.b.left }), sk, 5); else ADMIRAL_VIEW.show(ctx, e, now); FK.drawMarks(ctx, e, now); } return; }
+    const E = e.def; let pose = 'idle', t = now, fx = {}; const sk = e.alive && !INKED ? shApart(e) : 0; if (E.mind) { ENFORCER_VIEW.show(ctx, e, now); FK.drawMarks(ctx, e, now); return; } if (E.figure) { if (e.alive) { if (sk > 0 && e.b) SHAMBLES.pieces(ctx, e.x, e.y, (g) => KIZUNA.draw(g, 80, 126, { fine: 0, pose: 'hurt', k: .5, t: 0, left: e.b.left }), sk, 5); else ADMIRAL_VIEW.show(ctx, e, now); FK.drawMarks(ctx, e, now); } return; }
     const M = motion(e, now, e.face, 1, !['chase', 'idle'].includes(e.state)), dir = M.show;
     { const q = e.alive && !E.weak && (e.state === 'attack' || (e.state === 'windup' && e.t > e.atk.wu * .7)) ? actor(e.tg) : null, hi = q && q.form === 'dragon' && q.z > 16 ? Math.min(46, q.z * .62) : 0; e.hop = (e.hop || 0) + (hi - (e.hop || 0)) * PX.ease(.28); if (e.hop > .5) fx.lift = e.hop; } // a captain does not wait for you to come down
     if (!e.alive) { if (e.deadT > 2.5) return; fx.rot = Math.min(1, e.deadT * 2.4) ** 2 * Math.PI / 2 * (Math.cos(e.face) > 0 ? -1 : 1); fx.alpha = Math.max(0, 1 - e.deadT / 2.5); }
@@ -2540,7 +2541,6 @@
     const FC = E.faces ? GEARBY[E.faces[Math.min(3, Math.floor((1 - e.hp / e.maxHp) * 4 + 1e-6))]] : null; if (FC && e.alive) { ctx.globalAlpha = .5 + .2 * Math.sin(now / 120); ell(e.x, e.y, 20, FC.color, 3); ctx.globalAlpha = 1; ctx.font = 'bold 11px "Jersey 15"'; ctx.textAlign = 'center'; ctx.fillStyle = '#000'; ctx.fillText(FC.short || FC.name, Math.round(e.x) + 1, Math.round(e.y - 71)); ctx.fillStyle = FC.color; ctx.fillText(FC.short || FC.name, Math.round(e.x), Math.round(e.y - 72)); }
     if (sk > 0) { SHAMBLES.pieces(ctx, e.x, e.y, (g) => (E.sprite.sheet ? MOBS.draw(g, { ...E.sprite, n: e.id }, 56, 65, { dir, pose: 'idle', t: 0 }, { left: fx.left }) : PX.place(g, PX.paint({ ...E.sprite, anim: 'slash' }, { dir, pose: 'idle', t: 0 }), { x: 56, y: 65 })), sk, 5); return; }
     drawChar({ ...E.sprite, n: e.id, ...(e.bare > performance.now() ? { weapon: 'unarmed' } : {}), ...(FC ? { look: { ...E.sprite.look, clothHex: FC.color } } : {}), anim: E.gun || E.sprite.anim === 'punch' ? E.sprite.anim : e.atk && e.atk.name !== 'swing' ? 'heavy' : 'slash' }, e.x + QJ + (T5 && T5.dx || 0), e.y - (T5 && T5.hop || 0) - QH, { dir, pose, t, m: M }, fx);
-    if (e.kind === 'q1_boss') STORYFIGHTS.dress(ctx, e, now);
     if (!e.alive) return; if (T5 && T5.bones) NIKA.skeleton(ctx, e.x, e.y); const under = SKY5.find((q) => Math.hypot(e.x - q.x, (e.y - q.y) / .6) < 175); if ((T5 && T5.eyes) || under) { NIKA.pop(ctx, e.x, e.y - (T5 && T5.hop || 0) - 37 * (T5 ? T5.sy : 1) * (E.scale || 1), under ? .8 + .3 * Math.sin(now / 60) : 1, dir); if (under && under.sign === e.id) aloft((o) => NIKA.sign(o, e.x, e.y - 52 + Math.sin(now / 50), ['HELP!', 'MAMA!', 'OH NO!', 'BYE!'][e.id % 4 || 0])); }
     if (e.iceT > 0) STRIKE.frozen(ctx, e.x, e.y);
     if (e.burnT > 0) STRIKE.burning(ctx, e.x, e.y, now);
@@ -2614,7 +2614,7 @@
     // on foot the camera goes with the pirate, step for step. Trailing behind, it slid back and forth on the big pixels and the whole picture trembled
     if (['move', 'useItem', 'dodgeRec'].includes(p.state) && cam.px !== undefined && Math.abs(p.x - cam.px) < 8 && Math.abs(p.y - cam.py) < 8) { cam.x += p.x - cam.px; cam.y += p.y - cam.py; } cam.px = p.x; cam.py = p.y;
     cam.x += (p.x + (p.cmx || 0) + Math.cos(p.face) * look - cam.x) * PX.ease(.12); cam.y += (p.y - 12 * p.scale * p.scale + (p.cmy || 0) + Math.sin(p.face) * look - (p.gear === 'bounceman' ? 8 : 0) - (p.gig > 0 ? 34 : 0) - (isFull() ? 14 + p.z * .72 : 0) - (p.state === 'attack' && p.move && p.move.up && p.t > .4 && p.t < p.move.wu + .3 ? p.move.up : 0) - cam.y) * PX.ease(p.move && p.move.up ? .07 : .12);
-    const LENS = ADMIRAL_VIEW.lens(cam.x, cam.y) || (window.STORY && STORY.lens(cam.x, cam.y)); if (LENS) { cam.x = LENS[0]; cam.y = LENS[1]; } // a scene of the encounter leads the eye
+    const LENS = ADMIRAL_VIEW.lens(cam.x, cam.y) || ENFORCER_VIEW.lens(cam.x, cam.y) || (window.STORY && STORY.lens(cam.x, cam.y)); if (LENS) { cam.x = LENS[0]; cam.y = LENS[1]; } // a scene of the encounter leads the eye
     // the pirate and the camera are rounded together. Rounded each on its own, a pirate who walks at a steady pace trembled by one pixel on the screen, ten times a second (more than a hundred on a fast screen)
     const hold = (was, v) => (Math.abs(v - (was ?? 1e9)) > 1.25 ? Math.round(v / 2) * 2 : was), even = (v) => Math.round(v / 2) * 2; cam.ox = hold(cam.ox, cam.x - p.x); cam.oy = hold(cam.oy, cam.y - p.y);
     viewSize();
@@ -2642,6 +2642,7 @@
     shadow(p); for (const q of crowd) shadow(q); for (const e of enemies) if (e.alive && !e.def.figure && near(e)) shadow(e);
     // Observation Haki: you see where the next blow will fall
     if (ADMIRAL.here) ADMIRAL_VIEW.ground(ctx, now);
+    if (ENFORCER.here) ENFORCER_VIEW.ground(ctx, now);
     if (sees()) for (const e of enemies) if (e.alive && e.state === 'windup' && e.atk && Math.hypot(e.x - p.x, e.y - p.y) < HK.sight + HT.sight) { const k = Math.min(1, e.t / e.atk.wu), h = (e.def.arc / 2) * Math.PI / 180; ctx.fillStyle = `rgba(255,60,60,${0.1 + 0.22 * k})`; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, e.atk.reach + 6, e.face - h, e.face + h); ctx.fill(); ctx.fillStyle = 'rgba(255,90,90,.3)'; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, (e.atk.reach + 6) * k, e.face - h, e.face + h); ctx.fill(); }
     if (TRIAL.stars) for (const [x, y] of TRIAL.stars) { ell(x, y, 6, 'rgba(0,0,0,.25)'); NIKA.star(ctx, x, y - 30 + Math.sin(now / 200 + x) * 3, 8, '#ffd84a'); }
     if (TRIAL.q) { ell(RING0.x, RING0.y, UQ.ring, 'rgba(224,64,92,.10)'); ell(RING0.x, RING0.y, UQ.ring, Math.floor(now / 300) % 2 ? '#e0405c' : '#a81c38', 3); }
@@ -2651,7 +2652,7 @@
     SWORDS.under(ctx);
     for (const q of rooms) ROOM.under(ctx, q, now, VIEW, q !== p); for (const q of casting) ROOM.under(ctx, q, now, VIEW, true);
     for (const s of SHX) SHAMBLES.under(ctx, s); STEAM.draw(ctx, 0);
-    SKY5 = [player, ...mates.values()].filter((q) => q.state === 'attack' && q.move && q.move.clip === 'cast:bajrang' && q.t > 1.85 && q.t < q.move.wu + .44 && q.move.x).map((q) => ({ x: q.x + q.move.x[0], y: q.y + q.move.x[1] })); for (const q of SKY5) { let d = 1e9; for (const e of enemies) { const v = Math.hypot(e.x - q.x, (e.y - q.y) / .6); if (e.alive && v < Math.min(d, 175)) { d = v; q.sign = e.id; } } } SKY.length = 0; if (PLACE.arena) add(PLACE.arena.gate[0].y, renderGate); { const D = [player, ...mates.values()].filter((q) => isFull(q) && !q.away); if (D.length) for (const e of ents) if (e.low) for (const q of D) if (e.y > q.y && e.y < q.y + 300 && Math.abs(e.x - q.x) < 300) e.y = q.y - 1; } /* what is low on the ground stays under the dragon, that walks on its clouds */ ents.sort((a, b) => a.y - b.y); const INK = inked2(now); if (INK < 0) for (const e of ents) e.f(e.o, now); // INK = which frame of the impact, -1 = none
+    SKY5 = [player, ...mates.values()].filter((q) => q.state === 'attack' && q.move && q.move.clip === 'cast:bajrang' && q.t > 1.85 && q.t < q.move.wu + .44 && q.move.x).map((q) => ({ x: q.x + q.move.x[0], y: q.y + q.move.x[1] })); for (const q of SKY5) { let d = 1e9; for (const e of enemies) { const v = Math.hypot(e.x - q.x, (e.y - q.y) / .6); if (e.alive && v < Math.min(d, 175)) { d = v; q.sign = e.id; } } } SKY.length = 0; if (PLACE.arena && PLACE.arena.gate[0]) add(PLACE.arena.gate[0].y, renderGate); { const D = [player, ...mates.values()].filter((q) => isFull(q) && !q.away); if (D.length) for (const e of ents) if (e.low) for (const q of D) if (e.y > q.y && e.y < q.y + 300 && Math.abs(e.x - q.x) < 300) e.y = q.y - 1; } /* what is low on the ground stays under the dragon, that walks on its clouds */ ents.sort((a, b) => a.y - b.y); const INK = inked2(now); if (INK < 0) for (const e of ents) e.f(e.o, now); // INK = which frame of the impact, -1 = none
     if (ART && ART.inside) { ctx.setTransform(1, 0, 0, 1, 0, 0); ART.light(ctx, cx, cy, VW, VH, now); ctx.translate(-cx, -cy); } else if (ART) { ART.over(ctx, cx, cy, VW, VH, seen); if (!ART.dry) { BUBBLES.tick(now, cx, cy, VW, VH, ART.springs, seen); BUBBLES.draw(ctx, cx, cy, VW, VH); } ctx.setTransform(1, 0, 0, 1, 0, 0); ART.light(ctx, cx, cy, VW, VH, now); if (!ART.dry && !ADMIRAL.running) BUBBLES.front(ctx, cx, cy, VW, VH, now); ctx.translate(-cx, -cy); }
     TREASUREART.auras(ctx, [player, ...mates.values()], now, window.TREASUREUI ? TREASUREUI.shook : 0);
     if (AZURE.BL.length) AZURE.drawBlades(ctx, [camX, camY]);
@@ -2661,6 +2662,7 @@
     if (SKY.length) NIKA.sky(ctx, SKY, { cx, cy, w: VW, h: VH }, now);
     STEAM.draw(ctx, 1); GIANT.draw(ctx);
     if (ADMIRAL.here) ADMIRAL_VIEW.top(ctx, now);
+    if (ENFORCER.here) ENFORCER_VIEW.top(ctx, now);
     for (const z of ZONES) drawZoneTop(z, now); for (const w of QUAKE.WAVES) if (w.look === 'air') QUAKE.front(ctx, w, [camX, camY]); SNAKEART.over(ctx); for (const q of EFX) drawEfx(q, now);
     FK.each('over', ctx, now, KW);
     SWORDS.over(ctx, now, KW);
@@ -2692,7 +2694,7 @@
     // vignette
     ctx.drawImage(lightArt(PLACE.art && !PLACE.art.inside ? 'haze' : 'shade'), 0, 0); // under the giant trees the edges melt into light, not into dark
     if (p.hp < p.maxHp * 0.25 && p.state !== 'dead') { ctx.fillStyle = `rgba(140,0,0,${0.12 + 0.08 * Math.sin(now / 200)})`; ctx.fillRect(0, 0, VW, VH); }
-    ADMIRAL_VIEW.screen(ctx, VW, VH, now, cv); STORY.screen(ctx, VW, VH, now);
+    ADMIRAL_VIEW.screen(ctx, VW, VH, now, cv); ENFORCER_VIEW.screen(ctx, VW, VH, now, cv); STORY.screen(ctx, VW, VH, now);
   }
 
   // =============== HUD ===============
@@ -3004,7 +3006,7 @@
     if (!busy && (menu.open || UI().isOpen)) IN.endFrame(); // the key that opened a screen must not also act inside it
     const paused = busy || menu.open || UI().isOpen;
     if (!paused || NET.online) { // online the island never pauses: with a menu open your pirate just stands there
-      acc += dt; IN.muted = !!paused || ADMIRAL.frozen; if (ADMIRAL.frozen && !paused && IN.nav().ok) ADMIRAL.skip();
+      acc += dt; IN.muted = !!paused || BF.frozen; if (BF.frozen && !paused && IN.nav().ok) BF.skip();
       while (acc >= STEP - 1e-9) {
         acc = Math.max(0, acc - STEP); remember();
         if (hitStop > 0) { hitStop -= STEP; if (NET.online) worldStep(); continue; }
@@ -3021,7 +3023,7 @@
     for (const q of mates.values()) followMate(q, STEP);
     if (NET.online && keeps()) checkWipe(STEP);
     dummy.flash = Math.max(0, dummy.flash - STEP); dummy.shake = Math.max(0, dummy.shake - STEP);
-    roomTick(STEP); shTick(STEP); ENCOUNTER.tick(STEP); ADMIRAL.tick(STEP); STORY.tick(); if (window.DEV && DEV.on) DEV.tick(); if (TESTER.tick) TESTER.tick(); folkTick(STEP); groveTick(STEP); TREASURE.tick(STEP, performance.now()); barks(STEP); updateProjectiles(STEP); zoneTick(STEP); FK.each('world', KW, STEP); SWORDS.world(KW, STEP); if (FK.online !== NET.online) { FK.online = NET.online; if (!FK.online) FK.each('leave', KW); } /* the room is gone: nothing of a fruit that belonged to it stays */ trialTick(STEP); for (const q of [player, ...mates.values()]) if (q.gear === 'gear5' && q.state !== 'dead') STEAM.emit(q, (q.scale || 1) * (1 + (q.ng || 0)), STEP, Math.hypot(q.vx, q.vy) > 100 ? 7 : 2, 1); else if (q.gear === 'snakeman' && q.state !== 'dead') STEAM.emit(q, q.scale || 1, STEP, q.state === 'attack' ? 9 : Math.hypot(q.vx, q.vy) > 120 ? 8 : 3, 1); for (const q of [player, ...mates.values()]) if (q.gear === 'gear2' && q.state !== 'dead') if (!(performance.now() - q.jetIdle < 60)) STEAM.emit(q, q.scale || 1, STEP, q.state === 'attack' ? 26 : q.state === 'dodge' ? 40 : Math.hypot(q.vx, q.vy) > 90 ? 22 : 13); STEAM.tick(STEP); GIANT.tick(STEP); SHIPFX.tick(STEP); VOYAGE.tick(STEP);
+    roomTick(STEP); shTick(STEP); ENCOUNTER.tick(STEP); ADMIRAL.tick(STEP); ENFORCER.tick(STEP); STORY.tick(); if (window.DEV && DEV.on) DEV.tick(); if (TESTER.tick) TESTER.tick(); folkTick(STEP); groveTick(STEP); TREASURE.tick(STEP, performance.now()); barks(STEP); updateProjectiles(STEP); zoneTick(STEP); FK.each('world', KW, STEP); SWORDS.world(KW, STEP); if (FK.online !== NET.online) { FK.online = NET.online; if (!FK.online) FK.each('leave', KW); } /* the room is gone: nothing of a fruit that belonged to it stays */ trialTick(STEP); for (const q of [player, ...mates.values()]) if (q.gear === 'gear5' && q.state !== 'dead') STEAM.emit(q, (q.scale || 1) * (1 + (q.ng || 0)), STEP, Math.hypot(q.vx, q.vy) > 100 ? 7 : 2, 1); else if (q.gear === 'snakeman' && q.state !== 'dead') STEAM.emit(q, q.scale || 1, STEP, q.state === 'attack' ? 9 : Math.hypot(q.vx, q.vy) > 120 ? 8 : 3, 1); for (const q of [player, ...mates.values()]) if (q.gear === 'gear2' && q.state !== 'dead') if (!(performance.now() - q.jetIdle < 60)) STEAM.emit(q, q.scale || 1, STEP, q.state === 'attack' ? 26 : q.state === 'dodge' ? 40 : Math.hypot(q.vx, q.vy) > 90 ? 22 : 13); STEAM.tick(STEP); GIANT.tick(STEP); SHIPFX.tick(STEP); VOYAGE.tick(STEP);
     for (const q of particles) { q.t += STEP; q.x += q.vx * STEP; q.y += q.vy * STEP; if (!q.smoke) q.vy += 120 * STEP; }
     for (let i = particles.length - 1; i >= 0; i--) if (particles[i].t > particles[i].life) particles.splice(i, 1);
     for (const f of floaters) f.t += STEP; for (let i = floaters.length - 1; i >= 0; i--) if (floaters[i].t > 1.1) floaters.splice(i, 1);
@@ -3063,7 +3065,7 @@
     return { ok: true, cost, levels: n, level: PROG.levelOf(prog) };
   }
   // ---- respec: hand out the bought points again. The level, the Berry and the points of creation stay as they are. Free while the game is being tested ----
-  const respecWhy = () => (ADMIRAL.running || TRIAL.q || window.GAME.danger() ? 'Not in the middle of a fight.' : player.state === 'dead' ? 'Not now.' : '');
+  const respecWhy = () => (BF.running || TRIAL.q || window.GAME.danger() ? 'Not in the middle of a fight.' : player.state === 'dead' ? 'Not now.' : '');
   function respec(alloc) {
     const why = respecWhy(); if (why) return { ok: false, why };
     const next = {}; let n = 0;
@@ -3079,7 +3081,7 @@
   // the encounter and the developer tools borrow these. smash = what a blow of a boss does to the things around: need as in COMBAT.OBJECTS
   function smash(x, y, r, need) { let n = 0; for (const o of [...obstacles]) { const O = COMBAT.OBJECTS[o.kind]; if (!O || O.react || Math.hypot(o.x - x, o.y - y) > r + o.r) continue; if (need >= O.need) { breakObj(o, Math.atan2(o.y - y, o.x - x)); n++; } else o.qs = performance.now(); } return n; }
   function mend() { for (const o of BREAKS) if (o.gone) { const b = [player, ...mates.values(), ...enemies.filter((e) => e.alive)].some((q) => Math.hypot(q.x - o.x, q.y - o.y) < o.r + (q.r || 6) + 2); if (b) { o.gone = 1; continue; } /* somebody stands there: it comes back by itself once they step away */ o.gone = 0; obstacles.push(o); } tell({ k: 'mend' }); }
-  ENCOUNTER.init({ on: (now, was) => ADMIRAL.onState(now, was), place: () => PLACE, obstacles, bodies: () => [player, ...enemies.filter((e) => e.alive)], tell, sound: (k) => { tone(k === 'shut' ? 180 : 420, .5, 'sawtooth', .05, k === 'shut' ? 260 : -200); noise(.35, .07, 1800); } });
+  ENCOUNTER.init({ on: (now, was) => { ADMIRAL.onState(now, was); ENFORCER.onState(now, was); }, place: () => PLACE, obstacles, bodies: () => [player, ...enemies.filter((e) => e.alive)], tell, sound: (k) => { tone(k === 'shut' ? 180 : 420, .5, 'sawtooth', .05, k === 'shut' ? 260 : -200); noise(.35, .07, 1800); } });
   // the Admiral of Light borrows these (admiral.js, admiral-view.js, admiral-sound.js)
   const LEND = { crew: () => [[0, player], ...[...mates].filter(([, q]) => q.seen && !q.away)], key: (id) => (!id ? KEY : mates.has(id) ? mates.get(id).u : null), nameOf: (id) => (!id ? PC.name : mates.has(id) ? mates.get(id).name : ''), whisper, flasks: giveFlasks, back: () => { respawn(false); player.face = -Math.PI / 2; player.lock = null; player.move = null; }, player, host: keeps, tell: (m) => { if (keeps()) tell(m); else askKeeper(m); }, enemies: () => enemies, breaks: () => BREAKS, spawn: spawnEnemy, remove: (e) => { e.alive = false; const i = enemies.indexOf(e); if (i >= 0) enemies.splice(i, 1); if (player.lock === e) player.lock = null; }, scale: enemyScale,
     party: () => [[0, player], ...mates].filter(([id, q]) => !id || (q.seen && !q.away)).map(([id, q]) => ({ id, x: q.x, y: q.y, vx: q.vx, vy: q.vy, face: q.face, r: q.r, hp: q.hp, maxHp: q.maxHp, state: q.state, t: q.t, move: q.move, lv: id ? q.lv : PROG.levelOf(prog), w: q.wb && q.wb.kind })), ranged: (q) => ['pistol', 'rifle', 'slingshot'].includes(q.w), wil: () => A0.wil, haki: () => HT,
@@ -3092,7 +3094,7 @@
     berry, view: () => ({ x: camX, y: camY, w: VW, h: VH }), skipKey: () => (IN.device === 'pad' ? 'A' : 'Enter or Space'), fallen: (x, y, l) => { const s = COMBAT.ENEMIES[l ? 'marine' : 'scamp'].sprite; drawChar(s, x, y, { dir: l ? 1 : 2, pose: 'hurt', t: 0 }, { rot: (l ? -1 : 1) * Math.PI / 2 }); }, ac: () => AC, on: () => soundOn, tone, noise };
   Object.assign(LEND, { kill: (e) => killEnemy(e), say: (m) => tell(m), ask: (m) => askKeeper(m), showHurt, banner, place: () => PLACE, online: () => NET.online, done: complete, save: () => saveNow(), busy: () => !!menu.open || UI().isOpen, level: () => PROG.levelOf(prog) });
   FOEAI.init({ place: () => PLACE, obstacles: () => obstacles, enemies: () => enemies, crew: () => [[0, player], ...[...mates].filter(([, q]) => q.seen && !q.away)], blow, swingNow, braced, floater, tell: (m) => tell(m), trial: () => !!TRIAL.q, tone, noise, dust: (x, y) => STEAM.dust(x, y, 4, .6), telegraph: () => SFX.telegraph(), sore: MIND.sore });
-  ROOM.init(LEND); SHAMBLES.init(LEND); ADMIRAL.init(LEND); ADMIRAL_VIEW.init(LEND); ADMIRAL_SOUND.init(LEND);
+  ROOM.init(LEND); SHAMBLES.init(LEND); ENFORCER.init(LEND); ENFORCER_VIEW.init(LEND); ADMIRAL.init(LEND); ADMIRAL_VIEW.init(LEND); ADMIRAL_SOUND.init(LEND);
   // the ship of the crew asks these things of the game (ship.js)
   const flagsNow = () => Object.keys(WORLD.flags), wherePid = (pid) => { if (pid === CREWSHIP.me.pid) return TRAVEL.on ? null : PLACE.id; const q = [...crewmates.values()].find((v) => v.pid === pid); return q ? q.place : undefined; }; // undefined = not in the room now
   // what the treasures need from the game (treasure.js)

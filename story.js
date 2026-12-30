@@ -82,7 +82,7 @@ window.STORY = (() => {
   function picture(who) {
     if (who === 'act' || who === 'you' || who === 'voice' || who === 'log' || who === 'paper') return null;
     if (who === 'den') return A().denPortrait();
-    if (!PIC.has(who)) { let p = null; try { const sp = F() && F().sprite(who); if (sp) p = sp.sheet ? MOBS.portrait(sp) : BUST.paint(sp); } catch (e) { console.error(e); } PIC.set(who, p); }
+    if (!PIC.has(who)) { let p = null; try { const sp = F() && F().sprite(who); if (sp) p = sp.boss ? ENFORCER_VIEW.portrait() : sp.sheet ? MOBS.portrait(sp) : BUST.paint(sp); } catch (e) { console.error(e); } PIC.set(who, p); }
     return PIC.get(who);
   }
   const speaker = (who) => ({ name: speakerName(who), picture: picture(who) });
@@ -172,7 +172,7 @@ window.STORY = (() => {
     }
   }
   const IDS = ['den', 'mooring', 'plank', 'valve1', 'valve2', 'valve3', 'hatch', 'animal', 'paper', 'exit', 'log', 'desk', 'snail', 'ladder', 'prints', 'frames', 'bell', 'pulley', 'mech', 'frag', 'alarm', 'anchor', 'beam', 'passage'];
-  const SCENERY = { 'sab-yard': [{ id: 'ship', y: D.SHIP.y - 1, x: D.SHIP.x, far: 1 }, { id: 'bench', ...px({ x: 163.9, y: 50.5 }) }], 'q1-hold': [{ id: 'cargo', ...px({ x: 22, y: 15 }) }] };
+  const SCENERY = { 'sab-yard': [{ id: 'ship', y: D.SHIP.y - 1, x: D.SHIP.x, far: 1 }, { id: 'bench', ...px({ x: 163.9, y: 50.5 }) }], 'q1-hold': [{ id: 'cargo', ...px({ x: 22, y: 23.5 }) }, ...[[19, 15], [37, 15], [19, 26], [37, 26]].map(([x, y]) => ({ id: 'post', ...px({ x, y }) }))] };
   function cast() {
     const here = H.place(), out = [];
     for (const q of SCENERY[here] || []) out.push({ kind: 'story', story: { id: q.id }, r: 0, x: q.x, y: q.y, far: q.far });
@@ -239,7 +239,8 @@ window.STORY = (() => {
       case 'mech': return Art.mech(ctx, x, y, !taken('pin'), now);
       case 'frag': return Art.frag(ctx, x, y - 4);
       case 'alarm': return Art.alarm(ctx, x, y, S.flags.ALARM_OFF ? 2 : (F() && F().pulsing(now)) ? 1 : 0, now);
-      case 'anchor': return Art.anchor(ctx, x, y);
+      case 'anchor': return ENFORCER_VIEW.fallen(ctx, x, y);
+      case 'post': return Art.post(ctx, x, y + 6);
       case 'beam': return Art.beam(ctx, x, y, past('boss') || !!(F() && F().broken()));
       case 'cargo': { const k = past('boss') ? 1 : F() ? F().slide(now) : 0; Art.cargo(ctx, x - k * 30, y + k * 54); Art.cargo(ctx, x + 30 - k * 12, y + 4 + k * 40); Art.cargo(ctx, x + 14 - k * 22, y - 22 + k * 62); return; }
     }

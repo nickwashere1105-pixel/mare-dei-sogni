@@ -23,9 +23,12 @@ window.MOBS = (() => {
     let ux = sx, uy = sy;
     if (fx.tint && tinted) { tinted.width = w; tinted.height = h; const t = tinted.getContext('2d'); t.drawImage(img, sx, sy, w, h, 0, 0, w, h); t.globalCompositeOperation = 'source-atop'; t.fillStyle = fx.tint; t.fillRect(0, 0, w, h); img = tinted; ux = uy = 0; }
     g.save(); g.imageSmoothingEnabled = false; if (fx.alpha != null) g.globalAlpha = fx.alpha;
-    g.translate(round(x), round(y) - round(fx.lift || 0)); if (fx.rot) { g.translate(0, -h / 2); g.rotate(fx.rot); g.translate(0, h / 2); }
+    g.translate(round(x / 2) * 2, round(y / 2) * 2 - round((fx.lift || 0) / 2) * 2); // on even places, like the world, so that nothing shivers or blurs
+     if (fx.rot) { g.translate(0, -h / 2); g.rotate(fx.rot); g.translate(0, h / 2); }
     g.scale((left === !!set.left ? 1 : -1) * (1 + (fx.squash || 0)) * (fx.sx || 1), (1 - (fx.squash || 0)) * (fx.sy || 1));
-    g.drawImage(img, ux, uy, w, h, -ax, -h + 1, w, h); g.restore();
+    g.drawImage(img, ux, uy, w, h, -ax, -h + 1, w, h);
+    if (window.CHUNK) CHUNK.sharp(g, pic(), sx, sy, w, h, -ax, -h + 1); // the game halves the finished picture into big pixels: these keep every one of theirs, like Kizaru
+    g.restore();
   }
   // drawChar hands over here. o.dir: 1 right, 3 left; seen from the front or the back the figure keeps the side it last showed (fx.left says it, when the caller knows)
   function draw(g, spec, x, y, o, fx = {}) {
