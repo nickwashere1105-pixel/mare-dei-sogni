@@ -184,8 +184,8 @@
   // levels bought before they became dear (Nick 2026-12-31): once, back to what the finished quests are worth, and the Berry returns. The save then says v 2
   const fair = (() => {
     if (!(saved && saved.owner === OWNER && saved.prog && saved.prog.v === 1)) return null;
-    const paid = (q) => { try { return !!JSON.parse(localStorage.getItem(`mds.${q}.v1:${OWNER}:mine`)).paid.done; } catch (e) { return false; } };
-    const r = PROG.fairReset(prog, { quest1: paid('quest1'), quest2: paid('quest2') }); if (r) inv.coins += r.refund; return r;
+    const paid = (q, k) => { try { return !!JSON.parse(localStorage.getItem(`mds.${q}.v1:${OWNER}:mine`)).paid[k]; } catch (e) { return false; } }; // what each quest writes down when it has paid this pirate
+    const r = PROG.fairReset(prog, { quest1: paid('quest1', 'done'), quest2: paid('quest2', 'pay') }); if (r) inv.coins += r.refund; return r;
   })();
   const A0 = PROG.attrsOf(CREATION, prog);
   // the Haki skill tree (haki.js): what this pirate has learned, and the sum of what it gives
