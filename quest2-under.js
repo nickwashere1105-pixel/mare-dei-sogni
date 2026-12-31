@@ -1,90 +1,85 @@
 // Under the closed theatre: the House Beneath the House (velvet, mirrors, counterweights), the Rootstage Labyrinth (mangrove roots and black seawater) and the Rehearsal Floor.
-// Each is a list of floor rectangles in tiles; everything else is wall, rock or water. What can be looked at or changes is drawn by quest2.js over it.
+// Each is a list of floor rectangles in tiles and the furniture in them, painted by quest2-interior.js: thick walls, and black outside. What can be looked at or changes is drawn by quest2.js over it.
 'use strict';
 window.QUEST2_UNDER = (() => {
   const { T, TS } = PLACES, mid = (x, y) => ({ x: x * TS + 8, y: y * TS + 8 });
-  const { floor, round, sin, cos, abs, hypot, min, max, PI } = Math;
+  const { sin, floor, PI } = Math;
   const rnd = (n) => { const v = sin(n * 91.7 + 17.3) * 43758.5; return v - floor(v); };
-  // [x0, y0, x1, y1, floor] both ends included. floor: 'plank' | 'velvet' | 'stone' | 'deck'
-  const HOUSE = { w: 56, h: 31, theme: 'house', floors: [
-    [2, 19, 11, 27, 'plank'], [5, 14, 7, 18, 'plank'], [2, 7, 13, 13, 'velvet'], [14, 9, 17, 11, 'plank'], // the broken lift, the mirror room
-    [18, 6, 33, 16, 'stone'], [34, 10, 37, 12, 'stone'], // the pressure door chamber
-    [38, 6, 53, 15, 'velvet'], [44, 16, 46, 19, 'plank'], // the Mirror Gallery
-    [36, 20, 53, 28, 'stone'], // the counterweights
-    [32, 23, 35, 25, 'plank'], [20, 21, 31, 28, 'velvet'], [12, 23, 19, 25, 'plank'], // the costume room and the way back to the lift
-  ] };
-  const ROOT = { w: 66, h: 44, theme: 'root', floors: [
-    [2, 6, 11, 14, 'plank'], [12, 9, 25, 11, 'velvet'], [26, 7, 38, 15, 'plank'], // the stair foot, the Velvet Corridor, the hall
+  // floors: [x0, y0, x1, y1, floor, wall] in tiles, both ends included. back: the same, painted but out of reach (storerooms, galleries, the black sea)
+  // props: [name, x, y] furniture that stops the feet (INTERIOR.PROPS) · hang: on the walls · flat: lies on the floor
+  const HOUSE = { w: 56, h: 33, floors: [
+    [2, 19, 11, 27, 'plank', 'brick'], [5, 14, 7, 18, 'plank', 'timber'], [2, 7, 13, 13, 'velvet', 'paper'], [14, 9, 17, 11, 'plank', 'timber'], // the broken lift, the mirror room
+    [18, 6, 33, 16, 'check', 'brick'], [34, 10, 37, 12, 'stone', 'brick'], // the pressure door chamber
+    [38, 6, 53, 15, 'velvet', 'paper'], [44, 16, 46, 19, 'plank', 'timber'], // the Mirror Gallery
+    [36, 20, 53, 28, 'stone', 'timber'], // the counterweights
+    [32, 23, 35, 25, 'plank', 'timber'], [20, 21, 31, 28, 'velvet', 'timber'], [12, 23, 19, 25, 'plank', 'timber'], // the costume room and the way back to the lift
+  ], back: [[13, 15, 16, 20, 'deck'], [13, 27, 18, 29, 'deck'], [37, 29, 52, 30, 'deck'], [21, 29, 30, 30, 'deck']],
+  props: [
+    ['shelf', 9, 19], ['barrel', 2, 23], ['sacks', 2, 27], ['table', 7, 25], ['crate', 11, 27], ['rope', 11, 22],
+    ['dresser', 7, 7], ['rack', 11, 7], ['coats', 13, 7], ['mannequin', 2, 12], ['sofa', 9, 13], ['chest', 2, 9],
+    ['shelf', 19, 6], ['barrels', 22, 6], ['winch', 28, 6], ['crates', 32, 6], ['sacks', 18, 16], ['barrels', 29, 16], ['crate', 33, 16],
+    ['candelabra', 53, 6], ['candelabra', 38, 12], ['sofa', 39, 15], ['sofa', 49, 15], ['mannequin', 53, 12], ['plant', 53, 9],
+    ['winch', 40, 28], ['winch', 45, 28], ['crates', 36, 28], ['barrels', 47, 28], ['rope', 36, 20], ['barrel', 53, 20],
+    ['rack', 25, 21], ['rack', 28, 21], ['mannequin', 31, 21], ['dresser', 20, 27], ['sofa', 25, 28], ['chest', 31, 28], ['mannequin', 30, 28],
+  ], hang: [
+    ['poster', 2, 17], ['lantern', 3, 17], ['poster', 9, 17], ['window', 10, 17],
+    ['mirror', 3, 5], ['masks', 6, 5], ['mirror', 9, 5], ['lantern', 12, 5],
+    ['lantern', 19, 4], ['board', 21.5, 4], ['poster', 24, 4], ['lantern', 26, 4], ['poster', 28, 4], ['dart', 30, 4], ['lantern', 32, 4], ['shelf', 16, 7],
+    ['painting', 39, 4], ['lantern', 41, 4], ['drape', 43.5, 4], ['painting', 46, 4], ['drape', 48.5, 4], ['lantern', 51, 4], ['painting', 52.5, 4],
+    ['lantern', 37, 18], ['clock', 39, 18], ['board', 41.5, 18], ['poster', 48, 18], ['shelf', 50.5, 18], ['lantern', 53, 18],
+    ['lantern', 21, 19], ['mirror', 23, 19], ['masks', 26, 19], ['drape', 29, 19], ['lantern', 31, 19],
+  ], flat: [['rug', 4, 21, 9, 25], ['rug', 5, 9, 10, 12], ['rug', 22, 9, 29, 14], ['rug', 40, 9, 51, 13], ['rug', 22, 23, 29, 26], ['papers', 20, 21, 31, 28]] };
+  const ROOT = { w: 66, h: 44, root: true, floors: [
+    [2, 6, 11, 14, 'plank'], [12, 9, 25, 11, 'velvet', 'paper'], [26, 7, 38, 15, 'plank', 'timber'], // the stair foot, the Velvet Corridor, the hall
     [39, 10, 55, 12, 'deck'], [56, 7, 63, 14, 'plank'], // the Root Bridge and its far end
-    [58, 15, 60, 18, 'deck'], [52, 19, 63, 25, 'velvet'], [50, 21, 51, 23, 'plank'], [42, 19, 49, 25, 'stone'], // the Silent Dressing Rooms, the overlook
+    [58, 15, 60, 18, 'deck'], [52, 19, 63, 25, 'velvet', 'paper'], [50, 21, 51, 23, 'plank'], [42, 19, 49, 25, 'stone'], // the Silent Dressing Rooms, the overlook
     [30, 16, 32, 29, 'deck'], // the locked way back to the hall
     [24, 30, 50, 37, 'stone'], [36, 38, 38, 41, 'velvet'], // the Bell Chamber, the way to the rehearsal
-    [20, 32, 23, 34, 'deck'], [6, 28, 19, 38, 'velvet'], // the masked swordsman's room
-  ] };
-  const FLOOR = { w: 34, h: 25, theme: 'stage', floors: [[3, 6, 30, 21, 'deck'], [15, 22, 18, 24, 'velvet']] };
+    [20, 32, 23, 34, 'deck'], [6, 28, 19, 38, 'velvet', 'curtain'], // the masked swordsman's room
+  ], back: [[39, 7, 55, 9, 'water'], [39, 13, 55, 16, 'water'], [2, 16, 13, 21, 'deck'], [16, 14, 27, 22, 'water'], [34, 17, 39, 26, 'water'], [53, 28, 63, 40, 'deck'], [42, 39, 50, 41, 'water'], [22, 39, 32, 41, 'water']],
+  props: [
+    ['crates', 8, 6], ['rope', 11, 6], ['barrels', 2, 14], ['sacks', 7, 14],
+    ['piano', 29, 7], ['cards', 33, 7], ['barrels', 36, 7], ['table', 34, 13], ['plant', 26, 7], ['shelf', 26, 15],
+    ['barrel', 63, 7], ['crates', 56, 14], ['sacks', 62, 14],
+    ['dresser', 52, 19], ['mannequin', 56, 19], ['mannequin', 63, 19], ['rack', 62, 23], ['sofa', 58, 25], ['coats', 52, 25],
+    ['crate', 42, 19], ['barrel', 49, 19], ['rope', 42, 25],
+    ['winch', 24, 30], ['winch', 48, 30], ['crates', 24, 37], ['barrels', 47, 37], ['pillar', 29, 37], ['pillar', 43, 37], ['chest', 50, 34],
+    ['rack', 12, 28], ['mannequin', 18, 28], ['candelabra', 6, 38], ['candelabra', 19, 38], ['chest', 16, 38], ['stand', 13, 38],
+  ], hang: [
+    ['lantern', 3, 4], ['poster', 6, 4], ['lantern', 9, 4],
+    ['painting', 14, 7], ['lantern', 16, 7], ['painting', 18, 7], ['lantern', 20, 7], ['painting', 22, 7], ['lantern', 24, 7],
+    ['masks', 27, 5], ['drape', 29, 5], ['fire', 32, 5], ['drape', 35, 5], ['lantern', 37, 5],
+    ['lantern', 57, 5], ['board', 59.5, 5], ['lantern', 62, 5],
+    ['mirror', 53, 17], ['lantern', 55, 17], ['mirror', 62, 17], ['lantern', 43, 17], ['poster', 46, 17], ['lantern', 48, 17],
+    ['lantern', 25, 28], ['board', 27.5, 28], ['lantern', 34, 28], ['clock', 37, 28], ['shelf', 43, 28], ['lantern', 46, 28], ['masks', 49, 28],
+    ['lantern', 7, 26], ['swords', 10, 26], ['painting', 13, 26], ['swords', 16, 26], ['lantern', 18, 26],
+  ], flat: [['rug', 4, 8, 9, 12], ['rug', 29, 9, 36, 13], ['rug', 54, 21, 61, 23], ['rug', 9, 31, 16, 35], ['papers', 52, 19, 63, 25]] };
+  const FLOOR = { w: 44, h: 33, floors: [[5, 10, 38, 25, 'deck', 'curtain'], [7, 8, 36, 9, 'deck', 'curtain'], [7, 26, 36, 27, 'deck', 'curtain'], [20, 28, 23, 30, 'velvet', 'curtain']],
+    back: [[1, 11, 3, 25, 'velvet'], [40, 11, 42, 25, 'velvet'], [6, 29, 18, 31, 'velvet'], [25, 29, 37, 31, 'velvet']],
+    props: [], // nothing stands in the ring: the fight needs to be read
+    hang: [['lantern', 7, 6], ['drape', 9, 6], ['mirror', 11.5, 6], ['lantern', 14, 6], ['masks', 16.5, 6], ['moon', 21.5, 6], ['masks', 26.5, 6], ['lantern', 29, 6], ['mirror', 31.5, 6], ['drape', 34, 6], ['lantern', 36, 6]],
+    flat: [['rose', 11, 9, 32, 26], ['chalk', 13, 10, 30, 25], ['papers', 5, 10, 10, 15], ['papers', 33, 21, 38, 27], ['rug', 20, 27, 23, 30]] };
 
-  const grid = (M) => { const at = new Array(M.w * M.h).fill(null); for (const [a, b, c, d, k] of M.floors) for (let y = b; y <= d; y++) for (let x = a; x <= c; x++) at[y * M.w + x] = k; return at; };
-  const tilesOf = (M) => { const at = grid(M), t = new Uint8Array(M.w * M.h); for (let i = 0; i < t.length; i++) t[i] = at[i] ? T.FLOOR : T.WALL; return t; };
-  const WET = [], LAMPS = []; // filled while a place is painted: where water glints, where lamps glow
+  // ---------- what fills the places nobody can walk to ----------
+  const CLUTTER = ['barrels', 'crates', 'sacks', 'barrel', 'crate', 'shelf', 'rack', 'mannequin', 'chest', 'rope', 'coats', 'set', 'sofa', 'dresser', 'piano', 'table', 'candelabra', 'plant', 'stairs'];
+  const dress = (M, seed) => { const out = []; let n = seed;
+    for (const [a, b, c, d, k] of M.back || []) { if (k === 'water') { for (let y = b; y <= d; y += 3) for (let x = a + 1; x < c; x += 5) { n++; if (rnd(n * 3.7) > .6) out.push([rnd(n) > .5 ? 'barrel' : 'crate', x, y]); } continue; }
+      if (M === FLOOR) { for (let y = b + 1; y <= d; y += 2) for (let x = a; x <= c - 2; x += 3) out.push(['seats', x, y]); continue; }
+      for (let y = b; y <= d; y += 2) for (let x = a; x <= c - 2;) { n++; const name = CLUTTER[Math.floor(rnd(n * 5.3) * CLUTTER.length)]; if (['set', 'shelf', 'rack', 'piano', 'stairs', 'dresser', 'table'].includes(name) && y > b) continue; if (x + INTERIOR.PROPS[name][2] > c + 1) continue; out.push([name, x, y]); x += Math.max(1, INTERIOR.PROPS[name][2]) + (rnd(n) > .7 ? 1 : 0); } }
+    return out; };
+  const rails = (M) => { const out = []; for (const [a, b, c, d] of M === ROOT ? M.back.slice(0, 2) : []) for (let x = a; x < c; x += 2) out.push(['rail', x, b < 10 ? d : b]); if (M === FLOOR) for (const [a, b, c] of M.back.slice(2)) for (let x = a; x < c; x += 2) out.push(['rail', x, b - 1]); return out; };
 
-  // ---------- the painter ----------
-  function* paintSteps(g, M) {
-    const { Sheet, P, noise, mix } = SABAODYART, W = M.w * TS, H = M.h * TS, S = new Sheet(W, H), F = P.wood, at = grid(M), house = M.theme !== 'root';
-    const is = (tx, ty) => (tx < 0 || ty < 0 || tx >= M.w || ty >= M.h ? null : at[ty * M.w + tx]);
-    const wet = [], lamps = [];
-    for (let ty = 0; ty < M.h; ty++) { yield; for (let tx = 0; tx < M.w; tx++) {
-      const k = is(tx, ty), x0 = tx * TS, y0 = ty * TS;
-      if (k) { // ---- floors
-        for (let j = 0; j < TS; j++) for (let i = 0; i < TS; i++) { const x = x0 + i, y = y0 + j;
-          if (k === 'velvet') { const n = noise(x * 9, y * 9) - .5, dia = (abs(((x + 8) % 32) - 16) + abs(((y + 8) % 32) - 16)); S.tone(x, y, P.red, .3 + n * .22 + (dia > 15 && dia < 18 ? .16 : 0)); }
-          else if (k === 'stone') { const r = floor(y / 12), e = y % 12 === 0 || (x + r * 17) % 22 === 0; S.tone(x, y, P.dark, e ? .12 : .55 + rnd(floor((x + r * 17) / 22) * 7 + r * 3) * .25 + (noise(x * 4, y * 4) - .5) * .3 + (house ? 0 : noise(x, y) > .7 ? -.18 : 0)); }
-          else if (k === 'deck') { const c = floor(x / 9), e = x % 9 === 0 || (y + c * 23) % 44 === 0; S.px(x, y, e ? F[1] : mix(F[2], F[3], .1 + rnd(c * 5 + floor((y + c * 23) / 44)) * .7 + (noise(x * 10, y * 3) - .5) * .3)); }
-          else { const r = floor(y / 8), c = floor((x + r * 37) / 54), e = y % 8 === 0 || (x + r * 37) % 54 === 0; S.px(x, y, e ? F[1] : mix(F[1], F[3], .35 + rnd(r * 13 + c * 7) * .45 + (noise(x * 3, y * 14) - .5) * .3)); }
-        }
-        // the edge of a floor over the drop, and its shadow
-        for (const [dx, dy] of [[-1, 0], [1, 0], [0, 1]]) if (!is(tx + dx, ty + dy)) for (let i = 0; i < TS; i++) for (let j = 0; j < 3; j++) { const x = dx < 0 ? x0 + j : dx > 0 ? x0 + TS - 1 - j : x0 + i, y = dy ? y0 + TS - 1 - j : y0 + i; S.tone(x, y, house ? P.gold : F, house && j === 1 ? .66 : j === 0 ? .15 : .4); }
-        continue;
-      }
-      // ---- not floor: a wall face if a floor lies within four tiles below, else timber dark or seawater
-      let under = 0; for (let n = 1; n <= 4; n++) if (is(tx, ty + n)) { under = n; break; }
-      for (let j = 0; j < TS; j++) for (let i = 0; i < TS; i++) { const x = x0 + i, y = y0 + j;
-        if (under) { const h = (under - 1) * TS + (TS - 1 - j); // height above the floor
-          if (M.theme === 'house') { if (h > 56) S.tone(x, y, F, .3 + (h < 60 ? .35 : 0)); else if (h < 10) S.tone(x, y, F, .42 - h * .012 + (x % 16 < 1 ? -.15 : 0)); else S.tone(x, y, P.red, .2 + h * .002 + (x % 20 < 2 ? .2 : 0) + (noise(x * 4, y * 4) > .68 ? -.12 : 0)); }
-          else if (M.theme === 'stage') { if (h > 56) S.tone(x, y, F, .25); else S.tone(x, y, P.red, .36 + sin(x * .34) * .24 + sin(x * .11 + h * .03) * .1 - (h < 8 && sin(x * .8) > .2 ? .2 : 0)); }
-          else { const lump = noise(x * 2.4, y * 2.4) + (noise(x * 7, y * 7) - .5) * .4; S.tone(x, y, lump > .62 ? P.root : P.dark, lump > .62 ? .28 + (lump - .62) * 1.6 + h * .002 : .2 + lump * .4 + (h < 3 ? .2 : 0)); if (h > 30 && noise(x * 5, y * 5) > .72) S.tone(x, y, P.moss, .45); }
-        } else if (house) S.tone(x, y, P.dark, .1 + (x % 32 < 3 || y % 48 < 3 ? .12 : 0) + (noise(x * 3, y * 3) - .5) * .08);
-        else { const wave = sin(x / 13 + noise(x, y) * 5) + sin(y / 5 + x / 41); S.tone(x, y, P.teal, .07 + (wave > 1.3 ? .16 : 0) + (noise(x * 2, y * 2) - .5) * .1); }
-      }
-      if (!under && !house && rnd(tx * 31 + ty * 7) > .93) wet.push([x0 + 4 + rnd(tx + ty) * 8, y0 + 8]);
-    } }
-    // thick mangrove roots over water and wall
-    const root = (x0, y0, x1, y1, r0, bend, seed) => { const n = round(hypot(x1 - x0, y1 - y0)); for (let k = 0; k <= n; k++) { const t = k / n, x = x0 + (x1 - x0) * t + sin(t * PI) * bend + sin(t * 9 + seed) * 4, y = y0 + (y1 - y0) * t, r = r0 * (1 - t * .6);
-      for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { if (i * i + j * j > r * r || is(floor((x + i) / TS), floor((y + j) / TS))) continue; S.tone(round(x + i), round(y + j), j < -r * .3 && noise((x + i) * 5, (y + j) * 5) > .5 ? P.moss : P.root, .86 - (i + j + 2 * r) / (4 * r) * .62); } } };
-    if (M.theme === 'root') { root(180, 0, 260, H, 13, 60, 1); root(W - 40, 120, 560, H - 20, 12, -70, 3); root(0, 250, 380, 300, 9, 40, 5); root(430, 0, 470, 150, 10, -20, 7); root(880, 420, W, H, 11, 25, 9); }
-    else if (M.theme === 'house') { root(W - 10, 0, W - 40, H, 10, -16, 2); root(0, 120, 150, H, 7, 30, 4); }
-    else { root(0, 0, 40, H, 11, 20, 2); root(W - 4, 20, W - 30, H, 12, -18, 6); }
-    // lamps along the walls
-    for (const [a, b, c] of M.floors.filter((r) => r[2] - r[0] > 4)) for (let x = a + 1; x <= c; x += 5) if (!is(x, b - 1)) { const lx = x * TS + 8, ly = b * TS - 30; lamps.push([lx, ly]);
-      for (let j = -5; j <= 6; j++) for (let i = -3; i <= 3; i++) S.tone(lx + i, ly + j, P.gold, j < -3 || j > 4 || abs(i) > 2 ? .1 : .95 - abs(i) * .12 - (j + 3) * .02); }
-    yield; S.line(); g.drawImage(S.canvas(), 0, 0); yield;
-    return { wet, lamps };
-  }
-
-  // lamp glow, water glints and drifting motes, over everything
-  const art = (M, spots) => ({ inside: true, sprites: [], arches: [], heaps: [], springs: [], under() {}, over() {}, list: () => [],
-    light(g, cx, cy, VW, VH, now) {
-      g.save(); g.fillStyle = M.theme === 'root' ? 'rgba(4,20,40,.22)' : 'rgba(20,10,40,.22)'; g.fillRect(-cx, -cy, M.w * TS, M.h * TS);
-      for (const [i, [x, y]] of spots.lamps.entries()) { if (x - cx < -60 || x - cx > VW + 60 || y - cy < -90 || y - cy > VH + 60) continue; const f = .08 + .02 * sin(now / 130 + i * 2.6) + .015 * sin(now / 370 + i); for (const [r, a] of [[46, f * .5], [28, f * .8], [12, f]]) { g.fillStyle = `rgba(255,196,110,${a.toFixed(3)})`; g.beginPath(); g.ellipse(x - cx, y + 12 - cy, r, r * .9, 0, 0, 2 * PI); g.fill(); } }
-      for (const [i, [x, y]] of spots.wet.entries()) { if (x - cx < -20 || x - cx > VW + 20 || y - cy < -20 || y - cy > VH + 20) continue; const t = (now / 1600 + rnd(i)) % 1; if (t < .35) { g.fillStyle = `rgba(150,230,220,${(.7 * sin(t / .35 * PI)).toFixed(2)})`; g.fillRect(round((x + t * 8) / 2) * 2 - cx, round(y / 2) * 2 - cy, 6, 2); } }
-      g.restore(); } });
+  const grid = (M) => INTERIOR.cells(M).map((c) => (c && !c.back ? c.k : null));
+  const tilesOf = (M) => { const at = INTERIOR.cells(M), t = new Uint8Array(M.w * M.h); for (let i = 0; i < t.length; i++) t[i] = !at[i] ? T.WALL : at[i].back ? T.HULL : T.FLOOR; for (const [x, y] of INTERIOR.solids(M)) t[y * M.w + x] = T.HULL; return t; };
 
   const make = (M, spawn, extra = {}) => () => ({ w: M.w, h: M.h, tiles: tilesOf(M), high: null, spawn: mid(...spawn), props: [], obstacles: [], folk: [], foes: [], breaks: [], sealed: 0, room: true, ...extra,
-    *steps() { const c = document.createElement('canvas'); c.width = M.w * TS; c.height = M.h * TS; const g = c.getContext('2d'); const spots = yield* paintSteps(g, M); this.ready = { c, spots }; },
-    paint(g) { let q = this.ready; if (!q) { const it = this.steps(); while (!it.next().done); q = this.ready; } this.ready = null; if (g.canvas !== q.c) g.drawImage(q.c, 0, 0); this.art = art(M, q.spots); } });
+    *steps() { const c = document.createElement('canvas'); c.width = M.w * TS; c.height = M.h * TS; const g = c.getContext('2d'); const res = yield* INTERIOR.paint(g, { ...M, props: [...M.props, ...dress(M, M.w), ...rails(M)] }, M.w); this.ready = { c, res }; },
+    paint(g) { let q = this.ready; if (!q) { const it = this.steps(); while (!it.next().done); q = this.ready; } this.ready = null; if (g.canvas !== q.c) g.drawImage(q.c, 0, 0); this.art = INTERIOR.scene(q.res); } });
 
   PLACES.add({ id: 'q2-house', name: 'The house beneath the house', make: make(HOUSE, [6, 23]) });
   PLACES.add({ id: 'q2-root', name: 'The Rootstage', make: make(ROOT, [5, 10]) });
-  PLACES.add({ id: 'q2-floor', name: 'The Rehearsal Floor', make: make(FLOOR, [16.5, 21], { arena: { hakuba: true, fixed: true, box: { x0: 3 * TS + 6, y0: 6 * TS + 8, x1: 31 * TS - 6, y1: 22 * TS - 2 }, gate: [], ...mid(17, 13), boss: mid(17, 11), trigger: { ...mid(17, 13), r: 20 * TS }, players: [0, 1, 2, 3, 4].map((i) => mid(17 + [0, -2, 2, -4, 4][i], 18)) } }) });
+  // the ring: 34 tiles by 16 with its two aprons, half as big again as it first was
+  PLACES.add({ id: 'q2-floor', name: 'The Rehearsal Floor', make: make(FLOOR, [21.5, 26.5], { arena: { hakuba: true, fixed: true, box: { x0: 5 * TS + 6, y0: 8 * TS + 8, x1: 39 * TS - 6, y1: 28 * TS - 2 }, gate: [], ...mid(22, 17), boss: mid(22, 14), trigger: { ...mid(22, 17), r: 26 * TS }, players: [0, 1, 2, 3, 4].map((i) => mid(22 + [0, -2, 2, -4, 4][i], 23)) } }) });
 
   // the ways between them, in pairs: each names the door at the other end, and `arrive` is where you stand in its own place when you come out of it.
   // quest2.js walks them (travel(to, the door there)), so the doors themselves lie where no foot can go
@@ -92,6 +87,6 @@ window.QUEST2_UNDER = (() => {
   const UP = -PI / 2, DOWN = PI / 2;
   way('q2-trap', 'q2-theatre', 'q2-house', 'q2-ladder', [19.5, 11.5], DOWN); way('q2-ladder', 'q2-house', 'q2-theatre', 'q2-trap', [6, 23], UP);
   way('q2-stairs', 'q2-house', 'q2-root', 'q2-climb', [50, 26], UP); way('q2-climb', 'q2-root', 'q2-house', 'q2-stairs', [5, 10], 0);
-  way('q2-stage', 'q2-root', 'q2-floor', 'q2-leave', [37, 36.5], UP); way('q2-leave', 'q2-floor', 'q2-root', 'q2-stage', [16.5, 21.5], UP);
+  way('q2-stage', 'q2-root', 'q2-floor', 'q2-leave', [37, 36.5], UP); way('q2-leave', 'q2-floor', 'q2-root', 'q2-stage', [21.5, 27], UP);
   return { HOUSE, ROOT, FLOOR, grid };
 })();

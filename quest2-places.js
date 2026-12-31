@@ -4,7 +4,9 @@
 {
   const { T, TS } = PLACES;
   const mid = (x, y) => ({ x: x * TS + 8, y: y * TS + 8 });
-  const plan = (w, h, solid, gap) => { const tiles = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const wall = y < 5 || x === 0 || x === w - 1 || (y === h - 1 && !(x >= gap[0] && x <= gap[1])); tiles[y * w + x] = wall ? T.WALL : solid.some(([a, b, c, d]) => x >= a && x <= c && y >= b && y <= d) ? T.HULL : T.FLOOR; } return tiles; };
+  // the theatre's shape: narrower beside the stalls and at the foyer, so that the building stands in the black
+  const inside = (x, y) => x >= 1 && x <= 38 && y >= 0 && y <= 24 && !((x < 3 || x > 36) && y >= 14) && !(y >= 23 && (x < 14 || x > 25)) && !(y === 24 && x !== 19 && x !== 20);
+  const plan = (w, h, solid) => { const tiles = new Uint8Array(w * h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const wall = y < 5 || !inside(x, y); tiles[y * w + x] = wall ? T.WALL : solid.some(([a, b, c, d]) => x >= a && x <= c && y >= b && y <= d) ? T.HULL : T.FLOOR; } return tiles; };
 
   // ---------- the theatre: the stage at the back, the broken stalls before it ----------
   function* theatreSteps(g) {
@@ -41,7 +43,20 @@
     const root = (x0, y0, x1, y1, r0, bend, seed) => { const n = round(hypot(x1 - x0, y1 - y0)); for (let k = 0; k <= n; k++) { const t = k / n, x = x0 + (x1 - x0) * t + sin(t * PI) * bend + sin(t * 9 + seed) * 4, y = y0 + (y1 - y0) * t, r = r0 * (1 - t * .72);
           for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { if (i * i + j * j > r * r) continue; S.tone(round(x + i), round(y + j), j < -r * .3 && noise((x + i) * 5, (y + j) * 5) > .45 ? P.moss : P.root, .86 - (i + j + 2 * r) / (4 * r) * .62); } } };
     root(W - 8, 4, W - 30, 300, 12, -12, 2); root(W - 12, 250, W - 128, 372, 9, 14, 4); root(6, 230, 74, H - 24, 8, 16, 6);
+    INTERIOR.dusk(S.d);
+    // things on the back wall
+    for (const [i, [name, tx, ty]] of DRESS.hang.entries()) INTERIOR.HANG[name](S, tx * TS + 8, ty * TS + 8, i * 7 + 3);
+    yield* INTERIOR.frame(S, 40, 25, inside, false);
     yield; S.line(); g.drawImage(S.canvas(), 0, 0); yield;
+  }
+  // what stands around: scenery flats on the stage, costumes and crates in the wings
+  const DRESS = { props: [['rack', 13, 5], ['mannequin', 25, 5], ['piano', 33, 10], ['rack', 3, 10], ['crates', 35, 12], ['barrels', 3, 12], ['mannequin', 36, 8], ['candelabra', 3, 5], ['candelabra', 36, 5], ['coats', 24, 23], ['plant', 15, 23], ['barrel', 14, 23], ['chest', 25, 23], ['sacks', 3, 7]],
+    hang: [['lantern', 8, 2], ['masks', 10, 2], ['poster', 12, 2], ['lantern', 28, 2], ['masks', 30, 2], ['poster', 32, 2]] };
+  function theatreSprites() {
+    const { Sheet } = SABAODYART, out = [], lights = [];
+    for (const [i, [name, tx, ty]] of DRESS.props.entries()) { const [w, h, sw, sd, draw] = INTERIOR.PROPS[name], s = new Sheet(w, h); draw(s, i * 11 + 5); INTERIOR.dusk(s.d); s.line(); const x = Math.round(tx * TS + (sw ? (sw * TS - w) / 2 : 0)), base = (ty + Math.max(sd, 1)) * TS; out.push({ c: s.canvas(), x, y: base - h, base: base - 2 }); if (name === 'candelabra') lights.push([x + w / 2, base - 6, 50, .13]); }
+    for (const [name, tx, ty] of DRESS.hang) if (name === 'lantern') lights.push([tx * TS + 8, ty * TS + 30, 58, .15]);
+    return { sprites: out, lights };
   }
   // the rows of seats, some upright, some broken, and the chandelier that came down
   function theatreThings(g) {
@@ -60,14 +75,14 @@
     put(22 * TS + 8, 15 * TS + 2, 46, 30, (S) => { for (let a = 0; a < 64; a++) { const q = a / 64 * 2 * PI; S.rect(round(24 + cos(q) * 20), round(18 + sin(q) * 9), 3, 3, P.gold[a % 8 < 4 ? 4 : 2]); } for (let n = 0; n < 6; n++) { const q = n / 6 * 2 * PI; S.lathe(round(25 + cos(q) * 20), round(9 + sin(q) * 9), round(19 + sin(q) * 9), drum(2), P.cream, { bend: 1 }); } S.lathe(25, 4, 22, (t) => 4 + sin(t * PI) * 4, P.gold, { bend: 3 }); for (let k = 0; k < 14; k++) S.rect(4 + floor(rnd(k) * 40), 22 + floor(rnd(k + 9) * 9), 2, 2, [225, 255, 246]); });
   }
   // dim, with shafts of daylight through the holes in the roof
-  const theatreArt = () => ({ inside: true, sprites: [], arches: [], heaps: [], springs: [], under() {}, over() {}, list: () => [],
-    light(g, cx, cy, VW, VH, now) { const sin = Math.sin; g.save(); g.fillStyle = 'rgba(20,10,40,.24)'; g.fillRect(-cx, -cy, 40 * TS, 25 * TS);
+  const theatreArt = (base) => ({ ...base,
+    light(g, cx, cy, VW, VH, now) { const sin = Math.sin; base.light(g, cx, cy, VW, VH, now); g.save(); g.globalCompositeOperation = 'lighter';
       for (const [i, [x, lean, w]] of [[180, 36, 26], [396, -22, 34], [520, 18, 18]].entries()) { const a = .085 + .025 * sin(now / 1900 + i * 2.2); g.fillStyle = `rgba(255,236,186,${a.toFixed(3)})`; g.beginPath(); g.moveTo(x - w / 2 - cx, -cy); g.lineTo(x + w / 2 - cx, -cy); g.lineTo(x + lean + w - cx, 240 - cy); g.lineTo(x + lean - w - cx, 240 - cy); g.closePath(); g.fill();
         for (let k = 0; k < 9; k++) { const t = ((now / (5200 + k * 340) + k * .137 + i * .41) % 1); g.fillStyle = `rgba(255,244,214,${(.55 * sin(t * Math.PI)).toFixed(2)})`; g.fillRect(Math.round((x + lean * t + sin(now / 900 + k * 7 + i) * 9 + (k - 4) * w / 5) / 2) * 2 - cx, Math.round(t * 220 / 2) * 2 - cy, 2, 2); } }
       g.restore(); } });
-  PLACES.add({ id: 'q2-theatre', name: 'The closed theatre', make: () => ({ w: 40, h: 25, tiles: plan(40, 25, [[1, 5, 2, 13], [37, 5, 38, 13], [4, 15, 15, 15], [24, 15, 35, 15], [4, 18, 15, 18], [24, 18, 35, 18], [4, 21, 15, 21], [24, 21, 35, 21]], [19, 20]), high: null, spawn: mid(19.5, 22), props: [], obstacles: [], folk: [], foes: [], breaks: [], sealed: 0, room: true,
-    *steps() { const c = document.createElement('canvas'); c.width = 40 * TS; c.height = 25 * TS; const g = c.getContext('2d'); yield* theatreSteps(g); theatreThings(g); this.ready = { c }; },
-    paint(g) { let q = this.ready; if (!q) { for (const _ of this.steps()); q = this.ready; } this.ready = null; if (g.canvas !== q.c) g.drawImage(q.c, 0, 0); this.art = theatreArt(); } }) });
+  PLACES.add({ id: 'q2-theatre', name: 'The closed theatre', make: () => ({ w: 40, h: 25, tiles: plan(40, 25, [[1, 5, 2, 13], [37, 5, 38, 13], [4, 15, 15, 15], [24, 15, 35, 15], [4, 18, 15, 18], [24, 18, 35, 18], [4, 21, 15, 21], [24, 21, 35, 21], ...INTERIOR.solids(DRESS).map(([x, y]) => [x, y, x, y])]), high: null, spawn: mid(19.5, 22), props: [], obstacles: [], folk: [], foes: [], breaks: [], sealed: 0, room: true,
+    *steps() { const c = document.createElement('canvas'); c.width = 40 * TS; c.height = 25 * TS; const g = c.getContext('2d'); yield* theatreSteps(g); theatreThings(g); this.ready = { c, res: theatreSprites() }; },
+    paint(g) { let q = this.ready; if (!q) { for (const _ of this.steps()); q = this.ready; } this.ready = null; if (g.canvas !== q.c) g.drawImage(q.c, 0, 0); this.art = theatreArt(INTERIOR.scene(q.res)); } }) });
 
   // the ways in and out, a pair: `arrive` is where you stand in the door's own place when you come out of it. quest2.js walks them, so the doors themselves lie where no foot can go
   const way = (id, from, to, at, arrive, face) => PLACES.door({ id, from, to, at, x: 8, y: 8, w: 2, h: 2, walk: true, label: '', arrive: { ...mid(...arrive), face } });

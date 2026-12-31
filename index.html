@@ -169,8 +169,8 @@ h2.sec{font-family:'Bangers',sans-serif;font-weight:400;font-size:46px;margin:0 
 #rotate{position:fixed;inset:0;z-index:100;background:#07090e;color:var(--parch);display:none;place-items:center;text-align:center;padding:30px;font-size:20px}
 @media (orientation:portrait) and (max-width:900px){#rotate{display:grid}}
 </style>
-<link rel="stylesheet" href="ui.css?v=9ddfbd2c">
-<link rel="stylesheet" href="start.css?v=9ddfbd2c">
+<link rel="stylesheet" href="ui.css?v=ae0af8b6">
+<link rel="stylesheet" href="start.css?v=ae0af8b6">
 </head>
 <body>
 <canvas id="bg"></canvas>
@@ -211,18 +211,18 @@ h2.sec{font-family:'Bangers',sans-serif;font-weight:400;font-size:46px;margin:0 
   <div id="journey"></div>
 </div>
 <div id="rotate"><div>Turn your phone sideways.<br>The character creator is made for a wide screen.</div></div>
-<script src="dev-gate.js?v=9ddfbd2c"></script>
-<script src="data.js?v=9ddfbd2c"></script>
-<script src="anims.js?v=9ddfbd2c"></script>
-<script src="wear.js?v=9ddfbd2c"></script>
-<script src="sprite.js?v=9ddfbd2c"></script>
-<script src="chunk.js?v=9ddfbd2c"></script>
-<script src="wear-art.js?v=9ddfbd2c"></script>
-<script src="bust.js?v=9ddfbd2c"></script>
-<script src="creator.js?v=9ddfbd2c"></script>
-<script src="progression.js?v=9ddfbd2c"></script>
-<script src="screens.js?v=9ddfbd2c"></script>
-<script src="start.js?v=9ddfbd2c"></script>
+<script src="dev-gate.js?v=ae0af8b6"></script>
+<script src="data.js?v=ae0af8b6"></script>
+<script src="anims.js?v=ae0af8b6"></script>
+<script src="wear.js?v=ae0af8b6"></script>
+<script src="sprite.js?v=ae0af8b6"></script>
+<script src="chunk.js?v=ae0af8b6"></script>
+<script src="wear-art.js?v=ae0af8b6"></script>
+<script src="bust.js?v=ae0af8b6"></script>
+<script src="creator.js?v=ae0af8b6"></script>
+<script src="progression.js?v=ae0af8b6"></script>
+<script src="screens.js?v=ae0af8b6"></script>
+<script src="start.js?v=ae0af8b6"></script>
 <script>
 // while you make your pirate, the browser already fetches the files of the game: it opens at once
 addEventListener('load', () => setTimeout(() => fetch('game.html').then((r) => r.text()).then((t) => { for (const m of t.matchAll(/(?:src|href)="([^"]+\.(?:js|css)[^"]*)"/g)) { const l = document.createElement('link'); l.rel = 'prefetch'; l.href = m[1]; document.head.appendChild(l); } }).catch(() => {}), 800));

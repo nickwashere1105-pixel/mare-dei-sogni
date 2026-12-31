@@ -24,13 +24,13 @@ window.QUEST2 = (() => {
     climb: { place: 'q2-root', x: 3, y: 8 }, drop: { place: 'q2-root', x: 45.5, y: 25.2 }, dressing: { place: 'q2-root', x: 55, y: 20.4 }, coat: { place: 'q2-root', x: 61, y: 20.4 }, chair: { place: 'q2-root', x: 54, y: 24 },
     lever: { place: 'q2-root', x: 33.5, y: 30.8 }, pin: { place: 'q2-root', x: 27, y: 32 }, counterweight: { place: 'q2-root', x: 35, y: 32 }, striker: { place: 'q2-root', x: 45, y: 32 }, bellsign: { place: 'q2-root', x: 40, y: 30.4 }, rdoor: { place: 'q2-root', x: 37, y: 38.4 }, snail: { place: 'q2-root', x: 8, y: 29.4 },
     // the Rehearsal Floor
-    recorder: { place: 'q2-floor', x: 17, y: 8 }, measure: { place: 'q2-floor', x: 17, y: 14 }, leave: { place: 'q2-floor', x: 16.5, y: 23.4 }, up: { place: 'q2-floor', x: 5, y: 7.4 },
+    recorder: { place: 'q2-floor', x: 22, y: 9.6 }, measure: { place: 'q2-floor', x: 22, y: 18 }, leave: { place: 'q2-floor', x: 21.5, y: 30.4 }, up: { place: 'q2-floor', x: 8, y: 8.8 },
   };
   // Cavendish walks ahead: where he waits at each step, in each place
   const COMPANY = {
     'q2-house': { operators: [10, 21], gallery: [40.5, 12], weights: [38.5, 26], rootstage: [49, 26] },
     'q2-root': { rootstage: [28.5, 13], bell: [31.5, 35], rehearsal: [40.5, 36] },
-    'q2-floor': { rehearsal: [13, 10], after: [17, 11], plate: [20, 12], farewell: [20, 12] },
+    'q2-floor': { rehearsal: [18, 12], after: [22, 15], plate: [25, 16], farewell: [25, 16] },
   };
   // the gates: tiles they close, and what opens them
   const GATES = [

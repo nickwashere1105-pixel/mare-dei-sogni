@@ -78,7 +78,7 @@ async function beneath(A, run, key, errors) {
   await A.use(33.5, 32); check('the lever opens the way back', await A.ev(() => !!QUEST2.state.flags.SHORTCUT_GATE));
   for (const x of [27, 35, 45]) await A.use(x, 33.2); await run(1000); await talkOut(A, run, key); check('the Bell Chamber wakes', (await A.st()).s === 'rehearsal', JSON.stringify(await A.st()));
   await A.use(37, 39.4); await run(1500); check('into the rehearsal room', (await place(A)) === 'q2-floor', await place(A));
-  await talkOut(A, run, key); await A.use(17, 9.4); await run(500); await talkOut(A, run, key); check('the recording', (await A.st()).s === 'hakuba', JSON.stringify(await A.st()));
+  await talkOut(A, run, key); await A.use(22, 11); await run(500); await talkOut(A, run, key); check('the recording', (await A.st()).s === 'hakuba', JSON.stringify(await A.st()));
   await run(9000); const hk = await A.ev(() => ({ on: HAKUBA.running, cine: !!HAKUBA.S.cine, boss: window.__game.enemies.filter((e) => e.kind === 'q2_hakuba' && e.alive).length })); check('Hakuba stands up and the fight is on', hk.on && !hk.cine && hk.boss === 1, JSON.stringify(hk));
   // every move of his is run once, with a pirate who cannot fall
   const seen = []; for (const m of ['first', 'crossing', 'silent', 'threefold', 'curtain', 'reflected', 'desperate']) {
@@ -90,8 +90,8 @@ async function beneath(A, run, key, errors) {
   check('he drops to one knee and the fight is over', (await A.st()).s === 'plate', JSON.stringify([await A.st(), await A.ev(() => ({ b: HAKUBA.beaten, s: ENCOUNTER.state }))]));
   check('no Hakuba left standing', (await foes(A)).length === 0, await foes(A));
   const money = () => A.ev(() => GAME.inv.coins);
-  await A.use(17, 15.2); await run(500); check('the measurement plate is his to keep', (await A.st()).s === 'farewell' && await A.ev(() => GAME.inv.items.some((x) => x.id === 'q2_plate')), JSON.stringify(await A.st()));
-  const before = await money(); await A.use(20, 13.2); await run(500); await talkOut(A, run, key); check('Cavendish takes his leave: the quest is done', (await A.st()).s === 'done', JSON.stringify(await A.st()));
+  await A.use(22, 19.2); await run(500); check('the measurement plate is his to keep', (await A.st()).s === 'farewell' && await A.ev(() => GAME.inv.items.some((x) => x.id === 'q2_plate')), JSON.stringify(await A.st()));
+  const before = await money(); await A.use(25, 17.2); await run(500); await talkOut(A, run, key); check('Cavendish takes his leave: the quest is done', (await A.st()).s === 'done', JSON.stringify(await A.st()));
   check('2500 Berry, once', (await money()) - before === 2500, (await money()) - before);
 }
 
@@ -140,7 +140,7 @@ async function online() {
   for (const P of [J, H]) { await P.use(51.5, 27.4); await wait(2500); await talkOut(P, wait, P.key); } await same('bell', 'both in the Rootstage');
   await J.use(27, 33.2); await H.use(35, 33.2); await J.use(45, 33.2); await wait(1500); await talkOut(H, wait, H.key); await talkOut(J, wait, J.key); await same('rehearsal', 'the bell, by two');
   for (const P of [J, H]) { await P.use(37, 39.4); await wait(2500); await talkOut(P, wait, P.key); }
-  await J.use(17, 9.4); await wait(800); await talkOut(J, wait, J.key); await same('hakuba', 'the recording, by the guest');
+  await J.use(22, 11); await wait(800); await talkOut(J, wait, J.key); await same('hakuba', 'the recording, by the guest');
   await wait(10000);
   const fight = (P) => P.ev(() => ({ on: HAKUBA.running, n: window.__game.enemies.filter((e) => e.kind === 'q2_hakuba' && e.alive).length, state: ENCOUNTER.state }));
   const f = await both(fight); check('both are in the fight with one Hakuba', f.every((v) => v.on && v.n === 1), JSON.stringify(f));
@@ -151,8 +151,8 @@ async function online() {
   await both((P) => P.ev(() => { const p = window.__game.player; p.hp = p.maxHp; const e = HAKUBA.boss(); if (e.b && e.b.cast && !e.b.cast.scene) { e.b.cast = null; } e.state = 'chase'; e.hp = 0; })); await wait(9000); for (const P of [H, J, H, J]) { await talkOut(P, wait, P.key); await wait(600); }
   await same('plate', 'he is down for both');
   const gone = await both(fight); check('and nobody is left standing', gone.every((v) => v.n === 0), JSON.stringify(gone));
-  await J.use(17, 15.2); await wait(800); await talkOut(J, wait, J.key); await same('farewell', 'the plate');
-  const money = (P) => P.ev(() => GAME.inv.coins), before = await both(money); await H.use(20, 13.2); await wait(1500); await talkOut(H, wait, H.key); await wait(1500);
+  await J.use(22, 19.2); await wait(800); await talkOut(J, wait, J.key); await same('farewell', 'the plate');
+  const money = (P) => P.ev(() => GAME.inv.coins), before = await both(money); await H.use(25, 17.2); await wait(1500); await talkOut(H, wait, H.key); await wait(1500);
   await same('done', 'the quest ends for both');
   const after = await both(money); check('each is paid 2500 once', after.every((v, i) => v - before[i] === 2500), JSON.stringify([before, after]));
   check('no errors', !H.errors.length && !J.errors.length, [...H.errors, ...J.errors]); await browser.close(); server.close(); end(); process.exit(failed ? 1 : 0);
