@@ -15,7 +15,7 @@ window.QUEST2FIGHTS = (() => {
   const like = (base, more, sheetName) => ({ ...E[base], bounty: 0, detect: 200, ...more, sprite: { ...E[base].sprite, sheet: sheetName } });
   const add = {
     q2_near: like('rogue', { name: 'Masked Operator', hp: 210, dmg: 30, speed: 66 }, 'q2near'),
-    q2_far: like('gunner', { name: 'Masked Operator', hp: 140, dmg: 26 }, 'q2far'),
+    q2_far: like('gunner', { name: 'Masked Gunner', hp: 140, dmg: 26 }, 'q2far'),
     q2_sword: like('hunter', { name: 'Masked Swordmaster', hp: 1100, dmg: 40, poise: 70, elite: true, scale: 1.1, speed: 62, detect: 150 }, 'q2sword'),
   };
   Object.assign(E, add);

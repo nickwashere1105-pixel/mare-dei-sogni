@@ -8,7 +8,7 @@ window.VOYAGE = (() => {
   // the record has changed: what is new about the voyage? first = it is another ship, or the game has just begun: nothing to tell
   function news(first) {
     const d = doc(), t = d.trip, w = was; was = { id: d.id, t0: t ? t.t0 : 0 }; doors(); if (!G || !w || first || w.id !== d.id) return; const here = G.place().id, on = aboard();
-    if (!w.t0 && t) { if (on) { G.done('sail'); play('chain'); setTimeout(() => play('sail'), 500); G.banner(t.cruise ? 'Once around the archipelago' : 'To ' + short(t.to), 'gold', 2600); G.toast('The anchor is up. Everybody on board comes along.'); } else { if (here === t.from) play('sail'); G.toast(t.cruise ? `${the(d.name)} leaves for a cruise. She will be back at the same quay.` : `${the(d.name)} has set sail for ${short(t.to)}.`); } }
+    if (!w.t0 && t) { if (on) { play('chain'); setTimeout(() => play('sail'), 500); G.banner(t.cruise ? 'Once around the archipelago' : 'To ' + short(t.to), 'gold', 2600); G.toast('The anchor is up. Everybody on board comes along.'); } else { if (here === t.from) play('sail'); G.toast(t.cruise ? `${the(d.name)} leaves for a cruise. She will be back at the same quay.` : `${the(d.name)} has set sail for ${short(t.to)}.`); } }
     else if (w.t0 && !t) { if (on) { play('bell'); play('chain'); G.banner(short(d.dock), 'gold', 2600); G.toast(`${S.PORTS[d.dock].name}. The gangplank is down.`); } else { if (here === d.dock) play('bell'); G.toast(`${the(d.name)} has reached ${short(d.dock)}.`); } }
   }
   // how far she is from her place in a harbour, in pixels, for whoever stands on the quay: she comes and goes along the pier. null = nowhere to be seen
