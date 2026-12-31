@@ -181,6 +181,12 @@
   // progression: creation attributes (race/origin/background/style already inside, applied once at creation) + attributes bought with Doubloons
   const CREATION = PROG.creationBreakdown(PC);
   let prog = PROG.sanitize(saved && saved.owner === OWNER ? saved.prog : null, CREATION);
+  // levels bought before they became dear (Nick 2026-12-31): once, back to what the finished quests are worth, and the Berry returns. The save then says v 2
+  const fair = (() => {
+    if (!(saved && saved.owner === OWNER && saved.prog && saved.prog.v === 1)) return null;
+    const paid = (q) => { try { return !!JSON.parse(localStorage.getItem(`mds.${q}.v1:${OWNER}:mine`)).paid.done; } catch (e) { return false; } };
+    const r = PROG.fairReset(prog, { quest1: paid('quest1'), quest2: paid('quest2') }); if (r) inv.coins += r.refund; return r;
+  })();
   const A0 = PROG.attrsOf(CREATION, prog);
   // the Haki skill tree (haki.js): what this pirate has learned, and the sum of what it gives
   let haki = HAKITREE.sanitize(saved && saved.owner === OWNER ? saved.haki : null, PROG.levelOf(prog)), HT = HAKITREE.stats(haki);
@@ -3181,6 +3187,7 @@
     else if (!gate) toast(`Welcome ${PLACE.id === 'dawn' ? 'to Dawn Island' : PLACE.ship ? 'aboard' : 'back to ' + PLACE.name}, ${PC.name}. ${IN.device === 'pad' ? 'Menu' : 'Esc'} opens the menu.`);
     invited();
   }
+  if (fair) { setTimeout(() => toast(`Levels cost much more now: you are level ${fair.to} (from ${fair.from}) and got ${fair.refund} ${ITEMS.CURRENCY.name} back. K to place points again.`), 2600); save(); }
   requestAnimationFrame(frame);
   setTimeout(() => { try { indexedDB.deleteDatabase('mare-figures'); } catch (e) {} }, 5000); // the pictures of the forms that the game used to keep in the browser: nobody reads them any more
   window.__game = { crewmates, book, ZONE, keeps, mates, spawnPoint, killEnemy, addBounty, eatFruit, player, enemies, dummy, CFG, INPUT: IN, menu, openMenu, spawnBrute, spawnAll, hitPlayer, done, equip, targets, inv, pickups, get ST() { return ST; }, takePickup, interact };

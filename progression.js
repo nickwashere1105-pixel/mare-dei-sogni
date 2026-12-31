@@ -8,7 +8,9 @@ window.PROG = (() => {
     levelMax: 100,             // no level can be bought past this
     levelAnywhere: true,       // test island: Level Up also opens from the Character screen (later: only at rest points / trainers)
     // cost of buying the next level when you are level L:  base + linear·(L-1) + quad·(L-1)²  (rounded to 5)
-    cost: { base: 50, linear: 14, quad: 0.9 },
+    // Nick 2026-12-31: much harder than before (it was 50/14/0.9, and quest 1 alone paid for level 17). Now quest 1 ends around level 4
+    cost: { base: 1000, linear: 200, quad: 4 },
+    oldCost: { base: 50, linear: 14, quad: 0.9 }, // what levels cost before, to give the Berry back once (fairReset)
     questReward: 40,           // Berry per finished test-island quest
     // soft caps: each attribute point is worth less after each threshold. [upToValue, gainPerPoint]
     curves: {
@@ -60,7 +62,8 @@ window.PROG = (() => {
   const calc = (name, A) => { const c = CONFIG.curves[name]; let v = c.base; for (const [k, s] of Object.entries(c.from)) v += curve(A[k] || 0, s); return v; };
   const effective = (v) => curve(v, CONFIG.curves.scaling.from.self);
   const perk = (name, A) => { const p = CONFIG.perks[name]; return Math.max(0, Math.min(p.max, ((A[p.attr] || BASE) - BASE) * p.per)); };
-  const costFor = (level) => { const c = CONFIG.cost, n = level - 1; return Math.round((c.base + c.linear * n + c.quad * n * n) / 5) * 5; };
+  const price = (c, level) => { const n = level - 1; return Math.round((c.base + c.linear * n + c.quad * n * n) / 5) * 5; };
+  const costFor = (level) => price(CONFIG.cost, level);
   const costRange = (fromLevel, count) => { let t = 0; for (let i = 0; i < count; i++) t += costFor(fromLevel + i); return t; };
 
   // creation attributes: base 8 + race + origin + background + style + points spent at creation.
@@ -78,11 +81,26 @@ window.PROG = (() => {
     }
     return out;
   }
-  // progression record saved with the game: { v, bought: {vit: n, ...} }. Level is always derived (never trusted from storage).
+  // progression record saved with the game: { v, bought: {vit: n, ...} }. v 2 = the dear prices; a record with v 1 was bought at the old ones. Level is always derived (never trusted from storage).
   function sanitize(rec, creation) {
     const bought = {};
     for (const a of ATTRS) { let n = rec && rec.bought ? Math.floor(+rec.bought[a.id]) : 0; if (!Number.isFinite(n) || n < 0) n = 0; bought[a.id] = Math.min(n, CONFIG.attrMax - creation[a.id].total); }
-    return { v: 1, bought };
+    return { v: 2, bought };
+  }
+  // Once, for a pirate who levelled at the old prices: down to the level their finished quests are worth, with the old price of the levels taken back.
+  // The points kept are spread as the pirate had spread them. Changes rec (already sanitized) and returns { from, to, refund }, or null if nothing is too high
+  const FAIR = { quest1: 4, quest2: 6 };
+  function fairReset(rec, finished) {
+    const from = levelOf(rec), fair = finished.quest2 ? FAIR.quest2 : finished.quest1 ? FAIR.quest1 : CONFIG.startLevel;
+    if (from <= fair) return null;
+    const had = { ...rec.bought }, keep = fair - CONFIG.startLevel;
+    for (const a of ATTRS) rec.bought[a.id] = 0;
+    for (let i = 0; i < keep; i++) { // one point at a time, to whoever is furthest behind their old share
+      const next = ATTRS.filter((a) => rec.bought[a.id] < had[a.id]).sort((a, b) => had[b.id] / (rec.bought[b.id] + 1) - had[a.id] / (rec.bought[a.id] + 1))[0];
+      rec.bought[next.id]++;
+    }
+    let refund = 0; for (let l = fair; l < from; l++) refund += price(CONFIG.oldCost, l);
+    return { from, to: fair, refund };
   }
   const levelOf = (rec) => CONFIG.startLevel + Object.values(rec.bought).reduce((a, b) => a + b, 0);
   const attrsOf = (creation, rec, extra = {}) => { const o = {}; for (const a of ATTRS) o[a.id] = creation[a.id].total + rec.bought[a.id] + (extra[a.id] || 0); return o; };
@@ -93,5 +111,5 @@ window.PROG = (() => {
     const n = { vit: 'Tank', end: 'Endurance', str: 'Strength', dex: 'Dexterity', tec: 'Technique', wil: 'Willpower' };
     return A[top] - A[second] <= 2 ? `${n[top]} / ${n[second]} hybrid` : `${n[top]} build`;
   }
-  return { CONFIG, INFO, BASE, ATTRS, curve, calc, effective, perk, costFor, costRange, creationBreakdown, sanitize, levelOf, attrsOf, buildLabel };
+  return { CONFIG, INFO, BASE, ATTRS, curve, calc, effective, perk, costFor, costRange, creationBreakdown, sanitize, fairReset, levelOf, attrsOf, buildLabel };
 })();
