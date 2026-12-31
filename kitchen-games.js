@@ -57,11 +57,11 @@
     chop: {
       start() { const ids = Object.keys(S.r.cost), L = []; let t = 1.2; for (let i = 0; i < 12; i++) { L.push({ id: ids[i % ids.length], at: t, v: rnd(330, 430), s: null, cut: 0 }); t += rnd(.55, .95); } return { L, chop: 0, KX: 330, t: 0 }; },
       step(q, dt) {
-        q.t += dt; q.chop = max(0, q.chop - dt * 6); for (const e of q.L) { e.x = q.KX + (e.at - q.t) * e.v + 0; if (e.s != null) e.cut += dt; if (e.s == null && e.x < q.KX - 75) { e.s = 0; say('Missed', '#ff7088', q.KX, 130); sfx(180, .08); } }
+        q.t += dt; q.chop = max(0, q.chop - dt * 6); for (const e of q.L) { e.x = q.KX + (e.at - q.t) * e.v + 0; if (e.s != null) e.cut += dt; if (e.s == null && e.x < q.KX - 75) { e.s = 0; say('Missed', '#ff7088', q.KX, 470); sfx(180, .08); } }
         if (hit()) {
           q.chop = 1; let best = null; for (const e of q.L) if (e.s == null && abs(e.x - q.KX) < 75 && (!best || abs(e.x - q.KX) < abs(best.x - q.KX))) best = e;
-          if (best) { best.s = clamp(1 - (abs(best.x - q.KX) - 14) / 52, 0, 1); best.cut = .001; const [w, c] = rate(best.s); say(w, c, q.KX, 130); sfx(360 + best.s * 500, .05); burst(q.KX, 320, c, 10); }
-          else { q.waste = (q.waste || 0) + 1; say('Too early', '#ff7088', q.KX, 130); sfx(150, .06); }
+          if (best) { best.s = clamp(1 - (abs(best.x - q.KX) - 14) / 52, 0, 1); best.cut = .001; const [w, c] = rate(best.s); say(w, c, q.KX, 470); sfx(360 + best.s * 500, .05); burst(q.KX, 320, c, 10); }
+          else { q.waste = (q.waste || 0) + 1; say('Too early', '#ff7088', q.KX, 470); sfx(150, .06); }
         }
         if (q.L.every((e) => e.s != null) && q.t > q.L[q.L.length - 1].at + .7) return clamp(q.L.reduce((a, e) => a + e.s, 0) / q.L.length - (q.waste || 0) * .05, 0, 1);
         return null;
@@ -125,8 +125,8 @@
         q.idle = (q.idle || 0) + dt; let pick = -1; for (let i = 0; i < 5; i++) if (tapped('Digit' + (i + 1), 'Numpad' + (i + 1))) pick = i;
         if (tapped('KeyA', 'ArrowLeft', 'PadL')) q.cur = (q.cur + 4) % 5; if (tapped('KeyD', 'ArrowRight', 'PadR')) q.cur = (q.cur + 1) % 5; if (tapped('Space', 'Enter', 'KeyE', 'PadA')) pick = q.cur;
         const over = [0, 1, 2, 3, 4].find((i) => abs(S.mouse.x - this.X(i)) < 76 && abs(S.mouse.y - 300) < 110); if (over != null && S.mouse.moved) q.cur = over; if (tapped('Click') && over != null) pick = over;
-        if (q.idle > 7) { q.idle = 0; q.L.push(false); say('Too slow', '#ff7088'); sfx(130, .2); if (q.L.length === q.seq.length) q.end = .9; }
-        if (pick >= 0) { q.idle = 0; const good = pick === q.seq[q.L.length]; q.L.push(good); q.lit = pick; q.litT = .3; q.cur = pick; if (good) { sfx(330 + pick * 90, .12); burst(this.X(pick), 200, '#9ada70', 10, 180); say('Right', '#9ada70', this.X(pick), 150); } else { sfx(130, .2); say('Wrong jar', '#ff7088', this.X(pick), 150); } if (q.L.length === q.seq.length) q.end = .9; }
+        if (q.idle > 7) { q.idle = 0; q.L.push(false); say('Too slow', '#ff7088', W / 2, 184); sfx(130, .2); if (q.L.length === q.seq.length) q.end = .9; }
+        if (pick >= 0) { q.idle = 0; const good = pick === q.seq[q.L.length]; q.L.push(good); q.lit = pick; q.litT = .3; q.cur = pick; if (good) { sfx(330 + pick * 90, .12); burst(this.X(pick), 200, '#9ada70', 10, 180); say('Right', '#9ada70', this.X(pick), 184); } else { sfx(130, .2); say('Wrong jar', '#ff7088', this.X(pick), 184); } if (q.L.length === q.seq.length) q.end = .9; }
         return null;
       },
       draw(g, q) {
@@ -136,7 +136,7 @@
           const x = this.X(i), lit = q.lit === i && q.litT > 0, lift = lit ? 18 : 0; if (lit) { oval(g, x, 300, 110, 130, 'rgba(244,204,100,.18)'); oval(g, x, 300, 78, 96, 'rgba(244,204,100,.22)'); }
           oval(g, x, 410, 70, 12, 'rgba(0,0,0,.35)'); R(g, x - 40, 200 - lift, 80, 28, '#a8704a'); R(g, x - 40, 200 - lift, 80, 7, '#d89a64');
           g.fillStyle = lit ? 'rgba(255,244,200,.4)' : 'rgba(190,234,244,.18)'; g.beginPath(); g.roundRect(x - 66, 226 - lift, 132, 182, 22); g.fill(); g.strokeStyle = lit ? '#f4cc64' : '#7ab0c8'; g.lineWidth = 3; g.stroke(); R(g, x - 52, 242 - lift, 9, 130, 'rgba(255,255,255,.3)');
-          pix(g, icon(id), x, 330 - lift, 92); text(g, ITEMS.DB[id].name, x, 446, 26); if (listening) { text(g, String(i + 1), x, 478, 30, '#bbb8cc'); if (q.cur === i) frame(g, x - 80, 188, 160, 230, 'rgba(0,0,0,0)', '#f4cc64', '#f4cc64'); }
+          pix(g, icon(id), x, 330 - lift, 92); ITEMS.DB[id].name.split(' ').forEach((w, k) => text(g, w, x, 438 + k * 26, 28)); if (listening) { text(g, String(i + 1), x, 524, 30, '#bbb8cc'); if (q.cur === i) frame(g, x - 80, 188, 160, 230, 'rgba(0,0,0,0)', '#f4cc64', '#f4cc64'); }
         });
         for (let i = 0; i < q.seq.length; i++) { R(g, W / 2 - 111 + i * 39, 118, 28, 28, q.L[i] == null ? '#23222e' : q.L[i] ? '#9ada70' : '#ff7088'); g.strokeStyle = '#6a6880'; g.lineWidth = 2; g.strokeRect(W / 2 - 111 + i * 39, 118, 28, 28); }
       },
@@ -227,12 +227,12 @@
     if (S.mode !== 'result') { STAGES[S.role].forEach((s, i) => { const x = 24 + i * 190; R(g, x, 14, 176, 6, i < S.stage || (i === S.stage && S.mode === 'score') ? '#9ada70' : i === S.stage ? '#ff5a7c' : '#3a3948'); text(g, `${i + 1} · ${s.name}`, x, 38, 26, i === S.stage ? '#ffffff' : '#8886a0', 'left'); }); }
     if (S.mode === 'intro') {
       if (dish) { g.imageSmoothingEnabled = true; g.drawImage(dish, W / 2 - 120, 66, 240, 240); g.imageSmoothingEnabled = false; }
-      text(g, st.name, W / 2, 340, 72, '#f4cc64'); text(g, st.how, W / 2, 398, 36); text(g, st.keys[dev], W / 2, 444, 28, '#bbb8cc'); text(g, dev ? 'Press A to start' : 'Press Space or click to start', W / 2, 508, 34, floor(now / 450) % 2 ? '#ff8aa4' : '#ffffff');
+      text(g, st.name, W / 2, 340, 72, '#f4cc64'); g.font = `36px ${FONT}`; text(g, st.how, W / 2, 398, min(36, floor(36 * (W - 80) / g.measureText(st.how).width))); text(g, st.keys[dev], W / 2, 444, 28, '#bbb8cc'); text(g, dev ? 'Press A to start' : 'Press Space or click to start', W / 2, 508, 34, floor(now / 450) % 2 ? '#ff8aa4' : '#ffffff');
     } else if (S.mode === 'result') {
       const T = S.result, col = { s: '#f4cc64', a: '#9ada70', b: '#8ac0ff', c: '#d6d4e6' }[T.g], pop = min(1, S.t * 3);
       if (dish) { g.imageSmoothingEnabled = true; const k = 340 * (.7 + .3 * pop); g.drawImage(dish, 230 - k / 2, 270 - k / 2, k, k); g.imageSmoothingEnabled = false; }
       text(g, T.g.toUpperCase(), 730, 150, round(230 - 70 * pop + 40), col); text(g, (S.role === 'cook' ? KITCHEN.WORD : KITCHEN.PWORD)[T.g], 730, 268, 52, col);
-      STAGES[S.role].forEach((s, i) => { const y = 322 + i * 36, v = S.scores[i] || 0; text(g, s.name, 560, y, 30, '#bbb8cc', 'left'); R(g, 690, y - 8, 180, 16, '#23222e'); R(g, 690, y - 8, 180 * v, 16, rate(v)[1]); text(g, String(round(v * 100)), 900, y, 30, '#ffffff', 'right'); });
+      STAGES[S.role].forEach((s, i) => { const y = 322 + i * 36, v = S.scores[i] || 0; text(g, s.name, 560, y, 30, '#bbb8cc', 'left'); R(g, 690, y - 8, 150, 16, '#23222e'); R(g, 690, y - 8, 150 * v, 16, rate(v)[1]); text(g, String(round(v * 100)), 900, y, 30, '#ffffff', 'right'); });
       text(g, `Score ${T.score}`, 730, 440, 36); text(g, T.say, W / 2, 496, 34, T.ok === false ? '#ff7088' : '#ffffff'); if (T.ok != null) text(g, dev ? 'A: done' : 'Space: done', W / 2, 536, 26, '#bbb8cc');
     } else {
       G[st.id].draw(g, S.g, now);

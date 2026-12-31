@@ -40,7 +40,7 @@ async function open(T, role, recipe) {
 }
 async function main() {
   const T = await start(), { page, run } = T, ev = (f, a) => page.evaluate(f, a);
-  await ev(`(${BOT})(1)`); await ev(() => window.GAME.DEV.clear());
+  await ev(`(${BOT})(process.env_skill)`.replace('process.env_skill', process.env.FILM ? '.9' : '1')); await ev(() => window.GAME.DEV.clear());
   const FILM = process.env.FILM, sub = (n) => { if (!FILM) return null; const d = path.join(FILM, n); fs.mkdirSync(d, { recursive: true }); return d; };
   // who may
   await open(T, 'sword', 'chef_pasta'); check('a swordsman cannot start the cook’s dish', await ev(() => !SHIPUI.root.querySelector('[data-a=play]') && /Only the cook/.test(SHIPUI.root.querySelector('.side').textContent)));
@@ -61,11 +61,12 @@ async function main() {
     check(`${role}: played well gives grade S or A (${r.score})`, r.ok && ['s', 'a'].includes(r.g), JSON.stringify(r));
     check(`${role}: ${count} of that grade in the bag`, (await stock(T, base + '_' + r.g)) === count, String(await stock(T, base + '_' + r.g)));
     check(`${role}: the ingredients are used`, (await stock(T, ingredient)) < before);
-    if (FILM) return done(T);
+    if (FILM) { await ev(() => SHIPUI.close()); await run(1000); continue; }
     await run(1000);
     await T.key('Enter'); await run(400); check(`${role}: back at the list`, (await ev(() => SHIPUI.state.page)) === 'craft');
     await ev(() => SHIPUI.close());
   }
+  if (FILM) return done(T);
   // hands off: the lowest grade, still served
   await ev('__bot = null'); await ev(`(${BOT})(0)`);
   for (const [role, recipe, base] of [['cook', 'chef_ramen', 'ramen'], ['doc', 'brew_antidote', 'antidote']]) { await open(T, role, recipe); await ev(() => SHIPUI.root.querySelector('[data-a=play]').click()); await run(400); const r = await play(T); check(`${role}: doing nothing gives grade C (${r.score})`, r.ok && r.g === 'c' && (await stock(T, base + '_c')) > 0, JSON.stringify(r)); await ev(() => SHIPUI.close()); }
