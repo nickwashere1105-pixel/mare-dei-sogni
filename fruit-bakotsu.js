@@ -406,7 +406,7 @@
   // then two cuts from shore to shore, the black and white frames, and everything parts. born = when the cuts start and for how long, lit = the silence, end = the two great cuts
   const ISLE = { cuts: 150, open: [.2, .44, .64, .8], from: .84, over: 1.12, lit: 2.0, end: 2.35, life: 3.3, rx: 580, ry: 350, spread: .95, first: .25, reach: 1400, away: 300, view: 2.5 };
   const ISLES = [];
-  const isleName = new Image(); isleName.src = 'fx/bako-name.png';
+  const isleName = typeof Image === 'function' ? new Image() : {}; isleName.src = 'fx/bako-name.png';
   const reaches = (W, S, e) => hypot(e.x - S.x, e.y - S.y) - (e.r || 8) <= (S.dawn ? ISLE.reach : ISLE.away) && (S.dawn || W.clear(S.x, S.y, e.x, e.y));
   // where its middle is: the island's on Dawn Island, else a little way ahead
   const isleSpot = (p, a) => { const P = window.__bkW.place(), dawn = !!P && P.id === 'dawn', TS = window.PLACES.TS; return { dawn, size: dawn ? 1 : .45, cx: ev(dawn ? P.w * TS / 2 : p.x + cos(a) * 130), cy: ev(dawn ? P.h * TS / 2 : p.y + sin(a) * 70) }; };
