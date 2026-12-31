@@ -32,8 +32,8 @@ window.SHOPS = (() => {
       rotate: [] },
     weapon: { name: 'Weapon Shop', sells: 'New arms are on the way', icon: 'bomb', slots: 5, always: [], legends: true,
       rotate: [] },
-    medical: { name: 'Medical Shop', sells: 'Remedies and bandages', icon: 'medkit', slots: 2, always: ['medkit', 'antidote', 'herbs'], rotate: ['stamtonic', 'herbtea', 'bigmedkit', 'medal'] },
-    general: { name: 'General Store', sells: 'Food and supplies', icon: 'bag', slots: 8, always: ['riceball', 'stamtonic', 'rice'], rotate: ['seafish', 'rawmeat', 'greens', 'spice', 'biscuit', 'bonemeat', 'smoke', 'repairkit', 'driedfish', 'salt', 'goggles', 'ironring', 'compass', 'shell'] },
+    medical: { name: 'Medical Shop', sells: 'Remedies and bandages', icon: 'medkit', slots: 2, always: ['medkit', 'antidote', 'herbs', 'honey', 'mushroom', 'coral', 'blossom', 'salt', 'spice', 'greens'], rotate: ['stamtonic', 'herbtea', 'bigmedkit', 'medal'] },
+    general: { name: 'General Store', sells: 'Food and supplies', icon: 'bag', slots: 8, always: ['riceball', 'stamtonic', 'rice', 'flour', 'egg', 'tomato', 'cheese', 'butter', 'potato', 'berries', 'nori', 'seafish', 'rawmeat', 'greens', 'herbs', 'spice', 'salt'], rotate: ['biscuit', 'bonemeat', 'smoke', 'repairkit', 'driedfish', 'goggles', 'ironring', 'compass', 'shell'] },
     materials: { name: 'Materials Dealer', sells: 'Wood, iron and salt', icon: 'wood', slots: 4, always: ['scrap', 'driftwood'], rotate: ['plank', 'nails', 'rope', 'ironingot', 'copper', 'salt', 'repairkit', 'seaglass'] },
     // the shipyard sells what a ship is made of; the tinker of the lawless groves sells what somebody else's ship was made of, and once in a long while something nobody can explain
     chandler: { name: 'Ship Chandler', sells: 'Everything a ship is made of', icon: 'wood', look: 'materials', slots: 6, always: ['driftwood', 'plank', 'nails', 'rope', 'sailcloth'], rotate: ['ironingot', 'copper', 'bronzefit', 'leather', 'pitch', 'scrap', 'salt', 'steelplate', 'glass', 'skhide', 'skbone'] },
@@ -53,6 +53,7 @@ window.SHOPS = (() => {
     skhide: 720, skbone: 780, skscale: 640, skfang: 2100, wapometal: 9800, adamplank: 12800, adamlog: 36000, seaprism: 23000,
     // ingredients
     rice: 10, seafish: 18, rawmeat: 28, greens: 12, herbs: 24, spice: 34,
+    flour: 10, egg: 9, tomato: 12, cheese: 20, butter: 16, potato: 8, berries: 18, nori: 10, honey: 26, mushroom: 20, coral: 30, blossom: 28,
     // clothes, armour, accessories
     tee: 70, shorts: 50, spectacles: 160, ropegloves: 180, hoodie: 420, darkglasses: 560, grinmask: 620,
     trousers: 60, bandana: 70, shirt: 80, vest: 60, tunic: 140, greaves: 190, goggles: 170, ironring: 150, compass: 90, shell: 380, jacket: 520, boots: 620, ironhelm: 600, gullfeather: 640, irongreaves: 740, tricorn: 880, seaglass: 760, piratecoat: 900, medal: 2300, reinforced: 2400, ironarmor: 3600,
@@ -97,7 +98,7 @@ window.SHOPS = (() => {
   const int = (v, a, b) => max(a, min(b, floor(+v) || 0));
   function restore(o) {
     const S = { seed: o && typeof o.seed === 'string' && /^[a-z0-9]{8,40}$/.test(o.seed) ? o.seed : newSeed(), stock: {}, done: [], wait: null };
-    if (o && o.stock && typeof o.stock === 'object') for (const [id, q] of Object.entries(o.stock)) if (q && Number.isInteger(q.w) && Array.isArray(q.L)) S.stock[id] = { w: q.w, L: q.L.filter((v) => v && DB()[v.id] && v.price > 0).slice(0, 20).map((v) => ({ id: v.id, price: int(v.price, 1, 1e8), qty: int(v.qty, 0, 99), ...(v.star ? { star: 1 } : {}), ...(LEGENDS[v.legend] ? { legend: v.legend } : {}) })) };
+    if (o && o.stock && typeof o.stock === 'object') for (const [id, q] of Object.entries(o.stock)) if (q && Number.isInteger(q.w) && Array.isArray(q.L)) S.stock[id] = { w: q.w, L: q.L.filter((v) => v && DB()[v.id] && v.price > 0).slice(0, 40).map((v) => ({ id: v.id, price: int(v.price, 1, 1e8), qty: int(v.qty, 0, 99), ...(v.star ? { star: 1 } : {}), ...(LEGENDS[v.legend] ? { legend: v.legend } : {}) })) };
     if (o && Array.isArray(o.done)) S.done = o.done.filter((v) => Array.isArray(v) && typeof v[0] === 'string').slice(-CONFIG.keep);
     if (o && o.wait && typeof o.wait.r === 'string') S.wait = o.wait; // a purchase asked to a host and never answered
     return S;
@@ -106,6 +107,7 @@ window.SHOPS = (() => {
   function fresh(S, id, now, W) {
     const s = get(id); if (!s) return null; const T = windowOf(s, now), old = S.stock[id];
     if (!old || old.w < T.w || old.w > T.w + CONFIG.ahead) S.stock[id] = { w: T.w, L: generate(s, T.w, S.seed, W) };
+    else { const C = CATEGORIES[s.category], R = dice(`${S.seed}|${id}|${old.w}|more`); for (const k of C.always) if (!old.L.some((v) => v.id === k)) old.L.push({ id: k, price: pays(PRICE[k], R()), qty: RARITY[DB()[k].rarity].qty[stacks(k) ? 0 : 1][1] }); }
     const q = S.stock[id], len = s.refresh * HOUR; return { id, w: q.w, L: q.L, until: T.until + (q.w - T.w) * len, isNew: q !== old };
   }
   // can this purse and this bag take it? Returns null, or the reason. bag = the inventory of items.js
