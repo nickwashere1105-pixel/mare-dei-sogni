@@ -1,5 +1,5 @@
 // Quest 02, "A Beautiful Disaster": Nick's script, used as written, and the order of its steps. Rules: quest2-core.js (tools/check_quest2.js).
-// Not loaded by the game yet: the places and the character pictures are still Nick's to choose.
+// quest2.js plays them in the world.
 'use strict';
 (() => {
   const say = (who, ...lines) => lines.map((t) => [who, t]);
