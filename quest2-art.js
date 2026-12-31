@@ -65,3 +65,70 @@
     for (let k = 0; k < 46; k++) { const X = round(x + rnd(k * 3 + 1) * W); if (abs(X - door) < 34) continue; const hh = 3 + round(rnd(k) * 7); for (let j = 0; j < hh; j++) { S.px(X + (j > hh / 2 ? (k & 1 ? 1 : -1) : 0), base - j, P.moss[j > hh - 3 ? 3 : 2]); S.px(X + 2, base - round(j * .6), P.moss[1]); } }
   } };
 }
+// What can be looked at or changes in the rooms beneath the theatre, drawn over their floors by quest2.js.
+window.QUEST2ART = (() => {
+  const { floor, round, sin, cos, min, max, PI } = Math, TS = 16;
+  const R = (g, c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
+  const shadow = (g, x, y, w) => { R(g, 'rgba(20,12,28,.3)', x - w, y - 2, w * 2, 4); R(g, 'rgba(20,12,28,.3)', x - w + 4, y - 4, w * 2 - 8, 8); };
+  // an iron gate with brass knobs: across a passage (w tiles wide), or seen on edge in a side passage
+  function gate(g, q) {
+    const across = q.y0 === q.y1 && q.x1 > q.x0;
+    if (across) { const x0 = q.x0 * TS, w = (q.x1 - q.x0 + 1) * TS, y = (q.y0 + 1) * TS; shadow(g, x0 + w / 2, y - 2, w / 2);
+      for (let x = x0 + 2; x < x0 + w - 2; x += 8) { R(g, '#14101c', x, y - 40, 6, 40); R(g, '#6a6a86', x + 2, y - 38, 2, 36); R(g, '#c89a48', x, y - 44, 6, 6); R(g, '#f4cc64', x + 2, y - 44, 2, 2); }
+      for (const h of [32, 10]) { R(g, '#14101c', x0, y - h - 2, w, 8); R(g, '#8a8aa6', x0, y - h, w, 2); } }
+    else { const x = q.x0 * TS + 4, y0 = q.y0 * TS, y1 = (q.y1 + 1) * TS;
+      for (let y = y0 + 2; y <= y1; y += 10) { R(g, '#14101c', x, y - 34, 6, 34); R(g, '#6a6a86', x + 2, y - 32, 2, 30); R(g, '#c89a48', x, y - 38, 6, 6); }
+      R(g, '#14101c', x + 2, y0 - 30, 4, y1 - y0 + 4); R(g, '#8a8aa6', x + 2, y0 - 28, 2, y1 - y0); }
+  }
+  const glint = (g, x, y, now, k = 0) => { if (floor(now / 320 + k) % 4 === 0) { R(g, '#fff4c8', x, y - 2, 2, 6); R(g, '#fff4c8', x - 2, y, 6, 2); } };
+  // a standing mirror, turned: o = 0 lying flat · 1 leaning like a slash · 2 upright · 3 leaning the other way
+  const TURN = [1, 2, 3, 0]; // S.turns → the picture, so that the chalk on the wall reads: flat, upright, falling
+  function mirror(g, x, y, o) {
+    shadow(g, x, y, 16); R(g, '#2a1a1e', x - 4, y - 12, 8, 12); R(g, '#8a5a3a', x - 10, y - 4, 20, 4);
+    const cy = y - 28, A = [PI * 0, -PI / 4, PI / 2, PI / 4][o];
+    for (let d = -18; d <= 18; d += 2) { const X = round((x + cos(A) * d) / 2) * 2, Y = round((cy + sin(A) * d) / 2) * 2; R(g, '#2a1a1e', X - 5, Y - 5, 10, 10); }
+    for (let d = -16; d <= 16; d += 2) { const X = round((x + cos(A) * d) / 2) * 2, Y = round((cy + sin(A) * d) / 2) * 2; R(g, '#c89a48', X - 3, Y - 3, 6, 6); }
+    for (let d = -14; d <= 14; d += 2) { const X = round((x + cos(A) * d) / 2) * 2, Y = round((cy + sin(A) * d) / 2) * 2; R(g, d % 8 === 0 ? '#e8f4ff' : '#8ab0d8', X - 1, Y - 1, 3, 3); }
+  }
+  function beamLine(g, x0, x1, y, now) { for (let x = x0; x < x1; x += 2) { const a = .5 + .25 * sin(now / 120 + x / 9); R(g, `rgba(255,236,170,${a.toFixed(2)})`, x, y - 2, 2, 4); R(g, `rgba(255,210,120,${(a * .35).toFixed(2)})`, x, y - 6, 2, 12); } }
+  function weight(g, x, y, notches, down, jam) {
+    const lift = down ? 6 : 40, top = y - lift - 22;
+    for (let h = y - 92; h < top; h += 6) { R(g, '#3a3a4a', x - 2, h, 4, 4); R(g, '#8a8a9a', x - 2, h, 2, 4); }
+    shadow(g, x, y, down ? 18 : 12);
+    R(g, '#14101c', x - 16, top, 32, 24); R(g, '#4a4a62', x - 14, top + 2, 28, 20); R(g, '#6a6a86', x - 14, top + 2, 28, 4); R(g, '#2e2e42', x - 14, top + 18, 28, 4); R(g, '#8a8aa6', x - 4, top - 4, 8, 4);
+    for (let k = 0; k < notches; k++) R(g, '#e8d8a0', x - (notches - 1) * 4 + k * 8 - 1, top + 8, 3, 8);
+    if (jam && !down) { R(g, '#5a3626', x + 10, top - 2, 10, 4); R(g, '#8a5a3a', x + 12, top - 4, 10, 4); }
+  }
+  // S = the quest's record · past(step) · got(id)
+  function thing(g, id, x, y, now, S, step, past, got) {
+    if (id === 'balcony') { if (!S.flags.BALCONY) glint(g, x, y - 34, now); return; }
+    if (id === 'ladder' || id === 'climb' || id === 'up') { R(g, '#0c0812', x - 14, y - 62, 28, 6); for (const d of [-9, 7]) { R(g, '#2a1a1e', x + d - 1, y - 60, 5, 60); R(g, '#8a5a3a', x + d, y - 60, 3, 60); } for (let k = 6; k < 58; k += 9) { R(g, '#2a1a1e', x - 8, y - k - 1, 16, 4); R(g, '#b07a4a', x - 8, y - k, 16, 2); } return; }
+    if (id === 'lift') { if (!S.flags.POSTER) { R(g, '#8a5a3a', x - 10, y - 34, 20, 26); R(g, '#efdcae', x - 8, y - 32, 16, 22); R(g, '#a8324a', x - 4, y - 28, 8, 8); R(g, '#3a2430', x - 6, y - 16, 12, 2); } R(g, '#14101c', x + 14, y - 8, 30, 10); R(g, '#8a5a3a', x + 16, y - 10, 26, 8); R(g, '#c89a48', x + 20, y - 40, 2, 32); R(g, '#c89a48', x + 34, y - 26, 2, 18); return; }
+    if (id === 'oddmirror') { mirror(g, x, y, 3); if (!S.flags.ROOM_MIRROR) glint(g, x + 8, y - 36, now, 1); return; }
+    if (id === 'slate') { if (past('operators') && !S.flags.SLATE) { R(g, '#14101c', x - 9, y - 10, 18, 12); R(g, '#4a5a6a', x - 7, y - 8, 14, 8); R(g, '#d8e4f0', x - 5, y - 6, 8, 2); R(g, '#d8e4f0', x - 5, y - 3, 5, 2); glint(g, x + 6, y - 14, now); } return; }
+    if (id === 'sketch') { R(g, '#14101c', x - 24, y - 44, 48, 24); R(g, '#2a3a3a', x - 22, y - 42, 44, 20); R(g, '#e8e8d8', x - 18, y - 33, 10, 2); R(g, '#e8e8d8', x - 1, y - 38, 2, 12); for (let k = 0; k < 6; k++) R(g, '#e8e8d8', x + 8 + k * 2, y - 37 + k * 2, 2, 2); return; }
+    if (id === 'm0' || id === 'm1' || id === 'm2') {
+      const i = +id[1], want = QUEST2_DATA.PUZZLES.mirrors.turns, done = past('gallery'), ok = (k) => done || S.turns[k] === want[k];
+      if (step === 'gallery' || done) { if (i === 0 && ok(0)) beamLine(g, x - 72, x - 4, y - 28, now); if (i > 0 && [...Array(i + 1).keys()].every(ok)) beamLine(g, x - 52, x - 4, y - 28, now); }
+      mirror(g, x, y, TURN[done ? want[i] : S.turns[i]]); return; }
+    if (id === 'jam' || id === 'one' || id === 'two' || id === 'three') { const order = QUEST2_DATA.PUZZLES.weights.order, i = order.indexOf(id), down = past('weights') || (step === 'weights' && S.k > i); weight(g, x, y, i, down, id === 'jam'); return; }
+    if (id === 'costume' || id === 'dressing') { shadow(g, x, y, 24); R(g, '#2a1a1e', x - 24, y - 46, 4, 46); R(g, '#2a1a1e', x + 20, y - 46, 4, 46); R(g, '#8a5a3a', x - 24, y - 48, 48, 4); for (const [d, c, h] of [[-16, '#6a3a9a', 30], [-4, '#a8324a', 34], [8, '#2a7a6a', 26]]) { R(g, '#14101c', x + d - 1, y - 44, 11, h + 2); R(g, c, x + d, y - 43, 9, h); R(g, 'rgba(255,255,255,.18)', x + d + 2, y - 40, 2, h - 8); } return; }
+    if (id === 'coat') { shadow(g, x, y, 14); R(g, '#8a5a3a', x - 2, y - 46, 4, 46); R(g, '#14101c', x - 13, y - 42, 26, 36); R(g, '#eeeaf2', x - 11, y - 40, 22, 32); R(g, '#6a3a9a', x - 2, y - 40, 4, 32); R(g, '#c8c0d8', x - 11, y - 12, 22, 4); R(g, '#8fc4ee', x + 6, y - 52, 4, 10); R(g, '#e4f4ff', x + 8, y - 50, 2, 6); if (!S.flags.COAT) glint(g, x + 8, y - 30, now); return; }
+    if (id === 'chair') { shadow(g, x, y, 12); R(g, '#2a1a1e', x - 12, y - 14, 24, 6); R(g, '#8a5a3a', x - 10, y - 14, 20, 4); R(g, '#5a3626', x - 10, y - 8, 4, 8); R(g, '#5a3626', x + 6, y - 8, 4, 8); R(g, '#5a3626', x - 10, y - 34, 4, 20); R(g, '#8a5a3a', x - 8, y - 30, 8, 4); R(g, '#8a5a3a', x + 8, y - 4, 16, 4); R(g, '#f8f4ea', x - 6, y - 34, 2, 2); return; }
+    if (id === 'snail') { shadow(g, x, y, 12); R(g, '#2a1a1e', x - 10, y - 10, 20, 8); R(g, '#d8b890', x - 8, y - 9, 16, 6); R(g, '#2a1a1e', x - 2, y - 22, 14, 14); R(g, '#7a7a8a', x, y - 20, 10, 10); R(g, '#2a1a1e', x - 9, y - 18, 2, 8); R(g, '#f8f4ea', x - 10, y - 20, 4, 4); return; }
+    if (id === 'stairs') { R(g, '#0c0812', x - 22, y - 18, 44, 26); for (let k = 0; k < 4; k++) { R(g, '#5a3626', x - 20 + k * 2, y - 16 + k * 6, 40 - k * 4, 4); R(g, '#b07a4a', x - 20 + k * 2, y - 16 + k * 6, 40 - k * 4, 2); } if (!past('weights')) { R(g, '#14101c', x - 24, y - 20, 48, 30); R(g, '#6a4a3a', x - 22, y - 18, 44, 26); for (let k = 0; k < 4; k++) R(g, '#4a3028', x - 22, y - 12 + k * 6, 44, 2); R(g, '#c89a48', x - 4, y - 8, 8, 8); } return; }
+    if (id === 'drop') { R(g, '#14101c', x - 20, y - 2, 40, 6); for (const d of [-20, -12, 12, 18]) { R(g, '#8a5a3a', x + d, y - 16, 4, 16); R(g, '#c89a48', x + d, y - 18, 4, 3); } const b = floor(now / 300) % 2 * 2; R(g, '#f4cc64', x - 2, y - 14 + b, 4, 6); R(g, '#f4cc64', x - 6, y - 8 + b, 12, 2); R(g, '#f4cc64', x - 4, y - 6 + b, 8, 2); R(g, '#f4cc64', x - 2, y - 4 + b, 4, 2); return; }
+    if (id === 'lever') { const down = S.flags.SHORTCUT_GATE; shadow(g, x, y, 12); R(g, '#14101c', x - 10, y - 12, 20, 12); R(g, '#4a4a62', x - 8, y - 10, 16, 8); for (let k = 0; k < 10; k++) { const X = x + (down ? k : -k), Y = y - 12 - k * 2; R(g, '#8a8aa6', X - 2, Y, 4, 3); } R(g, '#c84a3a', x + (down ? 8 : -14), y - 36, 7, 7); return; }
+    if (id === 'pin') { const done = past('bell') || (step === 'bell' && S.k > 0); R(g, '#14101c', x - 26, y - 14, 52, 8); R(g, '#8a8aa6', x - 24, y - 12, 48, 4); R(g, '#c89a48', x - 4 + (done ? 14 : -14), y - 24, 8, 16); R(g, '#f4cc64', x - 4 + (done ? 14 : -14), y - 24, 8, 4); return; }
+    if (id === 'counterweight') { const down = past('bell') || (step === 'bell' && S.k > 1); weight(g, x, y, 0, down, false); return; }
+    if (id === 'striker') { const done = past('bell'); // the striker, and the great bell beside it
+      const bx = x - 24, by = y - 62, s = done ? round(sin(now / 160) * 2) : 0; for (const d of [-26, 24]) { R(g, '#2a1a1e', bx + d, by - 18, 6, 80); R(g, '#8a5a3a', bx + d + 2, by - 18, 2, 80); } R(g, '#5a3626', bx - 26, by - 22, 56, 6);
+      for (const [w, dy, h] of [[16, -14, 8], [24, -6, 12], [30, 6, 14], [40, 20, 6]]) { R(g, '#4a2a18', bx - w / 2 + s - 1, by + dy, w + 2, h); R(g, '#c89a48', bx - w / 2 + s, by + dy, w, h - 1); R(g, '#f4cc64', bx - w / 2 + 3 + s, by + dy, 4, h - 1); } R(g, '#2a1a1e', bx - 3 + s * 2, by + 26, 6, 8);
+      shadow(g, x + 8, y, 8); R(g, '#8a5a3a', x + 6, y - 30, 4, 30); R(g, '#14101c', x - 2, y - 40, 20, 14); R(g, '#6a6a86', x, y - 38, 16, 10); return; }
+    if (id === 'bellsign') { R(g, '#14101c', x - 16, y - 30, 32, 18); R(g, '#8a5a3a', x - 14, y - 28, 28, 14); R(g, '#efdcae', x - 10, y - 24, 2, 8); R(g, '#efdcae', x - 2, y - 22, 6, 6); R(g, '#efdcae', x + 8, y - 25, 6, 3); R(g, '#efdcae', x + 10, y - 22, 2, 6); return; }
+    if (id === 'rdoor') { R(g, '#2a1a1e', x - 26, y - 46, 52, 6); R(g, '#c89a48', x - 24, y - 44, 48, 2); for (const d of [-26, 20]) { R(g, '#2a1a1e', x + d, y - 46, 6, 46); R(g, '#8a5a3a', x + d + 2, y - 44, 2, 44); } return; }
+    if (id === 'recorder') { shadow(g, x, y, 16); R(g, '#5a3626', x - 14, y - 14, 28, 14); R(g, '#8a5a3a', x - 14, y - 16, 28, 4); R(g, '#2a1a1e', x - 12, y - 28, 24, 12); R(g, '#d8b890', x - 10, y - 26, 14, 8); R(g, '#2a1a1e', x - 1, y - 38, 14, 18); R(g, '#8a5aa8', x + 1, y - 36, 10, 14); R(g, '#f8f4ea', x - 11, y - 34, 4, 4); R(g, '#2a1a1e', x - 9, y - 32, 2, 2); if (step === 'rehearsal') glint(g, x + 8, y - 40, now); return; }
+    if (id === 'measure') { if (past('after') && !past('plate')) { R(g, '#14101c', x - 14, y - 10, 28, 16); R(g, '#8a8aa6', x - 12, y - 8, 24, 12); R(g, '#d8d8e8', x - 12, y - 8, 24, 2); for (const d of [-7, -1, 5]) R(g, '#2e2e42', x + d, y - 4, 3, 7); glint(g, x + 10, y - 12, now); } return; }
+  }
+  return { gate, thing };
+})();

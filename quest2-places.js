@@ -69,8 +69,8 @@
     *steps() { const c = document.createElement('canvas'); c.width = 40 * TS; c.height = 25 * TS; const g = c.getContext('2d'); yield* theatreSteps(g); theatreThings(g); this.ready = { c }; },
     paint(g) { let q = this.ready; if (!q) { for (const _ of this.steps()); q = this.ready; } this.ready = null; if (g.canvas !== q.c) g.drawImage(q.c, 0, 0); this.art = theatreArt(); } }) });
 
-  // the ways in and out. quest2.js walks them, so the doors themselves lie where no foot can go
+  // the ways in and out, a pair: `arrive` is where you stand in the door's own place when you come out of it. quest2.js walks them, so the doors themselves lie where no foot can go
   const way = (id, from, to, at, arrive, face) => PLACES.door({ id, from, to, at, x: 8, y: 8, w: 2, h: 2, walk: true, label: '', arrive: { ...mid(...arrive), face } });
-  way('q2-front', 'sab-auction', 'q2-theatre', 'q2-inside', [19.5, 22], -Math.PI / 2);
-  way('q2-back', 'q2-theatre', 'sab-auction', 'q2-outside', [124, 80], Math.PI / 2);
+  way('q2-front', 'sab-auction', 'q2-theatre', 'q2-back', [96, 74], Math.PI / 2);
+  way('q2-back', 'q2-theatre', 'sab-auction', 'q2-front', [19.5, 22], -Math.PI / 2);
 }

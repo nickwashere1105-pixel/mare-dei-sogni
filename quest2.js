@@ -1,5 +1,5 @@
-// Quest 02 in the game: who stands where, what can be looked at, the talks, the journal, the save and the crew. Built so far: through the theatre to its trapdoor.
-// The words are in quest2-data.js, the rules in quest2-core.js. It works the way story.js does.
+// Quest 02 in the game: who stands where, what can be looked at, the talks, the puzzles, the journal, the rewards, the save and the crew.
+// The words are in quest2-data.js, the rules in quest2-core.js, the rooms in quest2-places.js and quest2-under.js, the enemies in quest2-fights.js, the boss in hakuba.js. It works the way story.js does.
 // In a room the host keeps the record: a friend sends what they did ({ k: 'st2', q: 'ev' }), the host runs it through the rules and sends the record to everybody ({ q: 's' }).
 // Its props carry `story2`, not `story`: quest 1 clears away everything marked `story` when it lays out its own.
 'use strict';
@@ -7,16 +7,36 @@ window.QUEST2 = (() => {
   const D = QUEST2_DATA, C = QUEST2CORE, UI = () => window.STORYUI, TS = 16, KEY = 'mds.quest2.v1:';
   // where everything is, in tiles. The witnesses are in the Waterside, the theatre is in the lawless groves
   const SPOTS = {
-    cav: { place: 'sab-town', x: 72.5, y: 54.5 }, cavTheatre: { place: 'sab-auction', x: 121, y: 81 },
+    cav: { place: 'sab-town', x: 72.5, y: 54.5 }, cavTheatre: { place: 'sab-auction', x: 93, y: 75 },
     poster: { place: 'sab-town', x: 68, y: 51.5 }, feather: { place: 'sab-town', x: 75, y: 55.8 }, lamp: { place: 'sab-town', x: 82.5, y: 53.5 }, stall: { place: 'sab-town', x: 66, y: 55 },
     fountain: { place: 'sab-town', x: 79, y: 55.2 }, roof: { place: 'sab-town', x: 48.6, y: 86.8 }, diner: { place: 'sab-town', x: 117.2, y: 93.6 },
-    glass1: { place: 'sab-auction', x: 113.5, y: 80.5 }, glass2: { place: 'sab-auction', x: 136.5, y: 80.5 }, glass3: { place: 'sab-auction', x: 134.5, y: 72 },
-    lock: { place: 'sab-auction', x: 124.5, y: 78.4 },
+    glass1: { place: 'sab-auction', x: 85.5, y: 74.5 }, glass2: { place: 'sab-auction', x: 103, y: 74 }, glass3: { place: 'sab-auction', x: 109.5, y: 68 },
+    lock: { place: 'sab-auction', x: 96.5, y: 72.4 },
     // inside the theatre
     cavInside: { place: 'q2-theatre', x: 26, y: 13.4 }, exit: { place: 'q2-theatre', x: 19.5, y: 23.4 },
     schedule: { place: 'q2-theatre', x: 7, y: 6.6 }, propmirror: { place: 'q2-theatre', x: 11.5, y: 8 }, recording: { place: 'q2-theatre', x: 29, y: 7.6 }, mirror: { place: 'q2-theatre', x: 33.5, y: 6.4 },
-    plate0: { place: 'q2-theatre', x: 17, y: 9 }, plate1: { place: 'q2-theatre', x: 19.5, y: 9 }, plate2: { place: 'q2-theatre', x: 22, y: 9 },
+    plate0: { place: 'q2-theatre', x: 17, y: 9 }, plate1: { place: 'q2-theatre', x: 19.5, y: 9 }, plate2: { place: 'q2-theatre', x: 22, y: 9 }, balcony: { place: 'q2-theatre', x: 4.5, y: 8 },
+    // beneath: the broken lift, the mirror room, the pressure chamber, the Mirror Gallery, the counterweights, the costume room
+    ladder: { place: 'q2-house', x: 6, y: 19.6 }, lift: { place: 'q2-house', x: 3, y: 20.4 }, oddmirror: { place: 'q2-house', x: 4, y: 8 }, slate: { place: 'q2-house', x: 25, y: 13 },
+    sketch: { place: 'q2-house', x: 39.5, y: 6.6 }, m0: { place: 'q2-house', x: 42.5, y: 8 }, m1: { place: 'q2-house', x: 46, y: 8 }, m2: { place: 'q2-house', x: 49.5, y: 8 },
+    jam: { place: 'q2-house', x: 39, y: 22 }, one: { place: 'q2-house', x: 43, y: 22 }, two: { place: 'q2-house', x: 47, y: 22 }, three: { place: 'q2-house', x: 51, y: 22 }, costume: { place: 'q2-house', x: 23, y: 22.4 }, stairs: { place: 'q2-house', x: 51.5, y: 26.5 },
+    // the Rootstage
+    climb: { place: 'q2-root', x: 3, y: 8 }, drop: { place: 'q2-root', x: 45.5, y: 25.2 }, dressing: { place: 'q2-root', x: 55, y: 20.4 }, coat: { place: 'q2-root', x: 61, y: 20.4 }, chair: { place: 'q2-root', x: 54, y: 24 },
+    lever: { place: 'q2-root', x: 33.5, y: 30.8 }, pin: { place: 'q2-root', x: 27, y: 32 }, counterweight: { place: 'q2-root', x: 35, y: 32 }, striker: { place: 'q2-root', x: 45, y: 32 }, bellsign: { place: 'q2-root', x: 40, y: 30.4 }, rdoor: { place: 'q2-root', x: 37, y: 38.4 }, snail: { place: 'q2-root', x: 8, y: 29.4 },
+    // the Rehearsal Floor
+    recorder: { place: 'q2-floor', x: 17, y: 8 }, measure: { place: 'q2-floor', x: 17, y: 14 }, leave: { place: 'q2-floor', x: 16.5, y: 23.4 }, up: { place: 'q2-floor', x: 5, y: 7.4 },
   };
+  // Cavendish walks ahead: where he waits at each step, in each place
+  const COMPANY = {
+    'q2-house': { operators: [10, 21], gallery: [40.5, 12], weights: [38.5, 26], rootstage: [49, 26] },
+    'q2-root': { rootstage: [28.5, 13], bell: [31.5, 35], rehearsal: [40.5, 36] },
+    'q2-floor': { rehearsal: [13, 10], after: [17, 11], plate: [20, 12], farewell: [20, 12] },
+  };
+  // the gates: tiles they close, and what opens them
+  const GATES = [
+    { place: 'q2-house', x0: 35, y0: 10, x1: 35, y1: 12, open: () => past('operators') }, { place: 'q2-house', x0: 44, y0: 17, x1: 46, y1: 17, open: () => past('gallery') }, { place: 'q2-house', x0: 15, y0: 23, x1: 15, y1: 25, open: () => past('weights') },
+    { place: 'q2-root', x0: 30, y0: 17, x1: 32, y1: 17, open: () => !!S.flags.SHORTCUT_GATE }, { place: 'q2-root', x0: 36, y0: 39, x1: 38, y1: 39, open: () => past('bell') },
+  ];
   // words of the game itself for the things by the fountain (the script only names them)
   const LOOKS = {
     poster: [['act', 'A wanted poster, torn across. What is left shows white hair, a long blade and half of a smile.']],
@@ -57,12 +77,24 @@ window.QUEST2 = (() => {
   const read = () => { try { const q = JSON.parse(localStorage.getItem(KEY + H.owner)); return q ? C.clean(q) : C.fresh(); } catch (e) { return C.fresh(); } };
   const store = () => { try { if (mirrored && C.rank(S) < C.rank(read())) return; localStorage.setItem(KEY + H.owner, JSON.stringify(S)); } catch (e) {} };
   const guest = () => H.NET.online && H.NET.isGuest, host = () => H.NET.online && H.NET.isHost;
-  let sentAt = 0, greeted = false, pending = null, on = -1, openedAt = 0;
+  let sentAt = 0, greeted = false, pending = null, on = -1, openedAt = 0, heard = {};
+  // what this pirate alone was given and has seen
+  let mine = { paid: {}, seen: {} };
+  const MINE = () => KEY + H.owner + ':mine';
+  const recall = () => { try { mine = { paid: {}, seen: {}, ...JSON.parse(localStorage.getItem(MINE())) }; } catch (e) {} };
+  const keep = () => { try { localStorage.setItem(MINE(), JSON.stringify(mine)); } catch (e) {} };
+  // rewards: once for each pirate, for what was done while they were here (or before they could be given it)
+  function settle() {
+    const once = (key, when, give) => { if (!when || mine.paid[key]) return; mine.paid[key] = 1; keep(); give(); };
+    once('sword', !!S.flags.SWORDMASTER, () => H.give('steelplate', 3));
+    once('plate', past('plate'), () => H.give('q2_plate', 1));
+    once('pay', S.s >= C.N, () => { H.earn(2500); H.give('steelplate', 2); H.give('leather', 3); });
+  }
   let face = null;
   const cavFace = () => { if (!face) { face = new Image(); face.src = 'art/quest2/cavendish.png'; } return face; };
 
-  function init(api) { H = api; cavFace(); S = read(); H.renderQuest(); }
-  function forget() { try { localStorage.removeItem(KEY + H.owner); } catch (e) {} S = C.fresh(); builtKey = ''; greeted = false; pending = null; }
+  function init(api) { H = api; cavFace(); S = read(); recall(); settle(); H.renderQuest(); }
+  function forget() { try { localStorage.removeItem(KEY + H.owner); localStorage.removeItem(MINE()); } catch (e) {} S = C.fresh(); mine = { paid: {}, seen: {} }; heard = {}; builtKey = ''; greeted = false; pending = null; }
   // the first quest is finished: nothing of this one is in the world before that
   const open = () => !!window.STORY && STORY.state.s >= STORYCORE.N;
   const stepId = () => C.at(S), past = (id) => S.s > D.STEPS.findIndex((s) => s.id === id), got = (id) => !!S.got[id];
@@ -85,15 +117,25 @@ window.QUEST2 = (() => {
     if (C.at(was) === 'plates' && stepId() === 'descend') { openedAt = performance.now(); knock([0, .2, .4]); H.tone(70, 1.4, 'sine', .12, -20); H.noise(.5, .05, 500, 1.3); H.toast('The trapdoor gives way.'); }
     if (was.s === 0 && S.s > 0) H.banner(D.QUEST.title, 'gold', 3200);
     else if (was.s !== S.s) { H.tone(660, .1, 'triangle', .04); H.tone(880, .14, 'triangle', .035, 0, .09); }
-    builtKey = ''; H.renderQuest();
+    if (S.s === was.s && S.n !== was.n && stepId() === 'gallery') { H.noise(.12, .05, 1600); H.tone(240, .12, 'triangle', .04, 80); }
+    if (stepId() === 'weights' && S.k > was.k) { H.noise(.4, .12, 240); H.tone(80, .5, 'sine', .1, -30); }
+    if (stepId() === 'weights' && S.miss > was.miss) { H.tone(150, .25, 'square', .05, -40); H.toast('The weights rise again.'); }
+    if (C.at(was) === 'gallery' && stepId() === 'weights') { H.noise(.8, .1, 400); H.toast('A passage opens in the glass.'); }
+    if (C.at(was) === 'weights' && past('weights')) { H.noise(1, .12, 260); H.tone(60, 1, 'sine', .12, -20); H.toast('The counterweights settle. Something heavy slides open, and a gate by the lift with it.'); }
+    if (stepId() === 'bell' && S.k > was.k) { H.tone(520 + S.k * 90, .5, 'triangle', .06); }
+    if (stepId() === 'bell' && S.miss > was.miss) { H.tone(150, .25, 'square', .05, -40); H.toast('Nothing moves. Start again at the pin.'); }
+    if (C.at(was) === 'bell' && stepId() === 'rehearsal') { for (const t of [0, .5, 1]) { H.tone(392, 1.2, 'triangle', .09, -6, t); H.tone(262, 1.4, 'sine', .08, -4, t); } pending = D.BELL; }
+    if (!was.flags.SHORTCUT_GATE && S.flags.SHORTCUT_GATE) { H.noise(.6, .1, 300); H.toast('A gate opens on the stair back to the hall.'); }
+    if (!was.flags.SWORDMASTER && S.flags.SWORDMASTER) H.banner('Masked Swordmaster defeated', 'gold', 2600);
+    settle(); builtKey = ''; H.renderQuest();
   }
 
   // ---------- the crew ----------
   function message(from, m) {
     if (!H) return;
     if (m.q === 'say') { if (typeof m.text !== 'string' || typeof m.who !== 'string') return; const pl = String(m.pl || ''); if (host()) for (const c of H.crew()) if (c.id && c.id !== from && c.place === pl) H.NET.send(c.id, m); if (pl === H.place() && !talking) UI().overhear(speakerName(m.who, String(m.name || '')), m.text.slice(0, 400)); return; }
-    if (host()) { const e = m.q === 'ev' && m.ev; if (e && e.t === 'do') emit({ t: 'do', id: String(e.id || '').slice(0, 24) }); else if (e && e.t === 'turn') emit({ t: 'turn', id: e.id | 0 }); else if (e && e.t === 'enter') emit({ t: 'enter', id: String(e.id || '').slice(0, 24) }); return; }
-    if (guest() && m.q === 's') { const n = C.clean(m.s), was = S; const first = !mirrored; mirrored = true; S = n; store(); if (first) { builtKey = ''; H.renderQuest(); } else react(was); }
+    if (host()) { const e = m.q === 'ev' && m.ev; if (e && e.t === 'do') emit({ t: 'do', id: String(e.id || '').slice(0, 24) }); else if (e && e.t === 'turn') emit({ t: 'turn', id: typeof e.id === 'number' ? e.id | 0 : String(e.id || '').slice(0, 16) }); else if (e && ['enter', 'scene', 'won', 'flag'].includes(e.t)) emit({ t: e.t, id: String(e.id || '').slice(0, 24) }); return; }
+    if (guest() && m.q === 's') { const n = C.clean(m.s), was = S; const first = !mirrored; mirrored = true; S = n; store(); if (first) { builtKey = ''; settle(); H.renderQuest(); } else react(was); }
   }
   const joined = (id) => tell(id);
   function said(who, text) { if (!H.NET.online) return; const m = { k: 'st2', q: 'say', who, text, name: who === 'you' ? H.name : '', pl: H.place() }; if (host()) { for (const c of H.crew()) if (c.id && c.place === m.pl) H.NET.send(c.id, m); } else H.NET.send(0, m); }
@@ -117,8 +159,16 @@ window.QUEST2 = (() => {
   // a knock on wood, at each of these seconds
   const knock = (times) => { for (const t of times) { H.tone(196, .09, 'square', .06, -90, t); H.tone(92, .16, 'sine', .1, -30, t); H.noise(.05, .045, 1800, t); } };
 
+  const flag = (id) => emit({ t: 'flag', id }), say = (lines, after) => talk('act', lines, after);
+  const BELOW = {
+    operators: [['cav', 'Stay close. Somebody down here has been counting.']], gallery: D.GALLERY, weights: D.WEIGHTS,
+    rootstage: [['cav', 'Roots above, black water below. Whoever built this did not expect guests.']],
+    bell: [['cav', 'A pin, a weight and a striker. In that order, I would wager.']],
+    rehearsal: [['cav', 'Behind that door. I can feel it.']],
+  };
   function cav() {
-    const st = stepId();
+    const st = stepId(), under = H.place() === 'q2-house' || H.place() === 'q2-root' || H.place() === 'q2-floor';
+    if (under) { if (st === 'farewell') return talk('cav', D.FAREWELL, () => did('cav')); if (st === 'after') return; return talk('cav', BELOW[st] || [['cav', 'Lead on.']]); }
     if (st === 'meet') return talk('cav', D.MEET, () => did('cav'));
     if (st === 'witnesses') return talk('cav', [D.MEET_AGAIN || ['cav', 'Three witnesses. Find them. I shall wait here and suffer beautifully.']]);
     if (st === 'theatre') return talk('cav', D.THEATRE, () => did('cav'));
@@ -135,11 +185,26 @@ window.QUEST2 = (() => {
     fountain: witness('fountain'), roof: witness('roof'), diner: witness('diner'),
     poster: () => talk('act', LOOKS.poster), feather: () => talk('act', LOOKS.feather), lamp: () => talk('act', LOOKS.lamp), stall: () => talk('act', LOOKS.stall),
     glass1: () => talk('cav', D.GLASS.glass1, () => did('glass1')), glass2: () => talk('cav', D.GLASS.glass2, () => did('glass2')), glass3: () => talk('cav', D.GLASS.glass3, () => did('glass3')),
-    exit: () => H.travel('sab-auction', 'q2-back'),
+    exit: () => H.travel('sab-auction', 'q2-front'),
     schedule: () => talk('act', D.STAGE.schedule, () => did('schedule')), propmirror: () => talk('act', D.STAGE.propmirror, () => did('propmirror')),
     recording: () => { knock([0, .35, .7]); talk('act', D.STAGE.recording, () => did('recording')); },
     mirror: () => (stepId() === 'backstage' ? talk('cav', D.MIRROR, () => did('mirror')) : talk('act', [['act', 'A tall mirror. Its frame stands a hand’s width off the wall.']])),
-    lock: () => { if (past('lock')) return H.travel('q2-theatre', 'q2-front'); if (!H.has('q1_pin')) return talk('act', [['act', 'A lock with three grooves. Something with three grooves would fit it.']]); talk('act', D.LOCK, () => did('lock')); },
+    lock: () => { if (past('lock')) return H.travel('q2-theatre', 'q2-back'); if (!H.has('q1_pin')) return talk('act', [['act', 'A lock with three grooves. Something with three grooves would fit it.']]); talk('act', D.LOCK, () => did('lock')); },
+    plate1: () => { if (past('plates')) H.travel('q2-house', 'q2-ladder'); }, balcony: () => say(D.SIDE.balcony, () => flag('BALCONY')),
+    // beneath
+    ladder: () => H.travel('q2-theatre', 'q2-trap'), lift: () => say([['act', 'A wanted poster, pinned where nobody would look.'], ['act', D.SIDE.poster]], () => flag('POSTER')),
+    oddmirror: () => say(D.SIDE.rooms, () => flag('ROOM_MIRROR')), slate: () => say(D.SLATE.say, () => flag('SLATE')),
+    sketch: () => say([['act', 'A sketch on the wall, in chalk: three mirrors in a row. The first lies flat, the second stands upright, the third leans like a falling door.']]),
+    m0: () => emit({ t: 'turn', id: 0 }), m1: () => emit({ t: 'turn', id: 1 }), m2: () => emit({ t: 'turn', id: 2 }),
+    jam: () => emit({ t: 'turn', id: 'jam' }), one: () => emit({ t: 'turn', id: 'one' }), two: () => emit({ t: 'turn', id: 'two' }), three: () => emit({ t: 'turn', id: 'three' }),
+    costume: () => say(D.COSTUME, () => flag('COSTUME')), stairs: () => H.travel('q2-root', 'q2-climb'),
+    climb: () => H.travel('q2-house', 'q2-stairs'), drop: () => { const p = H.player, q = px({ x: 45.5, y: 31.5 }); p.x = q.x; p.y = q.y; p.vx = p.vy = 0; p.safe = null; H.noise(.3, .12, 200); H.tone(90, .3, 'sine', .1, -40); },
+    dressing: () => say(D.DRESSING, () => flag('DRESSING')), coat: () => talk('cav', D.COAT, () => flag('COAT')), chair: () => say(D.SIDE.rooms, () => flag('ROOM_CHAIR')), snail: () => say(D.SIDE.rooms, () => flag('ROOM_SNAIL')),
+    lever: () => flag('SHORTCUT_GATE'), pin: () => emit({ t: 'turn', id: 'pin' }), counterweight: () => emit({ t: 'turn', id: 'counterweight' }), striker: () => emit({ t: 'turn', id: 'striker' }),
+    bellsign: () => say([['act', 'Scratched under the bell: a pin, then a weight, then a hammer.']]), rdoor: () => H.travel('q2-floor', 'q2-leave'),
+    recorder: () => { knock([0, .5, 1]); talk('act', D.REHEARSAL, () => emit({ t: 'scene', id: 'rehearsal' })); },
+    measure: () => say(D.MEASURE.say, () => did('measure')), leave: () => H.travel('q2-root', 'q2-stage'), up: () => H.travel('q2-theatre', 'q2-trap'),
+    den: () => say(D.DEN_AFTER, () => flag('DEN_AFTER')),
   };
   function use(pr) { const f = USE[pr.story2]; if (f && !talking) f(pr); }
 
@@ -158,11 +223,36 @@ window.QUEST2 = (() => {
       case 'exit': return 'Leave the theatre';
       case 'schedule': case 'propmirror': case 'recording': return st === 'stage' && !got(id) ? (id === 'recording' ? 'Listen to the Den Den Mushi' : 'Look') : '';
       case 'mirror': return st === 'backstage' ? 'Look behind the mirror' : '';
-      case 'plate0': case 'plate1': case 'plate2': return '';
+      case 'plate1': return past('plates') ? 'Climb down' : '';
+      case 'plate0': case 'plate2': return '';
+      case 'balcony': return past('lock') && !S.flags.BALCONY ? 'Look behind the curtain' : null;
+      case 'ladder': return 'Climb back up';
+      case 'lift': return S.flags.POSTER ? null : 'Look';
+      case 'oddmirror': return S.flags.ROOM_MIRROR ? '' : 'Look';
+      case 'slate': return past('operators') && !S.flags.SLATE ? 'Pick up the slate' : null;
+      case 'sketch': return 'Look at the chalk';
+      case 'm0': case 'm1': case 'm2': return st === 'gallery' ? 'Turn the mirror' : '';
+      case 'jam': return st === 'weights' && S.k === 0 ? 'Free the jammed weight' : st === 'weights' ? '' : past('weights') ? '' : 'Look at the weight';
+      case 'one': case 'two': case 'three': return st === 'weights' && D.PUZZLES.weights.order.indexOf(id) >= S.k ? 'Let this weight down' : '';
+      case 'costume': return 'Look';
+      case 'stairs': return past('weights') ? 'Go down the stairs' : '';
+      case 'climb': return 'Climb back up';
+      case 'drop': return 'Drop down';
+      case 'dressing': case 'coat': return 'Look';
+      case 'chair': case 'snail': return 'Look';
+      case 'lever': return S.flags.SHORTCUT_GATE ? '' : 'Pull the lever';
+      case 'pin': case 'counterweight': case 'striker': return st === 'bell' ? { pin: 'Set the pin', counterweight: 'Drop the counterweight', striker: 'Swing the striker' }[id] : '';
+      case 'bellsign': return 'Look';
+      case 'rdoor': return past('bell') ? 'Enter the rehearsal room' : null;
+      case 'recorder': return st === 'rehearsal' ? 'Play the recording' : '';
+      case 'measure': return st === 'plate' ? 'Look at the plate' : null;
+      case 'leave': return st === 'hakuba' ? null : 'Leave';
+      case 'up': return st === 'hakuba' || !past('after') ? null : 'Climb back up';
+      case 'den': return H.has('q2_plate') && !S.flags.DEN_AFTER && S.s >= C.N ? 'Show Den the plate' : null;
     }
     return null;
   }
-  const PEOPLE = ['cav', 'cavTheatre', 'cavInside', 'fountain', 'roof', 'diner'];
+  const PEOPLE = ['cav', 'cavTheatre', 'cavInside', 'cavDown', 'fountain', 'roof', 'diner'];
   function cast() {
     if (!open()) return [];
     const here = H.place(), out = [];
@@ -170,14 +260,21 @@ window.QUEST2 = (() => {
       if (s.place !== here || label(id) === null) continue;
       const p = px(s); out.push({ kind: 'story', story2: id === 'cavTheatre' || id === 'cavInside' ? 'cav' : id, at: id, r: 0, x: p.x, y: id.startsWith('plate') ? p.y - 14 : p.y, get label() { return label(id) || null; } });
     }
+    const below = COMPANY[here] && COMPANY[here][stepId()];
+    if (below) { const p = px({ x: below[0], y: below[1] }); out.push({ kind: 'story', story2: 'cav', at: 'cavDown', r: 0, x: p.x, y: p.y, get label() { return stepId() === 'after' ? null : 'Talk to Cavendish'; } }); }
+    // Den hears about the plate, where he stands for the first quest
+    const den = window.STORY_DATA && STORY_DATA.SPOTS.den;
+    if (den && here === den.place && label('den')) { const p = px({ x: den.x + 2.2, y: den.y + .4 }); out.push({ kind: 'story', story2: 'den', at: 'den', r: 0, x: p.x, y: p.y, get label() { return label('den'); } }); }
+    for (const [i, g] of GATES.entries()) if (g.place === here && !g.open()) out.push({ kind: 'story', story2: 'gate', at: 'gate', i, r: 0, x: (g.x0 + g.x1 + 1) / 2 * TS, y: (g.y1 + 1) * TS, label: null });
     return out;
   }
   function place() {
-    const L = H.props(), key = H.place() + ':' + S.s + ':' + S.k + ':' + Object.keys(S.got).length + ':' + (open() ? 1 : 0);
+    const L = H.props(), key = H.place() + ':' + S.s + ':' + S.k + ':' + Object.keys(S.got).length + ':' + Object.keys(S.flags).length + ':' + (open() ? 1 : 0);
     if (key === builtKey && (!built.length || L.includes(built[0]))) return;
     for (let i = L.length - 1; i >= 0; i--) if (L[i].story2) L.splice(i, 1); built = cast(); L.push(...built); builtKey = key;
     for (let i = H.obstacles.length - 1; i >= 0; i--) if (H.obstacles[i].story2) H.obstacles.splice(i, 1);
     H.obstacles.push(...built.filter((p) => PEOPLE.includes(p.at)).map((p) => ({ x: p.x, y: p.y - 2, r: 8, kind: 'decor', story2: 1 })));
+    for (const p of built) if (p.at === 'gate') { const g = GATES[p.i]; for (let ty = g.y0; ty <= g.y1; ty++) for (let tx = g.x0; tx <= g.x1; tx++) H.obstacles.push({ x: tx * TS + 8, y: ty * TS + 8, r: 10, kind: 'decor', story2: 1 }); }
   }
   function tick() {
     if (!H) return;
@@ -186,10 +283,21 @@ window.QUEST2 = (() => {
     place(); if (!open() || talking) return;
     const st = C.step(S), here = H.place(), p = H.player, now = performance.now();
     if (st && st.go === here && now - sentAt > 800) { sentAt = now; emit({ t: 'enter', id: here }); }
+    QUEST2FIGHTS.tick(H, S, stepId(), emit);
+    if (pending && p.state === 'move') { const L = pending; pending = null; return talk('cav', L); }
+    // what is said on the way, once: each time it is where you are that brings it up
+    const x = p.x / TS, y = p.y / TS, once = (key, when, lines, after) => { if (!when || heard[key] || p.state !== 'move') return false; heard[key] = 1; talk('cav', lines, after); return true; };
+    if (here === 'q2-house') { if (once('descent', stepId() === 'operators' && x < 14 && y < 14, D.DESCENT) || once('gallery', stepId() === 'gallery' && x > 38 && y < 16, D.GALLERY) || once('weights', stepId() === 'weights' && x > 36 && y > 20, D.WEIGHTS)) return; }
+    if (here === 'q2-root') { if (once('overlook', stepId() === 'bell' || stepId() === 'rootstage' ? x > 42 && x < 50 && y > 19 && y < 26 : false, D.OVERLOOK)) return; }
+    if (here === 'q2-floor') {
+      if (stepId() === 'hakuba' && window.HAKUBA) { if (HAKUBA.beaten) { if (H.keeps()) emit({ t: 'won', id: 'hakuba' }); } else HAKUBA.call(); }
+      if (stepId() === 'after' && p.state === 'move' && !(window.HAKUBA && HAKUBA.frozen)) { heard.after = (heard.after || 0) || now; if (now - heard.after > 900 && !heard.afterTalk) { heard.afterTalk = 1; return talk('cav', D.AFTER, () => emit({ t: 'scene', id: 'after' })); } }
+    }
+    if (S.s >= C.N && !mine.seen.stinger && heard.fought && p.state === 'move') { mine.seen.stinger = 1; keep(); return talk('act', D.STINGER); }
+    if (stepId() === 'farewell') heard.fought = 1;
     if (here !== 'q2-theatre') { on = -1; return; }
     // what Cavendish says on coming in, and after the click from backstage
     if (stepId() === 'stage' && !greeted && p.state === 'move') { greeted = true; return talk('cav', D.ENTER); }
-    if (pending && p.state === 'move') { const L = pending; pending = null; return talk('cav', L); }
     // the three plates are worked with the feet
     let under = -1; for (let i = 0; i < 3; i++) { const q = px(SPOTS['plate' + i]); if (Math.hypot(p.x - q.x, p.y - q.y) < 13) under = i; }
     if (under !== on) { on = under; if (under >= 0 && stepId() === 'plates') { H.noise(.06, .08, 1400); emit({ t: 'turn', id: under }); } }
@@ -222,7 +330,9 @@ window.QUEST2 = (() => {
   }
   function draw(ctx, pr, now) {
     const x = Math.round(pr.x / 2) * 2, y = Math.round(pr.y / 2) * 2, id = pr.story2;
-    if (pr.at === 'exit') return;
+    if (pr.at === 'exit' || pr.at === 'den' || pr.at === 'leave') return;
+    if (pr.at === 'gate') return QUEST2ART.gate(ctx, GATES[pr.i], now);
+    if (H.place() === 'q2-house' || H.place() === 'q2-root' || H.place() === 'q2-floor' || pr.at === 'balcony') { if (!PEOPLE.includes(pr.at)) return QUEST2ART.thing(ctx, pr.at, x, y, now, S, stepId(), past, got); }
     if (['schedule', 'propmirror', 'recording', 'mirror'].includes(pr.at)) return stageProp(ctx, pr.at, x, y, now);
     if (pr.at.startsWith('plate')) return stageProp(ctx, pr.at, x, y + 14, now);
     if (!PEOPLE.includes(pr.at)) return prop(ctx, pr.at, x, y, now);
