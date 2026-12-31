@@ -1,0 +1,21 @@
+// node tools/check_quest2.js: the rules of the second quest, without a browser
+'use strict';
+const D = require('../quest2-data.js'), C = require('../quest2-core.js');
+let n = 0, bad = 0; const ok = (v, t) => { n++; if (!v) { bad++; console.log('WRONG', t); } };
+const S = C.fresh(), at = () => C.at(S), ev = (t, id, when) => C.apply(S, { t, id, at: when });
+ok(!ev('do', 'fountain') && at() === 'meet', 'no witness before Cavendish'); ev('do', 'cav');
+ev('do', 'diner'); ok(!ev('do', 'diner'), 'a witness counts once'); ev('do', 'fountain'); ok(at() === 'witnesses', 'two are not three'); ev('do', 'roof'); ok(at() === 'theatre', 'three, any order'); ev('do', 'cav');
+ok(!ev('do', 'glass2'), 'reflections in turn'); ev('do', 'glass1'); ev('do', 'glass2'); ev('do', 'glass3'); ok(at() === 'lock', 'reflections'); ev('do', 'lock');
+ev('do', 'recording'); ev('do', 'schedule'); ev('do', 'propmirror'); ev('do', 'mirror'); ok(at() === 'plates', 'the theatre');
+ok(ev('turn', 1, 0).wrong && S.k === 0, 'wrong plate'); ev('turn', 0, 10); ok(ev('turn', 1, 10.2).wrong, 'the second plate waits');
+ev('turn', 0, 20); ev('turn', 1, 21.5); ok(ev('turn', 2, 24).wrong, 'the third plate does not wait'); ok(S.miss === 3 && at() === 'plates', 'failing is safe');
+ev('turn', 0, 30); ev('turn', 0, 31); ok(S.k === 1, 'the first plate again is a fresh start'); ev('turn', 1, 32.5); ev('turn', 2, 32.8); ok(at() === 'descend' && S.miss === 0, 'the rhythm opens it');
+ev('enter', 'q2-house'); ok(!ev('won', 'hakuba'), 'no boss yet'); ev('won', 'operators');
+for (const [i, v] of D.PUZZLES.mirrors.turns.entries()) for (let k = 0; k < v; k++) ev('turn', i); ok(at() === 'weights', 'mirrors');
+ok(ev('turn', 'one').wrong, 'jammed first'); for (const id of D.PUZZLES.weights.order) ev('turn', id); ok(at() === 'rootstage', 'weights'); ev('enter', 'q2-root');
+ev('turn', 'pin'); ok(ev('turn', 'striker').wrong, 'bell order'); for (const id of D.PUZZLES.bell.order) ev('turn', id); ok(at() === 'rehearsal', 'bell');
+const mid = C.clean(JSON.parse(JSON.stringify(S))); ok(JSON.stringify(mid) === JSON.stringify(S), 'a save reads back the same');
+ev('scene', 'rehearsal'); ev('won', 'hakuba'); ok(!ev('won', 'hakuba'), 'beaten once'); ev('scene', 'after'); ev('do', 'measure'); ev('do', 'cav'); ok(at() === 'done' && !ev('do', 'cav'), 'done once');
+for (const f of D.FLAGS) ok(ev('flag', f) && !ev('flag', f), 'flag once ' + f);
+ok(C.clean({ v: 9, s: 4 }).s === 0 && C.clean({ v: 1, s: 999 }).s === C.N, 'a strange save');
+console.log(bad ? `${bad} of ${n} checks failed` : `OK: ${n} checks`); process.exitCode = bad ? 1 : 0;
