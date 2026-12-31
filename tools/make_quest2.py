@@ -72,7 +72,6 @@ def boxes(px, join=True):
 
 # who = sheet, {movement: the numbers of the figures, as the contact pictures show them}
 SETS = {
-    'cav': ('hakuba', {'idle': [2, 3]}),
     'hakuba': ('hakuba', {'idle': [2, 3], 'walk': [11, 4, 5, 6, 7, 8, 9, 10], 'ready': [14, 15], 'dashwind': [28, 29], 'dash': [30, 31, 32, 33, 34, 35],
         'lunge': [43, 44], 'cross': [129, 126, 128], 'step': [36, 37], 'slash': [102, 103, 104, 121, 122, 125], 'call': [54, 92], 'spin': [74, 75, 76],
         'raise': [150, 149, 148], 'smite': [139, 140, 142], 'kneel': [12, 13], 'hurt': [53], 'down': [13]}),

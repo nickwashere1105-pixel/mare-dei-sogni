@@ -1,10 +1,10 @@
 // Quest 02 in the game: who stands where, what can be looked at, the talks, the journal, the save and the crew. Built so far: through the theatre to its trapdoor.
-// The words are in quest2-data.js, the rules in quest2-core.js, the people's frames (Nick's sheets) in quest2-frames.js. It works the way story.js does.
+// The words are in quest2-data.js, the rules in quest2-core.js. It works the way story.js does.
 // In a room the host keeps the record: a friend sends what they did ({ k: 'st2', q: 'ev' }), the host runs it through the rules and sends the record to everybody ({ q: 's' }).
 // Its props carry `story2`, not `story`: quest 1 clears away everything marked `story` when it lays out its own.
 'use strict';
 window.QUEST2 = (() => {
-  const D = QUEST2_DATA, C = QUEST2CORE, F = QUEST2_FRAMES, UI = () => window.STORYUI, TS = 16, KEY = 'mds.quest2.v1:';
+  const D = QUEST2_DATA, C = QUEST2CORE, UI = () => window.STORYUI, TS = 16, KEY = 'mds.quest2.v1:';
   // where everything is, in tiles. The witnesses are in the Waterside, the theatre is in the lawless groves
   const SPOTS = {
     cav: { place: 'sab-town', x: 72.5, y: 54.5 }, cavTheatre: { place: 'sab-auction', x: 121, y: 81 },
@@ -27,17 +27,41 @@ window.QUEST2 = (() => {
   // the witnesses look like anybody else in the street: townsfolk, built the same way as the game's own
   const townsfolk = (gender, body, age, skin, hair, hairColor, clothes, clothHex, pantsHex, acc = 'none') => ({ gender, body, age, race: 'human', style: 'bare', weapon: 'unarmed', look: { skin, hair, hairColor, eye: 1, face: 'soft', scar: 'none', tattoo: 'none', beard: 'none', clothes, clothColor: 0, clothHex, trimHex: '#fff3d8', pantsHex, acc } });
   const FOLKS = { fountain: townsfolk('fem', 'slim', 'young', 1, 'ponytail', 5, 'tunic', '#6fb7e0', '#e6dcc8'), roof: townsfolk('fem', 'avg', 'seasoned', 3, 'bun', 2, 'shirt', '#c79be0', '#8a6a9a', 'headband'), diner: townsfolk('masc', 'broad', 'adult', 2, 'short', 1, 'vest', '#f2e6cf', '#4a4a6a') };
+  // Cavendish in the world is built like a pirate (the same head, body and arms, dressed piece by piece), then made a quarter bigger, as Den is. His pieces are no items: nobody can wear them
+  Object.assign(WEAR.LOOKS, {
+    q2_cavhat: { id: 'q2_cavhat', slot: 'head', cut: 'plumed', c: '#26222e', band: '#c89a38', plume: ['#8fc4ee', '#e4f4ff', '#5a8ac0'], flat: 1 },
+    q2_cavcoat: { id: 'q2_cavcoat', slot: 'acc', at: 'coat', coat: 1, cut: 'coat', c: '#eeeaf2', sleeve: 99, under: '#f0c9a0', trim: '#6a3a9a', cuff: '#6a3a9a', tail: .96, sash: '#a8243a' },
+    q2_cavlegs: { id: 'q2_cavlegs', slot: 'legs', pants: '#2a2c56', hem: 1, boot: '#5a3424', cuff: '#8a5634', top: .6, sole: '#2a1810' },
+  });
+  const CAV = { gender: 'masc', body: 'slim', age: 'adult', race: 'human', style: 'bare', weapon: 'katana', look: { skin: 1, hair: 'wavy', hairColor: 5, eye: 3, face: 'soft', scar: 'none', tattoo: 'none', beard: 'none', clothes: 'vest', clothColor: 0, acc: 'none', wear: ['wado', null, null, 'q2_cavhat', null, 'q2_cavlegs', 'q2_cavcoat', null] } };
+  const MODEL = new Map();
+  // one art pixel for every two of the pirate's picture, then a row or a column doubled here and there: a quarter bigger on the same pixel grid
+  function model(dir, breath) {
+    const key = dir * 2 + breath; let m = MODEL.get(key); if (m) return m;
+    const full = document.createElement('canvas'); full.width = 160; full.height = 150; const f = full.getContext('2d', { willReadFrequently: true });
+    PX.place(f, PX.paint(CAV, { dir, pose: 'idle', t: breath * .9 }), { x: 56, y: 47 });
+    const d = f.getImageData(0, 0, 160, 150).data, at = (x, y) => (y * 2 * 160 + x * 2) * 4;
+    let x0 = 80, y0 = 75, x1 = 0, y1 = 0;
+    for (let y = 0; y < 75; y++) for (let x = 0; x < 80; x++) if (d[at(x, y) + 3] > 128) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+    const w = x1 - x0 + 1, h = y1 - y0 + 1, grow = (n, dbl) => { const out = []; for (let i = 0; i < n; i++) { out.push(i); if (dbl.includes(i)) out.push(i); } return out; };
+    const W = Math.round(w * .25), Hn = Math.round(h * .25), spread = (n, k) => Array.from({ length: k }, (_, i) => Math.floor((i + .5) * n / k));
+    const cols = grow(w, spread(w, W)), rows = grow(h, spread(h, Hn));
+    const c = document.createElement('canvas'); c.width = cols.length * 2; c.height = rows.length * 2; const g = c.getContext('2d');
+    rows.forEach((sy, y) => cols.forEach((sx, x) => { const k = at(x0 + sx, y0 + sy); if (d[k + 3] > 128) { g.fillStyle = `rgb(${d[k]},${d[k + 1]},${d[k + 2]})`; g.fillRect(x * 2, y * 2, 2, 2); } }));
+    // the middle of the pirate (x = 80 of the big picture) stays the middle
+    const mx = cols.findIndex((v) => x0 + v >= 40);
+    MODEL.set(key, (m = { c, ax: (mx < 0 ? cols.length / 2 : mx) * 2 })); return m;
+  }
   const px = (s) => ({ x: s.x * TS + 8, y: s.y * TS + 8 });
   let H = null, S = C.fresh(), mirrored = false, talking = null, built = [], builtKey = '';
   const read = () => { try { const q = JSON.parse(localStorage.getItem(KEY + H.owner)); return q ? C.clean(q) : C.fresh(); } catch (e) { return C.fresh(); } };
   const store = () => { try { if (mirrored && C.rank(S) < C.rank(read())) return; localStorage.setItem(KEY + H.owner, JSON.stringify(S)); } catch (e) {} };
   const guest = () => H.NET.online && H.NET.isGuest, host = () => H.NET.online && H.NET.isHost;
-  let sheet = null, sentAt = 0, greeted = false, pending = null, on = -1, openedAt = 0;
-  const atlas = () => { if (!sheet) { sheet = new Image(); sheet.src = 'art/quest2/quest2.png'; } return sheet; };
+  let sentAt = 0, greeted = false, pending = null, on = -1, openedAt = 0;
   let face = null;
   const cavFace = () => { if (!face) { face = new Image(); face.src = 'art/quest2/cavendish.png'; } return face; };
 
-  function init(api) { H = api; atlas(); cavFace(); S = read(); H.renderQuest(); }
+  function init(api) { H = api; cavFace(); S = read(); H.renderQuest(); }
   function forget() { try { localStorage.removeItem(KEY + H.owner); } catch (e) {} S = C.fresh(); builtKey = ''; greeted = false; pending = null; }
   // the first quest is finished: nothing of this one is in the world before that
   const open = () => !!window.STORY && STORY.state.s >= STORYCORE.N;
@@ -174,12 +198,6 @@ window.QUEST2 = (() => {
   // ---------- drawing ----------
   const R = (g, c, x, y, w, h) => { g.fillStyle = c; g.fillRect(x, y, w, h); };
   const shadow = (g, x, y, w) => { g.fillStyle = 'rgba(20,12,28,.3)'; g.fillRect(x - w, y - 2, w * 2, 4); g.fillRect(x - w + 4, y - 4, w * 2 - 8, 8); };
-  // one frame of Nick's sheets, its feet on x, y; flip turns it the other way
-  function figure(g, who, move, i, x, y, flip) {
-    const a = atlas(); if (!a.complete || !a.width) return;
-    const ids = F.sets[who][move], [sx, sy, w, h, ax] = F.rects[ids[i % ids.length]];
-    g.save(); g.imageSmoothingEnabled = false; g.translate(x, y); if (flip) g.scale(-1, 1); g.drawImage(a, sx, sy, w, h, -ax, -h, w, h); CHUNK.sharp(g, a, sx, sy, w, h, -ax, -h); g.restore();
-  }
   function prop(g, id, x, y, now) {
     if (id === 'poster') { R(g, '#4a2a22', x - 2, y - 30, 4, 30); R(g, '#8a5a3a', x - 14, y - 46, 28, 24); R(g, '#efdcae', x - 12, y - 44, 24, 20); R(g, '#8a2a2a', x - 8, y - 42, 16, 2); R(g, '#f8f4ea', x - 6, y - 38, 10, 8); R(g, '#3a2430', x - 4, y - 34, 2, 2); R(g, '#3a2430', x - 8, y - 28, 14, 2); R(g, '#8a5a3a', x + 4, y - 30, 8, 6); R(g, '#8a5a3a', x + 8, y - 36, 4, 6); }
     else if (id === 'feather') { R(g, 'rgba(20,12,28,.25)', x - 10, y - 1, 22, 3); R(g, '#f8f8ff', x - 10, y - 5, 8, 4); R(g, '#f8f8ff', x - 8, y - 7, 6, 2); R(g, '#b8c8e8', x - 10, y - 1, 8, 2); R(g, '#f8f8ff', x + 2, y - 4, 8, 4); R(g, '#f8f8ff', x + 4, y - 6, 6, 2); R(g, '#b8c8e8', x + 2, y, 8, 2); R(g, '#d8b868', x + 10, y - 3, 4, 2); }
@@ -211,8 +229,9 @@ window.QUEST2 = (() => {
     if (FOLKS[id]) return H.folk(FOLKS[id], pr.x, pr.y, now);
     shadow(ctx, x, y, 14);
     // people turn to whoever comes near
-    const near = Math.hypot(H.player.x - pr.x, H.player.y - pr.y) < 90, flip = near && H.player.x > pr.x;
-    figure(ctx, id, 'idle', Math.floor(now / 520), x, y, flip);
+    // they turn to whoever comes near
+    const dx = H.player.x - pr.x, dy = H.player.y - pr.y, dir = Math.hypot(dx, dy) > 90 ? 0 : Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : 3) : dy < -12 ? 2 : 0;
+    const m = model(dir, Math.floor(now / 900) % 2); ctx.drawImage(m.c, x - m.ax, y - m.c.height + 2);
   }
 
   // ---------- the journal and the corner of the screen ----------
