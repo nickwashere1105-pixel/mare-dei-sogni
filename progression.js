@@ -9,7 +9,6 @@ window.PROG = (() => {
     levelAnywhere: true,       // test island: Level Up also opens from the Character screen (later: only at rest points / trainers)
     // cost of buying the next level when you are level L:  base + linear·(L-1) + quad·(L-1)²  (rounded to 5)
     cost: { base: 50, linear: 14, quad: 0.9 },
-    questReward: 40,           // Berry per finished test-island quest
     // soft caps: each attribute point is worth less after each threshold. [upToValue, gainPerPoint]
     curves: {
       hp:       { base: 300, from: { vit: [[20, 24], [40, 14], [60, 6]] } },

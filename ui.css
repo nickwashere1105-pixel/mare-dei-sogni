@@ -252,7 +252,7 @@ html nav.screens{position:absolute;left:0;right:0;top:24px;display:flex;justify-
 html #menu:is([data-id=map],[data-id=quests]) #mbody>div:last-child{position:absolute;left:44px;top:136px;bottom:28px;width:360px;overflow-y:auto;overflow-x:hidden;padding:4px;z-index:2}
 html .mi.quest{display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;font-size:17px;line-height:1.2;padding:8px 12px;margin:0 0 6px}html .mi.quest small{display:block;font-size:13px}
 html .mi.quest .box{flex:none;width:12px;height:12px;border:1px solid var(--dim);background:none}html .mi.quest .box.ok{border-color:#fff;background:#fff}html .mi.quest.done{opacity:.55}html .mi.quest.done.cur{opacity:1}
-html .entry{position:absolute;left:450px;top:150px;right:60px;max-width:720px;font-size:17px;line-height:1.5}html .entry h3{font-family:var(--head);font-weight:400;font-size:36px;line-height:1.15;margin:0 0 14px;color:#fff}html .entry .state{color:var(--gold)}html .entry .sec{margin-top:26px}
+html .entry{position:absolute;left:450px;top:150px;right:60px;bottom:28px;max-width:720px;overflow-y:auto;overflow-x:hidden;padding-right:14px;font-size:17px;line-height:1.5}html .entry h3{font-family:var(--head);font-weight:400;font-size:36px;line-height:1.15;margin:0 0 14px;color:#fff}html .entry .state{color:var(--gold)}
 html #menu[data-id=map] .maps{position:absolute;left:430px;right:44px;top:92px;bottom:80px;display:flex;justify-content:center;align-items:center;gap:20px}
 html #menu[data-id=map] .maps .view{position:relative;flex:1;min-width:0;height:100%}
 html #menu[data-id=map] .maps .view canvas{width:100%;height:100%;max-width:none;max-height:none;margin:0;display:block;cursor:grab;touch-action:none;box-sizing:border-box}html #menu[data-id=map] .maps .view canvas:active{cursor:grabbing}
@@ -416,6 +416,7 @@ html #hud #equip .info{left:12px;bottom:12px;width:170px;white-space:normal;z-in
 html #hud #equip #fslot{left:auto;top:auto;right:0;bottom:80px;width:56px;height:56px}
 html #hud #equip #hslot{left:auto;top:auto;right:62px;bottom:80px;width:56px;height:56px}html #hud #equip #hslot.lit{border-color:#c4a8ff;background:rgba(60,40,100,.8)}
 html #hud #equip #fslot canvas,html #hud #equip #hslot canvas{width:36px!important;height:36px!important}
+html #hud #equip #fslot img.pic{width:44px;height:44px}
 html #hud #equip .slot small{right:4px;bottom:0;font-size:14px}
 html #qdots{bottom:auto;top:-9px}html #qdots i{background:#444}html #qdots i.full{background:#999}html #qdots i.on{background:#fff}
 html #hud .key,html #hud kbd{border:1px solid #000!important;background:#fff!important;color:#000!important;border-radius:2px;box-shadow:0 0 0 1px #fff;font-size:12px;font-weight:600;line-height:15px}

@@ -29,7 +29,7 @@ async function open(seed) {
       await page.keyboard.press('f'); await wait(250); await page.keyboard.press('f'); await wait(250); await page.click('#mr .btn.gold'); await wait(900);
       await page.click('#journey .btn.gold'); await P.lobby(); await wait(500);
     },
-    st: () => ev(() => { const g = window.__game, sv = JSON.parse(localStorage.getItem('mds.save.v1') || 'null') || {}; return { lobby: LOBBY.on, place: GAME.place().id, x: Math.round(g.player.x), y: Math.round(g.player.y), dock: CREWSHIP.doc.dock, trip: !!CREWSHIP.doc.trip, ship: CREWSHIP.doc.id, done: [...g.done], level: GAME.level(), coins: g.inv.coins, items: g.inv.items.map((e) => e.id).sort().join(), fruit: g.player.fruit, at: sv.at && sv.at.place, cards: [...document.querySelectorAll('#lobby .card.full')].map((c) => c.querySelector('.nm').textContent + ':' + c.querySelector('.rd').textContent), start: (document.querySelector('[data-b=start]') || { classList: { contains: () => null } }).classList.contains('dis'), note: (document.querySelector('#lobby .note') || {}).textContent || '', mates: g.crewmates.size }; }),
+    st: () => ev(() => { const g = window.__game, sv = JSON.parse(localStorage.getItem('mds.save.v1') || 'null') || {}; return { lobby: LOBBY.on, place: GAME.place().id, x: Math.round(g.player.x), y: Math.round(g.player.y), dock: CREWSHIP.doc.dock, trip: !!CREWSHIP.doc.trip, ship: CREWSHIP.doc.id, level: GAME.level(), coins: g.inv.coins, items: g.inv.items.map((e) => e.id).sort().join(), fruit: g.player.fruit, at: sv.at && sv.at.place, cards: [...document.querySelectorAll('#lobby .card.full')].map((c) => c.querySelector('.nm').textContent + ':' + c.querySelector('.rd').textContent), start: (document.querySelector('[data-b=start]') || { classList: { contains: () => null } }).classList.contains('dis'), note: (document.querySelector('#lobby .note') || {}).textContent || '', mates: g.crewmates.size }; }),
     sail: async () => { await ev(() => SHIPUI.open('chart', 'sail')); await wait(500); await page.locator('[data-a=to][data-v=sab-yard]').click(); await wait(300); },
     confirm: async () => { await page.locator('[data-a=sail]').click(); await wait(300); await page.locator('[data-a=sail]').click(); await wait(700); },
   };
@@ -57,7 +57,7 @@ async function solo() {
   check('Back from Settings returns to the main menu', await N.ev(() => !!window.START && START.on));
   await N.b('new'); await N.shot('2-character-creation'); await N.page.keyboard.press('Escape'); await wait(500); check('Back from the creator returns to the menu', await N.ev(() => START.on));
   await N.create('Nami Test'); await N.shot('3-lobby-choose');
-  let s = await N.st(); check('after creation: the lobby, nothing started yet', s.lobby && s.at === undefined && !s.done.includes('board'), JSON.stringify(s));
+  let s = await N.st(); check('after creation: the lobby, nothing started yet', s.lobby && s.at === undefined, JSON.stringify(s));
   await N.page.reload(); await N.lobby(); check('a page loaded again in the lobby stays in the lobby', (await N.st()).lobby);
   await N.b('solo'); await N.shot('3b-lobby-alone'); s = await N.st(); check('Play Alone: host, ready, can start at once', s.cards.join() === 'Nami Test:Ready' && s.start === false, JSON.stringify(s.cards));
   await N.b('start'); await wait(3000); await N.shot('4-starting-ship');
@@ -85,13 +85,13 @@ async function solo() {
   check('the review shows the pirate as saved', await C.ev(() => { const t = document.querySelector('#start .sheet').textContent; return /Level6/.test(t) && /Devil FruitEaten/.test(t) && /4,321/.test(t); }));
   check('looking changes nothing', JSON.stringify(await C.ev((k) => [localStorage.getItem('mds.save.v1'), localStorage.getItem(k)], 'mds.save.v1:' + a.created)) === JSON.stringify(before));
   await C.b('go'); await C.lobby(); await wait(600); await C.b('solo'); await C.b('start'); await wait(3000);
-  let t = await C.st(); check('aboard, with level, Berry, fruit, bag and quests as saved', t.place === 'ship-deck' && t.level === 6 && (t.coins === 4321 || t.coins === 4361) /* the game's own reward for going aboard the first time */ && t.fruit === 'ope' && /medkit/.test(t.items) && t.done.includes('move') && t.done.includes('combo'), JSON.stringify(t));
+  let t = await C.st(); check('aboard, with level, Berry, fruit and bag as saved', t.place === 'ship-deck' && t.level === 6 && t.coins === 4321 && t.fruit === 'ope' && /medkit/.test(t.items), JSON.stringify(t));
   check('the ship is not moved to sea for a saved journey', t.dock === 'sab-yard', t.dock);
-  check('the other pirate’s save is put aside, unchanged', await C.ev(([k, was]) => { const q = localStorage.getItem('mds.save.v1:' + k); if (!q) return false; const x = JSON.parse(q), y = JSON.parse(was); return JSON.stringify(x.inv) === JSON.stringify(y.inv) && JSON.stringify(x.done) === JSON.stringify(y.done) && x.at.place === y.at.place; }, [b.created, before[0]]));
+  check('the other pirate’s save is put aside, unchanged', await C.ev(([k, was]) => { const q = localStorage.getItem('mds.save.v1:' + k); if (!q) return false; const x = JSON.parse(q), y = JSON.parse(was); return JSON.stringify(x.inv) === JSON.stringify(y.inv) && x.at.place === y.at.place; }, [b.created, before[0]]));
   check('both pirates are still in the list', await C.ev(() => JSON.parse(localStorage.getItem('mds.pirates.v2')).map((r) => r.name).join() === 'Oldsalt,Second'));
   // a New Journey on the same computer leaves them all as they are
   // the latest save of each pirate: the one in use, or the one put aside under their name
-  const latest = () => C.ev(() => { const o = {}; const all = Object.keys(localStorage).filter((k) => k.startsWith('mds.save.v1')).sort((x, y) => y.length - x.length); for (const k of all) { const q = JSON.parse(localStorage.getItem(k)); o[q.owner] = JSON.stringify([q.inv, q.done, q.prog, q.fruit]); } return o; });
+  const latest = () => C.ev(() => { const o = {}; const all = Object.keys(localStorage).filter((k) => k.startsWith('mds.save.v1')).sort((x, y) => y.length - x.length); for (const k of all) { const q = JSON.parse(localStorage.getItem(k)); o[q.owner] = JSON.stringify([q.inv, q.prog, q.fruit]); } return o; });
   await C.go(); const kept = await latest();
   const shipWas = t.ship; await C.create('Third'); await C.b('solo'); await C.b('start'); await wait(3000); t = await C.st();
   check('a new pirate starts fresh, on the same ship of the crew', t.level === 1 && t.coins < 1000 && !t.fruit && t.ship === shipWas && t.dock === 'open-sea', JSON.stringify(t));

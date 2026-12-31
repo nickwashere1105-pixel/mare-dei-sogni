@@ -173,7 +173,7 @@
   { const o = saved && saved.owner === OWNER ? saved : {}; CREWSHIP.begin({ pid: o.pid, name: PC.name }, o.ship); TREASURE.begin(CREWSHIP.me, o.tre, inv.picked, (o.places && o.places.flags) || {}, CREWSHIP.mem.gather); } // the ship of the crew, and what this pirate keeps aboard (ship.js) · everything this pirate has found (treasure.js)
   let saveT = null; let embarked = saved && saved.owner === OWNER && saved.embarked ? 1 : 0; // a new journey has been set out on (the lobby): it is never begun a second time
   const lobbyOn = () => !!(window.LOBBY && LOBBY.on), keptAt = saved && saved.owner === OWNER ? saved.at : undefined; // in front of the lobby nobody has gone anywhere yet: the save keeps the place it had
-  const saveNow = () => { clearTimeout(saveT); saveT = null; try { putAside(); localStorage.setItem(SAVE, JSON.stringify({ owner: OWNER, t: Date.now(), embarked, pn: lobbyOn() ? undefined : PLACE.name, look: playerSprite.look, fruitName: player && player.fruit ? (COMBAT.FRUITS[player.fruit] || {}).name : undefined, inv: inv.toJSON(), quick: player ? player.quick : 0, haki, fruit: player ? player.fruit : null, mastery: player ? player.mastery : {}, wm: player ? player.wm : {}, forms: player ? player.forms : {}, tf: player ? player.tf : {}, gx: player ? player.gx : 0, nx: player ? player.nx : 0, g5: player ? player.g5 : 0, claw: player ? player.claw : null, form: player && ['hybrid', 'dragon', 'leopard'].includes(player.form) && player.state !== 'dead' ? player.form : null, mom: player ? Math.round(player.mom) : 0, qc: player ? Math.round(player.qc) : 0, rs: player ? Math.round(player.rs) : 0, nq: player ? player.nq : null, sx: player ? player.sx : 0, wq: player ? player.wq : null, mq: player ? player.mq : null, lastGear: player ? player.lastGear : null, fcd: player ? ((player.gear && player.gcds.base) || player.fcd).map((v) => Math.round(v * 10) / 10) : [0, 0, 0], bounty: player ? player.bounty : 0, blades: 1, prog, done: [...done], at: lobbyOn() ? keptAt : PLACE.dev ? { place: 'sab-tourist', door: 'tourist-shore' } : { place: PLACE.id, door: TRAVEL.door }, places: { seen: [...WORLD.seen].filter((id) => !(PLACES.has(id) && id === ARENA.ID && PLACES.get(id).dev)), flags: { ...WORLD.flags } }, shops: MARKET, pid: CREWSHIP.me.pid, ship: CREWSHIP.toJSON(), tre: TREASURE.toJSON(), meal: player && player.buffs.meal ? player.buffs.meal : null })); } catch (e) {} };
+  const saveNow = () => { clearTimeout(saveT); saveT = null; try { putAside(); localStorage.setItem(SAVE, JSON.stringify({ owner: OWNER, t: Date.now(), embarked, pn: lobbyOn() ? undefined : PLACE.name, look: playerSprite.look, fruitName: player && player.fruit ? (COMBAT.FRUITS[player.fruit] || {}).name : undefined, inv: inv.toJSON(), quick: player ? player.quick : 0, haki, fruit: player ? player.fruit : null, mastery: player ? player.mastery : {}, wm: player ? player.wm : {}, forms: player ? player.forms : {}, tf: player ? player.tf : {}, gx: player ? player.gx : 0, nx: player ? player.nx : 0, g5: player ? player.g5 : 0, claw: player ? player.claw : null, form: player && ['hybrid', 'dragon', 'leopard'].includes(player.form) && player.state !== 'dead' ? player.form : null, mom: player ? Math.round(player.mom) : 0, qc: player ? Math.round(player.qc) : 0, rs: player ? Math.round(player.rs) : 0, nq: player ? player.nq : null, sx: player ? player.sx : 0, wq: player ? player.wq : null, mq: player ? player.mq : null, lastGear: player ? player.lastGear : null, fcd: player ? ((player.gear && player.gcds.base) || player.fcd).map((v) => Math.round(v * 10) / 10) : [0, 0, 0], bounty: player ? player.bounty : 0, blades: 1, prog, at: lobbyOn() ? keptAt : PLACE.dev ? { place: 'sab-tourist', door: 'tourist-shore' } : { place: PLACE.id, door: TRAVEL.door }, places: { seen: [...WORLD.seen].filter((id) => !(PLACES.has(id) && id === ARENA.ID && PLACES.get(id).dev)), flags: { ...WORLD.flags } }, shops: MARKET, pid: CREWSHIP.me.pid, ship: CREWSHIP.toJSON(), tre: TREASURE.toJSON(), meal: player && player.buffs.meal ? player.buffs.meal : null })); } catch (e) {} };
   const save = () => { clearTimeout(saveT); saveT = setTimeout(saveNow, 150); };
   addEventListener('pagehide', () => { if (saveT) saveNow(); }); // closing the page right after a find does not lose it
 
@@ -263,22 +263,6 @@
   const pickups = SPOTS.filter((s) => !inv.picked.includes(s.wid)).map((s) => ({ x: s.x, y: s.y, items: [{ id: s.id, qty: s.qty }], coins: 0, wid: s.wid }));
   const targets = (all) => { const L = TRIAL.q ? TRIAL.list.filter((e) => e.alive) : [...(PLACE.dummy ? [dummy] : []), ...enemies.filter((e) => e.alive)]; return PLACE.walls && !all ? L.filter((e) => PLACES.clear(PLACE, player.x, player.y, e.x, e.y)) : L; }; // inside the ring only its opponents count
 
-  // quest log = test checklist
-  const QUESTS = [
-    { id: 'move', text: 'Sprint and roll around the island' }, { id: 'combo', text: 'Land a 3-hit light combo' }, { id: 'heavy', text: 'Land a heavy attack' },
-    { id: 'block', text: 'Block an attack' }, { id: 'parry', text: 'Parry an attack, then riposte' }, { id: 'skill', text: 'Hit with your weapon skill' },
-    { id: 'heal', text: 'Drink a tonic' }, { id: 'brute', text: 'Defeat the Marine Captain' }, { id: 'rest', text: 'Rest at the campfire' },
-    { id: 'loot', text: 'Pick up loot from a defeated enemy' }, { id: 'chest', text: 'Open a chest' }, { id: 'armor', text: 'Equip a piece of armor' }, { id: 'quickset', text: 'Put an item in a quick slot' },
-    { id: 'useitem', text: 'Use a consumable from a quick slot' }, { id: 'heavyload', text: 'Get to a Heavy equip load and feel the difference' }, { id: 'antidote', text: 'Cure poison with an Antidote' },
-    { id: 'levelup', text: 'Spend Berry to level up at the Training Post' }, { id: 'fruit', text: 'Find and eat a Devil Fruit (north of the island)' }, { id: 'gear', text: 'Gomu Gomu no Mi: enter Gear 2 (mastery tier 1)' }, { id: 'gear3', text: 'Gomu Gomu no Mi: enter Gear 3 (mastery tier 2)' }, { id: 'bounceman', text: 'Gomu Gomu no Mi: enter Gear 4 Bounceman (Old Morrow knows how)' }, { id: 'snakeman', text: 'Gomu Gomu no Mi: enter Gear 4 Snakeman (Sister Wren knows how)' }, { id: 'gear5', text: 'Gomu Gomu no Mi: awaken Gear 5 (Mama Dunbo knows the rhythm)' }, { id: 'power', text: 'Hit with your Devil Fruit power' },
-    { id: 'haki', text: 'Use Armament Haki (learn Hardening in the Haki tree)' }, { id: 'bounty', text: 'Reach a bounty of ฿10,000,000' },
-    { id: 'admiral', text: 'Survive the Admiral of Light in grove 13 of Sabaody (Tourist District, southern bridge)' },
-    { id: 'board', text: 'Go aboard the ship of your crew (Shipyard of Sabaody, berth 55)' }, { id: 'hold', text: 'Bring something to the crew hold' }, { id: 'build', text: 'Build something for the ship' }, { id: 'sail', text: 'Be on board when she sets sail' },
-    { id: 'lock', text: 'Find a key, and the chest it belongs to' }, { id: 'map', text: 'Follow a treasure map to its end' }, { id: 'puzzle', text: 'Solve one of the puzzles of Sabaody' }, { id: 'secret', text: 'Find a place that is on no chart' }, { id: 'great', text: 'Open a Legendary or a Secret Chest' }, { id: 'chests25', text: 'Open 25 chests' },
-  ];
-  const done = new Set(saved && saved.owner === OWNER && Array.isArray(saved.done) ? saved.done.filter((id) => QUESTS.some((q) => q.id === id)) : []); let rolled = false, sprinted = false;
-  const complete = (id) => { if (!done.has(id)) { done.add(id); renderQuest(); toast('Quest: ' + QUESTS.find((q) => q.id === id).text + ' ✓'); const r = inv.earn(PROG.CONFIG.questReward, 'quest:' + id); if (r) notify(`Quest reward: ${r} ${ITEMS.CURRENCY.name}`, '#d2a94e'); save(); } };
-
   // =============== FEEDBACK ===============
   let hitStop = 0, shake = 0, shakeOn = 1; try { shakeOn = localStorage.getItem('mds.shake') === '0' ? 0 : 1; } catch (e) {} // camera shake can be switched off in the menu
   const spark = (x, y, color, n = 8, sp = 70) => { for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, s = sp * (0.4 + Math.random()); particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 20, life: 0.3 + Math.random() * 0.25, t: 0, c: color }); } };
@@ -293,7 +277,7 @@
   // TRAVEL: to, at = where you are going, moved = the place has already changed, door = the door you came out of (saved) · WORLD: what you have seen, and the flags that open doors
   const sv = saved && saved.owner === OWNER ? saved : {}, WORLD = { seen: new Set(sv.places && Array.isArray(sv.places.seen) ? sv.places.seen.filter((v) => typeof v === 'string').slice(0, 200) : []), flags: { ...((sv.places && sv.places.flags) || {}) } }; if (PC.voyage !== 'new') WORLD.seen.add('dawn'); // pirates from before the new start began on Dawn Island; a new journey has never been there
   const TRAVEL = { on: false, to: null, at: null, t: 0, moved: false, door: null, armed: true, said: 0 };
-  const KEYS = { quest: (id) => done.has(id), item: (id) => inv.count(id) > 0, flag: (id) => !!WORLD.flags[id], get level() { return PROG.levelOf(prog); } };
+  const KEYS = { quest: () => false, item: (id) => inv.count(id) > 0, flag: (id) => !!WORLD.flags[id], get level() { return PROG.levelOf(prog); } };
   const setFlag = (id, v = true) => { if (v) WORLD.flags[id] = 1; else delete WORLD.flags[id]; save(); };
   const doorProps = (id) => PLACES.doorsOf(id).filter((d) => (d.open || d.den) && !d.walk).map((d) => ({ kind: 'door', x: d.x, y: d.y, r: 0, get label() { return d.open ? d.label : null; }, door: d })); // a hidden door is there from the beginning, but nobody reads anything about it before it can be opened
   const PAINTED = new Set(), swapIn = (L, from) => { L.length = 0; for (const v of from) L.push(v); };
@@ -321,7 +305,7 @@
     for (const e of enemies) e.alive = false; enemies.length = 0; if (!NET.online) spawnAll(); /* in a room the book of the crew says who runs the enemies here: see arrived() */
     const A = PLACES.arrival(id, at), k = STAND != null ? STAND : NET.online ? NET.id % 5 : 0, s = k && PLACES.settle(P, A.x + [0, 22, -22, 4, -20][k], A.y + [0, 4, 4, 20, 20][k], 9), q = s && PLACES.reach(P, A.x, A.y, s.x, s.y) === 1 ? s : A; // friends do not land on top of each other
     p.x = q.x; p.y = q.y; p.face = A.face; p.vx = p.vy = 0; p.lock = null; p.buffer = null; p.safe = null; p.z = p.zv = 0; p.zPad = 0; p.ghost = false; p.blocking = false; p.sprinting = false; if (p.state !== 'dead') { p.state = 'move'; p.t = 0; p.move = null; p.use = null; }
-    for (const m of mates.values()) m.seen = false; lastPos = null; ADMIRAL.leave(); ENCOUNTER.leave(); FOLK.reset(was); FOLK.reset(P); ALARM.length = 0; GROVE.at = null; GROVE.wait = 0; TRAVEL.door = A.door; TRAVEL.armed = false; WORLD.seen.add(id); snapCam(); renderQuest(); arrived(); if (P.ship && !lobbyOn()) complete('board'); return true;
+    for (const m of mates.values()) m.seen = false; lastPos = null; ADMIRAL.leave(); ENCOUNTER.leave(); FOLK.reset(was); FOLK.reset(P); ALARM.length = 0; GROVE.at = null; GROVE.wait = 0; TRAVEL.door = A.door; TRAVEL.armed = false; WORLD.seen.add(id); snapCam(); renderQuest(); arrived(); return true;
   }
   const snapCam = () => { cam.x = player.x; cam.y = player.y - 12 * player.scale * player.scale; };
   let STAND = null; // which of the five places at the start of a journey is mine
@@ -513,7 +497,7 @@
     let target = 0, sprinting = false;
     if (m.mag) {
       target = m.mag < 1 ? CFG.walkSpeed : CFG.runSpeed;
-      if (allowSprint && IN.down('sprint') && !p.exhausted && p.st > 0 && m.mag >= 1) { target = CFG.sprintSpeed; sprinting = true; p.st = Math.max(0, p.st - CFG.sprintCost * ST.sprintMul * gm('stamCost') * dt); p.stUsedT = 0; if (p.st <= 0) p.exhausted = true; sprinted = true; }
+      if (allowSprint && IN.down('sprint') && !p.exhausted && p.st > 0 && m.mag >= 1) { target = CFG.sprintSpeed; sprinting = true; p.st = Math.max(0, p.st - CFG.sprintCost * ST.sprintMul * gm('stamCost') * dt); p.stUsedT = 0; if (p.st <= 0) p.exhausted = true; }
       if (p.swim) target *= PC.race === 'tide' ? 0.95 : 0.55;
       target *= speedMul * (SP.mods.speed || 1) * ST.speedMul * bm('speed');
       if (!p.lock) p.face = Math.atan2(m.y, m.x);
@@ -661,10 +645,10 @@
     spark(t.x, t.y - 22, riposte ? '#ffd060' : '#fff4c8', riposte ? 16 : 9);
     floater(t.x + (Math.random() * 10 - 5), t.y - 52, dmg, riposte ? '#ffd060' : '#ffffff', riposte);
     SFX.hit();
-    if (riposte) { floater(t.x, t.y - 66, 'RIPOSTE', '#ffd060', true); if (done.has('parry') === false && p.parryDone) complete('parry'); }
-    if (m.type === 'light' && p.combo >= 3) complete('combo');
-    if (m.type === 'heavy') complete('heavy');
-    if (m.type === 'skill') complete('skill'); if (m.fruit) { complete('power'); if (t.kind !== 'dummy') train(m.fruit, m.hits > 3 || m.zone ? 1 : 3); if (m.drain) p.hp = Math.min(p.maxHp, p.hp + dmg * m.drain); }
+    if (riposte) { floater(t.x, t.y - 66, 'RIPOSTE', '#ffd060', true); }
+    
+    
+    if (m.fruit) { if (t.kind !== 'dummy') train(m.fruit, m.hits > 3 || m.zone ? 1 : 3); if (m.drain) p.hp = Math.min(p.maxHp, p.hp + dmg * m.drain); }
     const own = FK.ask(p, 'hit', t, m, ang, dmg, KW); if (m.kit && t.kind !== 'dummy') train(p.fruit, 1);
     if (t.kind === 'dummy') { t.shake = 0.25; t.dps.push([performance.now(), dmg]); return; }
     let kb = (m.knock || p.wb.prof.knock || 20) * (m.type === 'heavy' ? 1.5 : 1) * edge.push;
@@ -703,7 +687,7 @@
     const B = keeps() ? bountyOf(t) : null; if (B) mine = !NET.online && !B.length ? t.def.bounty || 0 : (B.find((q) => !q[0]) || [0, 0])[1];
     if (B) tell({ k: 'kill', i: t.id, x: Math.round(t.x), y: Math.round(t.y), b: B.map(([id, v]) => [wire(id), v]) });
     t.alive = false; t.state = 'dead'; t.deadT = 0; t.hp = 0; SFX.felled();
-    if (t.kind === 'brute') { banner('VICTORY!', 'gold'); complete('brute'); } trialKill(t);
+    if (t.kind === 'brute') { banner('VICTORY!', 'gold'); } trialKill(t);
     countFor(t.kind);
     if (t.def.bounty && mine > 0) addBounty(mine);
     const loot = ITEMS.roll(t.def.loot); if (loot.coins || loot.items.length) pickups.push({ x: t.x, y: t.y + 2, items: loot.items, coins: Math.round(loot.coins * ST.coinMul), drop: true, fromEnemy: true });
@@ -749,7 +733,7 @@
     if (p.blocking && facing && p.st > 0 && !open) {
       const taken = Math.round(dmg * (1 - CFG.blockReduce) * (100 / (100 + p.def)));
       const G = RU.guard, hard = now4() && e.atk && e.atk.name === 'slam'; p.hp -= taken; p.st -= dmg * CFG.blockStaminaPerDmg * ST.blockMul * gm('block') * (HT.wall && p.haki > 0 ? .5 : 1) * (now4() ? (G.stability[p.wb.kind] || 1) * (hard ? G.heavy : 1) * (famStyle().guard || 1) * (famKind().guard || 1) : 1); p.stUsedT = 0; SFX.block(); spark(p.x + Math.cos(p.face) * 10, p.y - 24, '#c8d8ff', 8, 60);
-      floater(p.x, p.y - 54, taken, '#c8c8c8'); complete('block'); if (isSei() && !(performance.now() < p.rsH)) { p.rsH = performance.now() + 900; addRes(SEI.resolve.block); if (seiOn()) (isFull() ? AZURE : isDrg() ? DRAGON : SEIRYU).play(isFull() || isDrg() ? 'plate' : 'guard'); }
+      floater(p.x, p.y - 54, taken, '#c8c8c8'); if (isSei() && !(performance.now() < p.rsH)) { p.rsH = performance.now() + 900; addRes(SEI.resolve.block); if (seiOn()) (isFull() ? AZURE : isDrg() ? DRAGON : SEIRYU).play(isFull() || isDrg() ? 'plate' : 'guard'); }
       const a = Math.atan2(p.y - e.y, p.x - e.x); p.vx += Math.cos(a) * 60; p.vy += Math.sin(a) * 60;
       if (p.st > 0 && p.st < p.maxSt * RU.guardLow && now4()) { floater(p.x, p.y - 68, 'guard failing', '#d88a3a'); tone(150, .14, 'sawtooth', .05, -40); }
       if (p.st <= 0) { p.st = 0; p.exhausted = true; p.state = 'stagger'; p.t = 0; p.stunFor = CFG.guardBreakStun; p.blocking = false; p.broken = now4(); floater(p.x, p.y - 66, 'GUARD BROKEN', '#d8644e', true); SFX.hurt(); }
@@ -898,7 +882,6 @@
       }
       case 'dead': if (!BF.frozen && p.t >= (BF.running ? BF.respawnTime() : CFG.respawnTime)) respawn(false); break;
     }
-    if (rolled && sprinted) complete('move');
   }
   // =============== DEVIL FRUIT AND HAKI ===============
   const RING = []; // expanding circles
@@ -1015,7 +998,7 @@
     s.done = true; const { c, o: t, by } = s, thing = !t.def, run = keeps(), gone = thing ? !!t.gone : !t.alive, there = by ? mates.get(by) === c && c.state !== 'dead' : c.state !== 'dead'; if (gone || !there) { s.off = 1; if (!by) shNo(); return; }
     shPut(c, s.p, s.a); if (thing) { if (t.hx == null) { t.hx = t.x; t.hy = t.y; } t.x = s.q[0]; t.y = s.q[1]; NAV.forget(); } else { shPut(t, s.q, s.b); if (t.def.figure) { if (run) MINDOF(t).moved(t); } else { t.state = 'stagger'; t.t = 0; t.stunFor = SN.stun; t.atk = null; t.face = Math.atan2(c.y - t.y, c.x - t.x); if (run) { t.tg = by; t.tgT = 0; t.sore = t.def.detect ? MIND.sore : 0; } } }
     s.a = s.p.slice(); s.b = s.q.slice(); SHAMBLES.SOUND.turn(shEar(s)); shake = Math.max(shake, 2.4 * shEar(s));
-    if (!by) { const p = player, F = COMBAT.FRUITS.ope, a = F.moves[0]; lastPos = null; spend(a.stam); p.fcd[0] = cooldownOf(F, a); p.t = Math.max(p.t, SHAMBLES.CFG.swap); p.face = Math.atan2(t.y - p.y, t.x - p.x); p.invuln = Math.max(p.invuln, SN.safe); train('ope', 2); complete('power'); save(); }
+    if (!by) { const p = player, F = COMBAT.FRUITS.ope, a = F.moves[0]; lastPos = null; spend(a.stam); p.fcd[0] = cooldownOf(F, a); p.t = Math.max(p.t, SHAMBLES.CFG.swap); p.face = Math.atan2(t.y - p.y, t.x - p.x); p.invuln = Math.max(p.invuln, SN.safe); train('ope', 2); save(); }
   }
   function shTick(dt) {
     const p = player; if (shAsk) { shAsk.t += dt; if (!shIs(p) || shAsk.t > 1) { const late = shAsk.t > 1; shNo(); if (late) floater(p.x, p.y - 58, 'No answer', '#8ab8e8'); } else p.t = Math.min(p.t, SHAMBLES.CFG.swap - .02); } // the hand waits for the answer of a friend's machine
@@ -1111,7 +1094,7 @@
     return { title, html: say('“Look at you, bouncing about like a cork. Remember: when the air is gone, you are only tired. Keep your guard up and wait for it to come back.”') + say('“There is another way to use that body, thin and quick, with fists that turn corners. But for that one you must learn to see before you learn to hit.”'), items: [bye] };
   }
   const tapGear = () => { const id = player.lastGear; return id && !gearWhy(GEARBY[id]) ? id : 'gear2'; }; // a tap brings back the last Gear you used
-  function gearOn(id) { const p = player, G = GEARBY[id]; if (p.gear === id) return; cdsFor(cdKey()); p.gcds[cdKey()] = p.fcd; spend(G.cost); p.gear = p.lastGear = id; p.gearT = G.dur; p.fcd = cdsFor(cdKey()); if (id === 'gear5') { if (TRIAL.loan === 'gear5') p.hp = Math.max(p.hp, Math.round(p.maxHp * .7)); p.airN = nBounces(); p.landT = 9; p.bz = 0; for (let i = 0; i < 6; i++) later(1 + i * .3, () => NIKA.warm(i)); /* the giant fist is painted ahead of time, one size at a time */ STEAM.whiff(p.x, p.y, 30 * p.scale, 26, 1.5); SHOCK.t = .3; shake = 8; hitStop = .1; complete('gear5'); } delete p.buffs.spent; if (id === 'gear2') { shake = 6; hitStop = 0.07; } if (id === 'gear3') p.gz = 1; if (id === 'bounceman') { p.airN = G.air.bounces; p.landT = 9; p.hopT = 0; STEAM.whiff(p.x, p.y, 30 * p.scale, 24, 1.3); shake = 7; hitStop = 0.08; complete('bounceman'); } if (id === 'snakeman') { STEAM.whiff(p.x, p.y, 34 * p.scale, 16, 1.2); shake = 5; hitStop = 0.06; complete('snakeman'); } floater(p.x, p.y - 66 * p.scale, G.name.toUpperCase() + '!', G.color, true); noise(.55, .16, 1100); tone(70, .4, 'sawtooth', .1, -25); tone(150, .35, 'triangle', .08, 330); tell({ k: 'cry', t: G.name + '!', c: G.color }); if (id === 'gear2') tell({ k: 'puff', x: Math.round(p.x), y: Math.round(p.y), b: 6 }); complete('gear'); if (id === 'gear3') complete('gear3'); }
+  function gearOn(id) { const p = player, G = GEARBY[id]; if (p.gear === id) return; cdsFor(cdKey()); p.gcds[cdKey()] = p.fcd; spend(G.cost); p.gear = p.lastGear = id; p.gearT = G.dur; p.fcd = cdsFor(cdKey()); if (id === 'gear5') { if (TRIAL.loan === 'gear5') p.hp = Math.max(p.hp, Math.round(p.maxHp * .7)); p.airN = nBounces(); p.landT = 9; p.bz = 0; for (let i = 0; i < 6; i++) later(1 + i * .3, () => NIKA.warm(i)); /* the giant fist is painted ahead of time, one size at a time */ STEAM.whiff(p.x, p.y, 30 * p.scale, 26, 1.5); SHOCK.t = .3; shake = 8; hitStop = .1; } delete p.buffs.spent; if (id === 'gear2') { shake = 6; hitStop = 0.07; } if (id === 'gear3') p.gz = 1; if (id === 'bounceman') { p.airN = G.air.bounces; p.landT = 9; p.hopT = 0; STEAM.whiff(p.x, p.y, 30 * p.scale, 24, 1.3); shake = 7; hitStop = 0.08; } if (id === 'snakeman') { STEAM.whiff(p.x, p.y, 34 * p.scale, 16, 1.2); shake = 5; hitStop = 0.06; } floater(p.x, p.y - 66 * p.scale, G.name.toUpperCase() + '!', G.color, true); noise(.55, .16, 1100); tone(70, .4, 'sawtooth', .1, -25); tone(150, .35, 'triangle', .08, 330); tell({ k: 'cry', t: G.name + '!', c: G.color }); if (id === 'gear2') tell({ k: 'puff', x: Math.round(p.x), y: Math.round(p.y), b: 6 }); }
   // whatever ends a Gear passes here: every bonus lives in gm(), so nothing can stay behind
   function gearOff(hot) { const p = player, G = gearOf(p); if (!G) return; if (p.gear === 'gear3' && p.state === 'dead') { const c = Math.cos(p.face), h = p.g3h || { x: -c * 20, y: 0, z: 14 }; for (let i = 0; i < 4; i++) STEAM.air(p.x + h.x * (1 - i * .22), p.y + h.y, h.z + i * 4, i * 1.6, 5); noise(.45, .1, 900); tone(420, .5, 'triangle', .05, -330); } p.gcds[cdKey()] = p.fcd; p.gearT0 = p.gearT; if (p.gear === 'gear5') { ungiant(); for (const z of ZONES) if (z.look === 'rubber' && z.own) z.dur = Math.min(z.dur, z.t + .9); for (const o of obstacles) if (o.rub) o.rub = Math.min(o.rub, performance.now() + 900); } p.gear = null; p.gearT = 0; p.fcd = cdsFor('base'); p.gearCd = hot ? G.heat.cd : G.cd; p.fall = false; if (p.state === 'dead') { if (G.gear === 4 || G.id === 'gear5') { STEAM.whiff(p.x, p.y, 24, 16, .9); noise(.6, .1, 800); } return; } if (G.spent) p.buffs.spent = { id: 'spent', t: hot || p.gearT0 <= .1 ? G.spent.full : G.spent.early, speed: G.spent.speed, atk: G.spent.atk, stRegen: G.spent.stRegen }; if (G.id !== 'gear2' || hot) (G.gear === 4 || G.id === 'gear5' ? STEAM.whiff : STEAM.burst)(p.x, p.y, 26 * p.scale, hot ? 16 : 8, .7); noise(.4, .08, 600); tell({ k: 'puff', x: Math.round(p.x), y: Math.round(p.y), b: 6 });
     if (hot) { p.state = 'stagger'; p.t = 0; p.stunFor = G.heat.stun; p.move = null; p.blocking = false; floater(p.x, p.y - 66, 'OUT OF BREATH', '#ff9a8a', true); } }
@@ -1460,7 +1443,7 @@
     const p = player, no = (txt) => floater(p.x, p.y - 54, txt, '#aaa');
     if (!HT.arm && !HT.king) return no('Learn Hardening or Supreme King in the Haki tree');
     if (HT.arm && !(p.haki > 0) && !(p.hakiCd > 0)) {
-      p.haki = HK.dur + HT.long + (now4() ? ST.hardAdd : 0); p.hakiCd = HK.cd - HT.rest; floater(p.x, p.y - 70, 'BUSOSHOKU HAKI', '#b49aff', true); tone(110, 0.4, 'square', 0.06, 60); complete('haki'); return;
+      p.haki = HK.dur + HT.long + (now4() ? ST.hardAdd : 0); p.hakiCd = HK.cd - HT.rest; floater(p.x, p.y - 70, 'BUSOSHOKU HAKI', '#b49aff', true); tone(110, 0.4, 'square', 0.06, 60); return;
     }
     if (!HT.king) return no(p.haki > 0 ? 'Supreme King: not learned' : `Haki: ${Math.ceil(p.hakiCd)}s`);
     if (p.kingCd > 0) return no(`Supreme King: ${Math.ceil(p.kingCd)}s`);
@@ -1476,19 +1459,19 @@
   // ---- counters that open locked races (kept for the whole browser, not for one pirate) ----
   function countFor(kind) {
     let u = {}; try { u = JSON.parse(localStorage.getItem('mds.unlocks')) || {}; } catch (e) {} u.counts = u.counts || {}; u.open = u.open || {};
-    if (kind) u.counts[kind] = (u.counts[kind] || 0) + 1; else if (done.has('brute') && !u.counts.brute) u.counts.brute = 1;
+    if (kind) u.counts[kind] = (u.counts[kind] || 0) + 1;
     for (const [race, U] of Object.entries(CC.UNLOCKS)) if (!u.open[race] && (u.counts[U.counter] || 0) >= U.need) { u.open[race] = true; const n = byId(CC.RACES, race).name; setTimeout(() => { banner(n.toUpperCase() + ' UNLOCKED', 'gold', 3200); toast(`You can now create a ${n} in character creation.`); }, kind ? 4600 : 1200); }
     try { localStorage.setItem('mds.unlocks', JSON.stringify(u)); } catch (e) {}
   }
   function kingFx(x, y, r = HK.kingRadius) { shake = 8; for (let i = 0; i < 3; i++) RING.push({ x, y: y - 8, r, t: -i * 0.09, c: i ? '#1a0a1a' : '#ff3a5a' }); noise(0.6, 0.14, 90); tone(55, 0.9, 'sawtooth', 0.09, 30); }
   function eatFruit(id) {
     const p = player, F = COMBAT.FRUITS[id]; if (!F || p.fruit) return;
-    FK.ask(p, 'reset', p, KW); gearOff(); p.gcds = {}; p.gearCd = 0; p.fruit = id; p.tf.max = false; p.fcd = [0, 0, 0]; applyStats(); banner(F.name, 'gold', 2600); toast(`It tastes disgusting. You gained ${[...(F.room ? [F.room.title + ' (' + keyOf('gear') + ')'] : []), ...F.moves.map((m, q) => m.name + ' (' + IN.name(IN.binds['fruit' + (q + 1)].kb) + ')')].join(', ') || 'its power'}. You will never swim again.`); spark(p.x, p.y - 24, F.color, 40, 130); SFX.felled(); complete('fruit'); saveNow();
+    FK.ask(p, 'reset', p, KW); gearOff(); p.gcds = {}; p.gearCd = 0; p.fruit = id; p.tf.max = false; p.fcd = [0, 0, 0]; applyStats(); banner(F.name, 'gold', 2600); toast(`It tastes disgusting. You gained ${[...(F.room ? [F.room.title + ' (' + keyOf('gear') + ')'] : []), ...F.moves.map((m, q) => m.name + ' (' + IN.name(IN.binds['fruit' + (q + 1)].kb) + ')')].join(', ') || 'its power'}. You will never swim again.`); spark(p.x, p.y - 24, F.color, 40, 130); SFX.felled(); saveNow();
   }
   // the test chest: any fruit, as often as you like, and it comes fully mastered (p.tf.max; the real mastery is not touched). The one-fruit rule still holds for fruits found in the world
   function testFruit(id) {
     const p = player; FK.ask(p, 'reset', p, KW); gearOff(); p.gcds = {}; p.gearCd = 0; p.fruit = id; p.tf.max = !!id; p.fcd = [0, 0, 0]; p.buffs = {}; p.form = null; p.hf = 0; p.healing = null; p.bp = null; p.st = p.maxSt; applyStats(); saveNow(); closeMenu();
-    if (!id) { toast('The fruit is gone. You can swim again.'); return; } const F = COMBAT.FRUITS[id]; banner(F.name, 'gold', 1800); spark(p.x, p.y - 24, F.color, 30, 110); SFX.felled(); complete('fruit');
+    if (!id) { toast('The fruit is gone. You can swim again.'); return; } const F = COMBAT.FRUITS[id]; banner(F.name, 'gold', 1800); spark(p.x, p.y - 24, F.color, 30, 110); SFX.felled();
   }
   function unmax() { const p = player; p.tf.max = false; if (p.form && ['hybrid', 'dragon', 'leopard'].includes(p.form) && !hybLv()) p.form = null; if (p.gear && gearWhy(gearOf(p))) gearOff(); if (p.lastGear && GEARBY[p.lastGear] && gearWhy(GEARBY[p.lastGear])) p.lastGear = null; applyStats(); }
   // test chest: the ticks that open the Gear 4 forms at once. They are kept apart from the real progress, so taking it off loses nothing
@@ -1503,7 +1486,7 @@
   function addBounty(n) {
     const p = player, was = p.bounty; p.bounty = Math.min(5.6e9, p.bounty + n); floater(p.x, p.y - 84, 'Bounty +' + berry(n), '#f0c84a');
     if (COMBAT.POSTERS.some((x) => was < x && p.bounty >= x)) setTimeout(() => { banner('NEW BOUNTY: ' + berry(p.bounty), 'gold', 3000); toast('A new wanted poster of you is out. See it in the menu.'); }, 2300);
-    if (p.bounty >= 1e7) complete('bounty'); save();
+    save();
   }
   function drawPoster() { // your own wanted poster
     const c = $('#poster'); if (!c) return; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; const W = c.width, H = c.height;
@@ -1519,9 +1502,9 @@
   function startDodge() {
     const p = player; if (!canAct() || winded()) { floater(p.x, p.y - 54, winded() ? 'Exhausted' : 'No stamina', '#d88a3a'); return; }
     spend(CFG.dodgeCost * ST.dodgeCostMul); const m = IN.move();
-    p.dodgeDist = CFG.dodgeDist * ST.dodgeMul; p.dodgeTime = CFG.dodgeTime * (ST.band.id === 'over' ? 1.3 : 1); if (ST.band.id === 'heavy' || ST.band.id === 'over') complete('heavyload');
+    p.dodgeDist = CFG.dodgeDist * ST.dodgeMul; p.dodgeTime = CFG.dodgeTime * (ST.band.id === 'over' ? 1.3 : 1); 
     const a = m.mag ? Math.atan2(m.y, m.x) : p.face; p.dodgeX = Math.cos(a); p.dodgeY = Math.sin(a); if (!p.lock) p.face = a;
-    p.state = 'dodge'; p.t = 0; p.dodgedBy = null; if (famKind().rollShot) p.reload = 0; p.blocking = false; p.move = null; SFX.roll(); rolled = true; if (isSei()) { (isFull() ? AZURE : isDrg() ? DRAGON : SEIRYU).play(isFull() ? 'slip' : isDrg() ? 'dash' : 'step'); if (isFull() && p.z > 1) p.fe = Math.max(0, p.fe - FUL.fly.dodge); STEAM.dust(p.x, p.y, 4, .5); } if (p.gear || isCat() || isSei()) { p.dodgeDist *= gm('dodge'); p.dodgeTime *= gm('dodgeTime'); } if (p.gear === 'gear5') { p.nDir = p.dodgeX; tone(180, .22, 'triangle', .09, 240); if (p.st > 0) { spend(N5.env.cost); const d = p.leap ? 104 : p.dodgeDist * .85; wakeGround(p.x + p.dodgeX * d, p.y + p.dodgeY * d, N5.env.r); } } if (p.gear === 'snakeman') { STEAM.whiff(p.x, p.y, 16, 5, .7); noise(.13, .12, 2300); tone(300, .1, 'triangle', .06, 340); } if (p.gear === 'gear2') { noise(.16, .12, 1900); tell({ k: 'puff', x: Math.round(p.x), y: Math.round(p.y), b: 6 }); }
+    p.state = 'dodge'; p.t = 0; p.dodgedBy = null; if (famKind().rollShot) p.reload = 0; p.blocking = false; p.move = null; SFX.roll(); if (isSei()) { (isFull() ? AZURE : isDrg() ? DRAGON : SEIRYU).play(isFull() ? 'slip' : isDrg() ? 'dash' : 'step'); if (isFull() && p.z > 1) p.fe = Math.max(0, p.fe - FUL.fly.dodge); STEAM.dust(p.x, p.y, 4, .5); } if (p.gear || isCat() || isSei()) { p.dodgeDist *= gm('dodge'); p.dodgeTime *= gm('dodgeTime'); } if (p.gear === 'gear5') { p.nDir = p.dodgeX; tone(180, .22, 'triangle', .09, 240); if (p.st > 0) { spend(N5.env.cost); const d = p.leap ? 104 : p.dodgeDist * .85; wakeGround(p.x + p.dodgeX * d, p.y + p.dodgeY * d, N5.env.r); } } if (p.gear === 'snakeman') { STEAM.whiff(p.x, p.y, 16, 5, .7); noise(.13, .12, 2300); tone(300, .1, 'triangle', .06, 340); } if (p.gear === 'gear2') { noise(.16, .12, 1900); tell({ k: 'puff', x: Math.round(p.x), y: Math.round(p.y), b: 6 }); }
     for (let i = 0; i < 6; i++) particles.push({ x: p.x, y: p.y, vx: (Math.random() - 0.5) * 40, vy: -Math.random() * 15, life: 0.35, t: 0, c: 'rgba(220,200,160,.8)' });
   }
   function toggleLock() {
@@ -1548,8 +1531,8 @@
     const e = inv.get(uid), d = inv.def(e);
     if (uid && !inv.setSlot(slot, uid)) return false; if (!uid) inv.setSlot(slot, null);
     if (d && slot.startsWith('acc') && isCoat(d.id)) { const other = slot === 'acc1' ? 'acc2' : 'acc1'; if (isCoat((inv.get(inv.equip[other]) || {}).id)) inv.setSlot(other, null); } // one coat on the shoulders
-    if (d && d.cat === 'armor') complete('armor');
-    if (slot.startsWith('q') && uid) complete('quickset');
+    
+    
     if (d && d.cat === 'weapon' && !styleCompat(d)) toast(`${d.name} doesn't suit ${styleDef.name}: −15% damage, +20% stamina per attack.`);
     return true;
   }
@@ -1570,15 +1553,15 @@
   function applyItem(uid, d) {
     const p = player, e = inv.get(uid); if (!e) return;
     const u = d.use;
-    if (u.kind === 'heal') { const h = Math.round(p.maxHp * u.frac * ST.healMul); p.hp = Math.min(p.maxHp, p.hp + h); floater(p.x, p.y - 56, '+' + h, '#8ae07a', true); SFX.heal(); complete('heal'); for (let i = 0; i < 10; i++) particles.push({ x: p.x + Math.random() * 16 - 8, y: p.y - Math.random() * 30, vx: 0, vy: -30, life: 0.6, t: 0, c: '#8ae07a' }); }
+    if (u.kind === 'heal') { const h = Math.round(p.maxHp * u.frac * ST.healMul); p.hp = Math.min(p.maxHp, p.hp + h); floater(p.x, p.y - 56, '+' + h, '#8ae07a', true); SFX.heal(); for (let i = 0; i < 10; i++) particles.push({ x: p.x + Math.random() * 16 - 8, y: p.y - Math.random() * 30, vx: 0, vy: -30, life: 0.6, t: 0, c: '#8ae07a' }); }
     if (u.kind === 'stamina') { p.st = p.maxSt; p.exhausted = false; p.stamBuff = u.dur; floater(p.x, p.y - 56, 'STAMINA', '#8ac86a', true); SFX.heal(); }
-    if (u.kind === 'antidote') { if (p.poison > 0) complete('antidote'); p.poison = 0; p.poisonImm = u.dur; floater(p.x, p.y - 56, 'CURED', '#8ad0ff', true); SFX.heal(); }
+    if (u.kind === 'antidote') { p.poison = 0; p.poisonImm = u.dur; floater(p.x, p.y - 56, 'CURED', '#8ad0ff', true); SFX.heal(); }
     if (u.kind === 'hone') { p.hone = u.dur; floater(p.x, p.y - 56, 'HONED +10%', '#e2cf9f', true); tone(1200, 0.2, 'triangle', 0.05); }
     if (u.kind === 'smoke') { if (!keeps()) askKeeper({ k: 'smoke', x: p.x, y: p.y, r: u.radius, u: u.dur }); else blindAround(p.x, p.y, u.radius, u.dur); if (p.lock && p.lock.kind !== 'dummy') p.lock = null; for (let i = 0; i < 40; i++) particles.push({ x: p.x + (Math.random() - 0.5) * 40, y: p.y - Math.random() * 30, vx: (Math.random() - 0.5) * 40, vy: -10 - Math.random() * 20, life: 1.6, t: 0, c: 'rgba(170,170,180,.8)', smoke: true }); noise(0.5, 0.08, 500); }
     if (u.kind === 'meal') { p.buffs.meal = { ...u.buff, id: 'meal', item: d.id, name: d.name, t: u.dur }; if (u.heal) { const h = Math.round(p.maxHp * u.heal * ST.healMul); p.hp = Math.min(p.maxHp, p.hp + h); } floater(p.x, p.y - 56, d.name.toUpperCase(), '#ffd98a', true); toast(d.effect); SFX.heal(); }
     if (u.kind === 'fruit') eatFruit(u.fruit);
     if (u.cooldown) p.cds[d.id] = u.cooldown;
-    if (u.kind !== 'fruit') complete('useitem');
+    
     inv.remove(uid, 1);
   }
   function blindAround(x, y, r, dur) { for (const en of enemies) if (en.alive && !en.def.figure && Math.hypot(en.x - x, en.y - y) < r) { en.blind = dur; en.state = 'idle'; en.atk = null; } } // the Admiral has his own mind: the smoke only used to wake her up when she was staggered
@@ -1597,7 +1580,7 @@
     for (const it of pk.items) { const d = DB[it.id]; if (!d) continue; { const got = inv.add(it.id, it.qty); if (got && it.up) got.up = it.up; } notify(`Obtained: ${esc(d.name)}${it.qty > 1 ? ' ×' + it.qty : ''}`, ITEMS.RARITY[d.rarity].color); }
     if (pk.coins) { inv.earn(pk.coins, pk.fromEnemy ? 'enemy' : 'treasure'); notify(`Obtained: ${pk.coins} ${ITEMS.CURRENCY.name}`, '#d2a94e'); }
     if (pk.wid) inv.picked.push(pk.wid);
-    if (pk.fromEnemy) complete('loot');
+    
     if (pickups.includes(pk)) pickups.splice(pickups.indexOf(pk), 1); tone(880, 0.08, 'triangle', 0.05); tone(1320, 0.12, 'triangle', 0.04, 0, 0.06); save();
   }
   function pickupLabel(pk) { const names = pk.items.map((i) => DB[i.id] ? DB[i.id].name + (i.qty > 1 ? ' ×' + i.qty : '') : '?'); if (pk.coins) names.push(pk.coins + ' ' + ITEMS.CURRENCY.name); return 'Pick up: ' + (names.length > 2 ? names.slice(0, 2).join(', ') + '…' : names.join(', ')); }
@@ -1613,7 +1596,7 @@
   function rideTick(dt) { const p = player, q = mates.get(p.ride); if (!q || q.away || !q.seen || q.state === 'dead' || q.form !== 'dragon' || p.state !== 'move' || ADMIRAL.running) { rideOff(); return false; } p.x = q.x; p.y = q.y; p.z = (q.z || 0) + 18; p.vx = p.vy = p.zv = 0; p.face = q.face; p.sprinting = p.blocking = false; p.ghost = true; p.invuln = Math.max(0, p.invuln - dt); p.flash = Math.max(0, p.flash - dt); p.t += dt; p.st = Math.min(p.maxSt, p.st + p.regen * dt); if (p.safe) { p.safe.x = p.x; p.safe.y = p.y; } if (IN.pressed('interact') || IN.pressed('dodge')) rideOff(); p.buffer = null; return true; }
   function interact() {
     if (TREASUREUI.hush()) return; if (player.ride != null) return rideOff(); const lift = nearDragon(); if (lift) { player.ride = lift[0]; player.lock = null; player.blocking = false; AZURE.play('flap'); toast(`You climb on ${lift[1].name}’s neck. ${keyOf('interact')} to get off.`); return; } const pr = nearestProp(); if (!pr) return; if (pr.story) return STORY.use(pr); if (pr.story2) return QUEST2.use(pr);
-    if (pr.kind === 'beacon' || pr.kind === 'rest') { respawn(true); banner('REST', 'gold', 1400); toast(NET.online ? 'HP and tonics restored.' : 'HP and tonics restored. The Marines are back.'); SFX.heal(); complete('rest'); }
+    if (pr.kind === 'beacon' || pr.kind === 'rest') { respawn(true); banner('REST', 'gold', 1400); toast(NET.online ? 'HP and tonics restored.' : 'HP and tonics restored. The Marines are back.'); SFX.heal(); }
     if (pr.kind === 'ship') return useShip(pr); if (pr.npc === 'coater') return SHIPUI.open('coat'); if (pr.tre) return TREASURE.use(pr); if (pr.kind === 'gather') return TREASURE.fill(pr); if (pr.kind === 'find') return findOnce(pr);
     if (pr.kind === 'door') { useDoor(pr.door); return; } if (pr.kind === 'counter') { SHOP_UI().open(pr.shop); return; } if (pr.kind === 'play') { CASINO_UI().open(pr.table); return; }
     if (pr.alarm) { tone(660, 1, 'triangle', .07); tone(990, .9, 'triangle', .05, 0, .02); if (!WORLD.flags.admiral) toast(PLACE.id === GROVE13.ID ? 'The bell rings. Nobody comes. Something in the square is listening.' : 'The bell rings. Nobody comes: every Marine has been called to grove 13.'); else if (!keeps()) askKeeper({ k: 'alarm' }); else if (!ADMIRAL.start(true)) toast('Not now.'); return; }
@@ -1638,7 +1621,7 @@
   // the infirmary: only here, only when somebody asks for it, and never in the middle of a fight
   function shipRest() {
     const p = player, g = CREWSHIP.stats; if (enemies.some((e) => e.alive)) return toast('Not while something is trying to eat the ship.'); p.hp = p.maxHp; p.st = p.maxSt; p.exhausted = false; p.poison = 0; p.fe = 100; p.feOut = 0; p.heat = 100; p.fcd = [0, 0, 0]; p.formCd = p.gearCd = 0; delete p.buffs.spent; delete p.buffs.dazzle;
-    { const n = CRIMSON_MAX + g.flasks, e = inv.items.find((x) => x.id === 'crimson'); if (e) e.qty = Math.max(e.qty, n); else refillTonics(); const f = inv.items.find((x) => x.id === 'crimson'); if (f) f.qty = Math.max(f.qty, n); inv.changed(); } if (g.care) p.buffs.care = { id: 'care', t: 1200, take: .95 }; banner('REST', 'gold', 1400); toast(`Health, stamina and ${g.flasks ? 'more healing flasks than usual' : 'healing flasks'}: all full again.${g.care ? ' Good hands: you take 5% less damage for 20 minutes.' : ''}`); SFX.heal(); complete('rest'); saveNow();
+    { const n = CRIMSON_MAX + g.flasks, e = inv.items.find((x) => x.id === 'crimson'); if (e) e.qty = Math.max(e.qty, n); else refillTonics(); const f = inv.items.find((x) => x.id === 'crimson'); if (f) f.qty = Math.max(f.qty, n); inv.changed(); } if (g.care) p.buffs.care = { id: 'care', t: 1200, take: .95 }; banner('REST', 'gold', 1400); toast(`Health, stamina and ${g.flasks ? 'more healing flasks than usual' : 'healing flasks'}: all full again.${g.care ? ' Good hands: you take 5% less damage for 20 minutes.' : ''}`); SFX.heal(); saveNow();
   }
   // things that can be found only once
   function findOnce(pr) { const F = pr.find; TREASURE.pick(F.id).then((a) => { if (!a.ok) return toast(a.why); if (!a.fresh) return; toast(F.say); banner(Object.keys(F.give).map((k) => DB[k].name).join(' · '), 'gold', 2600); for (const [k, n] of a.items) notify(`Obtained: ${esc(DB[k].name)}${n > 1 ? ' ×' + n : ''}`, ITEMS.RARITY[DB[k].rarity].color); [523, 659, 784, 1047].forEach((f, i) => tone(f, .24, 'triangle', .05, 0, i * .1)); }); }
@@ -1650,7 +1633,6 @@
     const p = player, s = PLACES.settle(PLACE, p.x, p.y, 6); if (s && (s.x !== p.x || s.y !== p.y)) { p.x = s.x; p.y = s.y; p.vx = p.vy = 0; } p.safe = null; void first;
   }
   CREWSHIP.on((what, more = {}) => {
-    if (what === 'did') { const q = { put: 'hold', give: 'hold', build: 'build' }[more]; if (q) complete(q); }
     if (what === 'ship') { reshape(more.parts || [], more.first); if (PC.voyage === 'new') renderQuest(); if (more.say && !more.quiet && more.by && more.by !== PC.name) notify(`${esc(more.by)}: ${esc(more.say)}`); if (more.built && !more.first) { banner(more.built, 'gold', 2600); toast(`Built: ${more.built}.`); [392, 523, 659, 784].forEach((f, i) => tone(f, .22, 'triangle', .05, 0, i * .1)); } }
   });
 
@@ -2828,8 +2810,8 @@
   function renderEquip() {
     const w = player.wb.w, ws = $('#wslot'); ws.innerHTML = ''; ws.style.setProperty('--rc', ITEMS.RARITY[w.rarity].color); ws.appendChild(ITEMS.picture(w) || PX.weaponIcon(player.wb.kind, 3, null, /^katana[23]/.test(player.wb.kind) || w.id === 'unarmed' ? null : w.id));
     const off = inv.def(inv.get(inv.equip.off)); if (off && !/^katana[23]/.test(player.wb.kind)) { const oc = PX.weaponIcon(off.kind, 1, null, off.id); oc.className = 'pxi offw'; ws.appendChild(oc); }
-    const fs = $('#fslot'); [...fs.querySelectorAll('canvas')].forEach((c) => c.remove());
-    const qd = inv.def(inv.get(inv.equip['q' + (player.quick + 1)])); if (qd) { const c = itemIcon(qd, 54).cloneNode(); c.getContext('2d').drawImage(itemIcon(qd, 54), 0, 0); c.style.width = c.style.height = '54px'; fs.prepend(c); }
+    const fs = $('#fslot'); [...fs.querySelectorAll('canvas, img')].forEach((c) => c.remove());
+    const qd = inv.def(inv.get(inv.equip['q' + (player.quick + 1)])); if (qd) { let c = ITEMS.picture(qd); if (!c) { c = itemIcon(qd, 54).cloneNode(); c.getContext('2d').drawImage(itemIcon(qd, 54), 0, 0); c.style.width = c.style.height = '54px'; } fs.prepend(c); }
     $('#qdots').innerHTML = [0, 1, 2, 3].map((i) => `<i class="${i === player.quick ? 'on' : ''} ${inv.equip['q' + (i + 1)] ? 'full' : ''}"></i>`).join('');
     $('#winfo').innerHTML = `<b style="color:${ITEMS.RARITY[w.rarity].color === '#b8b0a0' ? 'var(--parch)' : ITEMS.RARITY[w.rarity].color}">${esc(w.name)}</b><span><b class="stl">${esc(styleDef.name)}</b>${(styleDef.blades || 1) > 1 ? ` · ${{ katana: 1, katana2: 2, katana3: 3 }[player.wb.kind] || 0} of ${styleDef.blades} swords` : ''} · ATK ${player.wb.atk}${FAM() && famXp(famId()) ? ` · Mastery ${famRank()}` : ''}${player.wb.compat ? '' : ' · <em style="color:var(--bad)">unsuited</em>'}</span><span> · ${qd ? esc(qd.name) : 'Quick slot ' + (player.quick + 1) + ' empty'} · Load <em style="color:${ST.band.color};font-style:normal">${ST.band.name}</em></span>`;
   }
@@ -2841,8 +2823,8 @@
     const L = [['light', 'Light attack'], ['heavy', 'Heavy attack'], ['dodge', 'Dodge / roll'], ['block', isFull() && player.z > 0 ? 'Fly down' : IN.device === 'pad' ? 'Block · tap to parry' : 'Hold: block · tap: parry'], ['lock', 'Lock-on'], ['skill', isFull() ? 'Fly up' : isDrg() && seiOn() ? 'Dragon Dash' : isHyb() && clawOn() && hybLv() >= 8 ? 'Predator Dash' : fistOn() ? 'Tremor Guard' : (FK.armed(player, player) && FK.of(player).skill) || player.wb.skill.name], ...(SWORDS.of(player.wb.w.id) ? [['skill2', player.wb.w.skill2]] : []), ['heal', 'Use quick item'], ['quickNext', 'Next quick slot'], ['inventory', 'Inventory'], ['equipment', 'Equipment'], ['sprint', 'Sprint'], ['pause', 'Menu']].filter(([a]) => hints === 2 || (hints === 1 && ['light', 'heavy', 'dodge', 'block', 'pause'].includes(a)));
     $('#prompts').innerHTML = L.map(([a, t]) => IN.prompt(a, t)).filter(Boolean).join('');
   }
-  function renderQuest() { if (PC.voyage === 'new' && !WORLD.seen.has('dawn') && !(window.STORY && STORY.line()) && !(window.QUEST2 && QUEST2.line()) && player.mq.s === 0 && player.nq.s === 0 && player.wq.s === 0) { $('#quest').innerHTML = `<h4>${esc(PLACE.name)}</h4>` + (GROVE.at ? `<p class="gr">Grove ${GROVE.at.n}${GROVE.at.name ? ' · ' + esc(GROVE.at.name) : ''}</p>` : '') + (CREWSHIP.doc.dock === 'open-sea' && !CREWSHIP.doc.trip ? '<div>Take the wheel and set a course for Sabaody.</div>' : ''); return; } // a new journey is not sent anywhere: no lesson is forced on it (the list is in the Journal)
-    const open = QUESTS.filter((q) => !done.has(q.id)), told = (window.QUEST2 && QUEST2.line()) || (window.STORY && STORY.line()); $('#quest').innerHTML = `<h4>${esc(PLACE.name)} <small>${done.size}/${QUESTS.length}</small></h4>` + (GROVE.at ? `<p class="gr">Grove ${GROVE.at.n}${GROVE.at.name ? ' · ' + esc(GROVE.at.name) : ''}</p>` : '') + (player.mq.s === 1 ? trials().filter((t) => !t[1]).map((t) => `<div style="color:#ff93a4">${esc(t[0])}</div>`).join('') : player.mq.s > 1 && player.mq.s < 4 ? '<div style="color:#ff93a4">Go back to Old Morrow</div>' : '') + (player.nq.s === 1 ? STELES.filter((_, i) => !(player.nq.k & (1 << i))).map((q) => `<div style="color:#ffe9a8">Read ${q.name.toLowerCase()}</div>`).join('') || '<div style="color:#ffe9a8">Go back to Mama Dunbo</div>' : TRIAL.q === 'nika4' ? `<div style="color:#ffe9a8">${esc(LESSON() || '')}</div>` : player.nq.s > 1 && player.nq.s < 6 ? '<div style="color:#ffe9a8">Mama Dunbo is waiting</div>' : '') + (player.wq.s === 1 || (player.wq.s === 2 && TRIAL.loan) ? trialsW().filter((t) => !t[1]).map((t) => `<div style="color:#d898f0">${esc(t[0])}</div>`).join('') : player.wq.s > 1 && player.wq.s < 5 ? '<div style="color:#d898f0">Go back to Sister Wren</div>' : '') + (told ? `<div style="color:#f4cc64">${esc(told.title)}<br><span style="color:#f8ecd4">${esc(told.text)}</span></div>` : open.length ? `<div>${esc(open[0].text)}</div>` : '<div class="ok">You are ready for the Grand Line!</div>'); [...$('#quest').querySelectorAll(':scope > div')].slice(1).forEach((e) => e.remove()); } // one quest at a time: a trial under way comes first. The whole list is in the Quest Log
+  function renderQuest() { if (PC.voyage === 'new' && !WORLD.seen.has('dawn') && !(window.STORY && STORY.line()) && !(window.QUEST2 && QUEST2.line()) && player.mq.s === 0 && player.nq.s === 0 && player.wq.s === 0) { $('#quest').innerHTML = `<h4>${esc(PLACE.name)}</h4>` + (GROVE.at ? `<p class="gr">Grove ${GROVE.at.n}${GROVE.at.name ? ' · ' + esc(GROVE.at.name) : ''}</p>` : '') + (CREWSHIP.doc.dock === 'open-sea' && !CREWSHIP.doc.trip ? '<div>Take the wheel and set a course for Sabaody.</div>' : ''); return; } // a new journey is not sent anywhere: no lesson is forced on it
+    const told = (window.QUEST2 && QUEST2.line()) || (window.STORY && STORY.line()); $('#quest').innerHTML = `<h4>${esc(PLACE.name)}</h4>` + (GROVE.at ? `<p class="gr">Grove ${GROVE.at.n}${GROVE.at.name ? ' · ' + esc(GROVE.at.name) : ''}</p>` : '') + (player.mq.s === 1 ? trials().filter((t) => !t[1]).map((t) => `<div style="color:#ff93a4">${esc(t[0])}</div>`).join('') : player.mq.s > 1 && player.mq.s < 4 ? '<div style="color:#ff93a4">Go back to Old Morrow</div>' : '') + (player.nq.s === 1 ? STELES.filter((_, i) => !(player.nq.k & (1 << i))).map((q) => `<div style="color:#ffe9a8">Read ${q.name.toLowerCase()}</div>`).join('') || '<div style="color:#ffe9a8">Go back to Mama Dunbo</div>' : TRIAL.q === 'nika4' ? `<div style="color:#ffe9a8">${esc(LESSON() || '')}</div>` : player.nq.s > 1 && player.nq.s < 6 ? '<div style="color:#ffe9a8">Mama Dunbo is waiting</div>' : '') + (player.wq.s === 1 || (player.wq.s === 2 && TRIAL.loan) ? trialsW().filter((t) => !t[1]).map((t) => `<div style="color:#d898f0">${esc(t[0])}</div>`).join('') : player.wq.s > 1 && player.wq.s < 5 ? '<div style="color:#d898f0">Go back to Sister Wren</div>' : '') + (told ? `<div style="color:#f4cc64">${esc(told.title)}<br><span style="color:#f8ecd4">${esc(told.text)}</span></div>` : ''); [...$('#quest').querySelectorAll(':scope > div')].slice(1).forEach((e) => e.remove()); } // one quest at a time: a trial under way comes first. The story quests are in the Journal
   IN.onDevice(() => { renderPrompts(); if (menu.open) renderMenu(); });
 
   // =============== MENUS ===============
@@ -2876,9 +2858,11 @@
       case 'character': { const A = PC.attributes; return { title: esc(PC.name), html: `<div class="kv">${CC.ATTRS.map((a) => `<div><span>${a.name}</span><b>${A[a.id]}</b></div>`).join('')}<div><span>HP</span><b>${Math.ceil(p.hp)} / ${p.maxHp}</b></div><div><span>Stamina</span><b>${p.maxSt}</b></div><div><span>Attack (${esc(p.wb.w.name)})</span><b>${p.wb.atk}</b></div><div><span>Defense</span><b>${p.def}</b></div><div><span>Poise</span><b>${p.poise}</b></div><div><span>Stamina regen</span><b>${p.regen}/s</b></div><div><span>Fighting style</span><b>${esc(styleDef.name)}</b></div><div><span>Weapon skill</span><b>${esc(p.wb.skill.name)}</b></div><div><span>Equip load</span><b>${ST.load} / ${ST.maxLoad} (${ST.band.name})</b></div><div><span>${ITEMS.CURRENCY.name}</span><b>${inv.coins}</b></div><div><span>Race</span><b>${esc(byId(CC.RACES, PC.race).name)}</b></div><div><span>Haki</span><b>${hakiName()}</b></div><div><span>Bounty</span><b>${berry(p.bounty)}</b></div></div>${fruitSheet()}${raceSheet()}`, items: [MI('Back', () => closeMenu())], after: () => { const q = $('#mbody'); q.scrollTop = 0; requestAnimationFrame(() => (q.scrollTop = 0)); } }; }
       case 'map': { const G = (PLACE.groves || []).filter((g) => g.name); return { title: 'Map', html: screenTabs('map') + `<div class="index"><div class="sec">${esc(PLACE.name)}</div>${G.map((g) => `<div class="loc"><b>${g.n}</b>${esc(g.name)}</div>`).join('')}<div class="sec">Marks</div>${MAPUI.legend(mapMarks())}</div>` + '<div class="maps"><div class="view"><canvas id="mapc" width="180" height="120"></canvas><div class="zoom"><button type="button" class="btn" id="mapin">+</button><button type="button" class="btn" id="mapout">−</button></div></div>' + (SABAODY.SECTIONS[PLACE.id] || SABAODY.SHOPS.some((q) => q.id === PLACE.id) ? '<canvas id="chartc" width="560" height="580"></canvas>' : '') + '</div>' + `<div class="maphint">${IN.device === 'pad' ? 'LB / RB zoom · D-pad move' : 'Wheel or Q / E zoom · drag or arrows move'}</div>`, items: [MI('Back', () => closeMenu())], after: drawMap }; }
       case 'quests': {
-        const open = QUESTS.filter((q) => !done.has(q.id)), had = QUESTS.filter((q) => done.has(q.id)), L = [...open, ...had], q = L[menu.cur] || L[0], ok = q && done.has(q.id);
-        const row = (x) => MI(`<span>${esc(x.text)}<small>${done.has(x.id) ? 'Done' : 'Not done yet'}</small></span><i class="box${done.has(x.id) ? ' ok' : ''}"></i>`, () => renderMenu(), 'quest' + (done.has(x.id) ? ' done' : ''));
-        return { title: 'Journal', html: screenTabs('quests') + (QUEST2.journal() ? `<div class="entry">${QUEST2.journal()}</div>` : '') + (STORY.journal() ? `<div class="entry">${STORY.journal()}</div>` : '') + `<div class="entry"><h3>${esc(q ? q.text : '')}</h3><p class="state">${ok ? '✓ Done' : '◇ Not done yet'}</p><p>A list of things to try. Many of them are on Dawn Island, by boat from the Sabaody shore.</p><div class="sec">${had.length} | ${QUESTS.length} done</div></div>`, items: [...L.map(row), MI('Open the Explorer’s Journal <small>treasures, maps, papers, secrets</small>', () => { closeMenu(); SHIPUI.open('journal'); }), MI('Back', () => closeMenu())] };
+        // the story quests only. The one under way stands on top, the finished ones below it; the newest is first
+        const two = QUEST2.journal(), L = [...(two ? [{ id: 'q2', title: QUEST2_DATA.QUEST.title, html: two, done: QUEST2CORE.at(QUEST2.state) === 'done' }] : []), { id: 'q1', title: STORY_DATA.QUEST.title, html: STORY.journal(), done: STORY.state.s >= STORYCORE.N }].sort((a, b) => a.done - b.done), q = L[menu.cur] || L[0];
+        const status = (x) => (x.done ? 'Done' : x.html ? 'In progress' : 'Not started yet'), old = mbody.querySelector('.entry'), at = !menu.fresh && old && old.dataset.q === q.id ? old.scrollTop : 0;
+        const row = (x) => MI(`<span>${esc(x.title)}<small>${status(x)}</small></span><i class="box${x.done ? ' ok' : ''}"></i>`, () => renderMenu(), 'quest' + (x.done ? ' done' : ''));
+        return { title: 'Journal', html: screenTabs('quests') + `<div class="entry" data-q="${q.id}">${q.html || `<h3>${esc(q.title)}</h3><p class="state">◇ Not started yet</p>`}</div>`, after: () => { const d = mbody.querySelector('.entry'); d.scrollTop = at; d.onwheel = (e) => { d.scrollTop += e.deltaY; }; }, items: [...L.map(row), MI('Open the Explorer’s Journal <small>treasures, maps, papers, secrets</small>', () => { closeMenu(); SHIPUI.open('journal'); }), MI('Back', () => closeMenu())] }; // the wheel is taken by the game everywhere, so the page scrolls itself
       }
       case 'controls': {
         const tab = CTABS[menu.tab], d = menu.draft, items = [];
@@ -2986,6 +2970,7 @@
     const n = IN.nav();
     if ((menu.open === 'map' || menu.open === 'quests') && (IN.rawPressed('Tab') || IN.rawPressed('Pad8'))) { turnTo(SCREENS[(SCREENS.findIndex((t) => t[0] === menu.open) + 1) % SCREENS.length][0]); return; }
     if (menu.open === 'map') { if (n.tabL || n.tabR) MAPUI.zoom(n.tabR ? 1.35 : 1 / 1.35); if (n.left || n.right || n.up || n.down) { MAPUI.move(n.right - n.left, n.down - n.up); return; } }
+    if (menu.open === 'quests' && (n.tabL || n.tabR)) { const s = mbody.querySelector('.entry'); if (s) s.scrollTop += (n.tabR - n.tabL) * 160; }
     if (n.up || n.down) { menu.cur = (((menu.cur + n.down - n.up) % menu.count) + menu.count) % menu.count; renderMenu(); }
     if (menu.open === 'dev' && (n.tabL || n.tabR)) { TESTER.menu.turn(n.tabR - n.tabL); menu.cur = 0; renderMenu(); }
     else if (menu.open === 'dev' && (n.left || n.right)) { const it = menu.items[menu.cur]; if (it && it.adj) it.adj(n.right - n.left); }
@@ -3075,7 +3060,7 @@
     if (!inv.spend(cost, `level ${level}→${level + n}`)) return { ok: false, why: `Not enough ${ITEMS.CURRENCY.name}` };
     for (const a of PROG.ATTRS) prog.bought[a.id] += add[a.id];
     Object.assign(A0, PROG.attrsOf(CREATION, prog));
-    applyStats(); player.st = Math.min(player.maxSt, player.st + 999); rescale(); complete('levelup'); saveNow();
+    applyStats(); player.st = Math.min(player.maxSt, player.st + 999); rescale(); saveNow();
     return { ok: true, cost, levels: n, level: PROG.levelOf(prog) };
   }
   // ---- respec: hand out the bought points again. The level, the Berry and the points of creation stay as they are. Free while the game is being tested ----
@@ -3104,15 +3089,15 @@
     covered: (a, b, c, d) => { const L = Math.hypot(c - a, d - b) || 1; if (!PLACES.clear(PLACE, a, b, c, d)) return true; return obstacles.some((o) => { if (o.r < 11 || o.gone) return false; const u = ((o.x - a) * (c - a) + (o.y - b) * (d - b)) / L; return u > 12 && u < L - 4 && Math.abs((o.x - a) * (d - b) - (o.y - b) * (c - a)) / L < o.r * .9; }); },
     settle: (x, y, r) => PLACES.settle({ ...PLACE, obstacles }, x, y, r), move: (e, dx, dy) => collide(e, e.x + dx, e.y + dy), smash, mend, obstacle: (o) => obstacles.push(o), clearWreck: () => { for (let i = obstacles.length - 1; i >= 0; i--) if (obstacles[i].wreck) obstacles.splice(i, 1); },
     pull: () => { const p = player; pullIn(p); if (p.state !== 'dead') { p.state = 'move'; p.t = 0; p.move = null; } p.face = -Math.PI / 2; p.blocking = false; p.sprinting = false; p.buffer = null; },
-    flag: (id) => !!WORLD.flags[id], setFlag, reward: (mine) => { const pay = mine ? mine[2] : 0, again = !!WORLD.flags.admiral, R = ADMIRAL_DATA.CFG.reward, out = []; if (!again) { setFlag('admiral'); inv.earn(R.coins, 'boss:admiral'); for (const [id, n] of R.items) inv.add(id, n); complete('admiral'); out.push(`${R.coins.toLocaleString('en')} ${ITEMS.CURRENCY.name}`, ...R.items.map(([id, n]) => DB[id].name + (n > 1 ? ' ×' + n : ''))); } else toast('You have survived her again. No new treasure, but the Navy has counted every blow.'); if (pay) addBounty(pay); saveNow(); return out.join(' · '); }, // treasure: once for each pirate. Bounty: what this fight was worth to this pirate
+    flag: (id) => !!WORLD.flags[id], setFlag, reward: (mine) => { const pay = mine ? mine[2] : 0, again = !!WORLD.flags.admiral, R = ADMIRAL_DATA.CFG.reward, out = []; if (!again) { setFlag('admiral'); inv.earn(R.coins, 'boss:admiral'); for (const [id, n] of R.items) inv.add(id, n); out.push(`${R.coins.toLocaleString('en')} ${ITEMS.CURRENCY.name}`, ...R.items.map(([id, n]) => DB[id].name + (n > 1 ? ' ×' + n : ''))); } else toast('You have survived her again. No new treasure, but the Navy has counted every blow.'); if (pay) addBounty(pay); saveNow(); return out.join(' · '); }, // treasure: once for each pirate. Bounty: what this fight was worth to this pirate
     berry, view: () => ({ x: camX, y: camY, w: VW, h: VH }), skipKey: () => (IN.device === 'pad' ? 'A' : 'Enter or Space'), fallen: (x, y, l) => { const s = COMBAT.ENEMIES[l ? 'marine' : 'scamp'].sprite; drawChar(s, x, y, { dir: l ? 1 : 2, pose: 'hurt', t: 0 }, { rot: (l ? -1 : 1) * Math.PI / 2 }); }, ac: () => AC, on: () => soundOn, tone, noise };
-  Object.assign(LEND, { kill: (e) => killEnemy(e), say: (m) => tell(m), ask: (m) => askKeeper(m), showHurt, banner, place: () => PLACE, online: () => NET.online, done: complete, save: () => saveNow(), busy: () => !!menu.open || UI().isOpen, level: () => PROG.levelOf(prog) });
+  Object.assign(LEND, { kill: (e) => killEnemy(e), say: (m) => tell(m), ask: (m) => askKeeper(m), showHurt, banner, place: () => PLACE, online: () => NET.online, save: () => saveNow(), busy: () => !!menu.open || UI().isOpen, level: () => PROG.levelOf(prog) });
   FOEAI.init({ place: () => PLACE, obstacles: () => obstacles, enemies: () => enemies, crew: () => [[0, player], ...[...mates].filter(([, q]) => q.seen && !q.away)], blow, swingNow, braced, floater, tell: (m) => tell(m), trial: () => !!TRIAL.q, tone, noise, dust: (x, y) => STEAM.dust(x, y, 4, .6), telegraph: () => SFX.telegraph(), sore: MIND.sore });
   ROOM.init(LEND); SHAMBLES.init(LEND); ENFORCER.init(LEND); ENFORCER_VIEW.init(LEND); HAKUBA.init(LEND); HAKUBA_VIEW.init(LEND); ADMIRAL.init(LEND); ADMIRAL_VIEW.init(LEND); ADMIRAL_SOUND.init(LEND);
   // the ship of the crew asks these things of the game (ship.js)
   const flagsNow = () => Object.keys(WORLD.flags), wherePid = (pid) => { if (pid === CREWSHIP.me.pid) return TRAVEL.on ? null : PLACE.id; const q = [...crewmates.values()].find((v) => v.pid === pid); return q ? q.place : undefined; }; // undefined = not in the room now
   // what the treasures need from the game (treasure.js)
-  TREASURE.init({ inv, player, save: saveNow, toast, banner, herald: (t) => { banner(t, 'gold', 3400); }, notify: (d, n) => notify(`Obtained: ${esc(d.name)}${n > 1 ? ' ×' + n : ''}`, ITEMS.RARITY[d.rarity].color), place: () => PLACE.id, travelling: () => TRAVEL.on, flags: () => WORLD.flags, flagList: flagsNow, setFlag, done: complete, coinMul: () => ST.coinMul, sharp: () => bmax('gather'),
+  TREASURE.init({ inv, player, save: saveNow, toast, banner, herald: (t) => { banner(t, 'gold', 3400); }, notify: (d, n) => notify(`Obtained: ${esc(d.name)}${n > 1 ? ' ×' + n : ''}`, ITEMS.RARITY[d.rarity].color), place: () => PLACE.id, travelling: () => TRAVEL.on, flags: () => WORLD.flags, flagList: flagsNow, setFlag, coinMul: () => ST.coinMul, sharp: () => bmax('gather'),
     crew: () => [...crewmates.keys()], who: (id) => crewmates.get(id), raw: (id) => { const q = crewmates.get(id), r = q && q.raw; return r && r.pl === book.at(id) && Number.isFinite(+r.x) && Number.isFinite(+r.y) ? { place: r.pl, x: +r.x, y: +r.y } : null; }, hurry: () => { if (NET.isGuest && !TRAVEL.on) { const m = { k: 'p', ...packMe(performance.now()) }; if (ZONE.n > 1 && keeps()) m.e = enemies.map(packEnemy); NET.send(0, m); } },
     reach: () => { player.reachT = performance.now(); }, spark: (x, y) => spark(x, y, '#ffe08a', 10, 50), sound: (k, a) => TREASUREUI.play(k, a), worn: (k) => ST.wear[k] || 0 });
   VOYAGE.init(LEND); CREWSHIP.init({ inv, save: saveNow, toast, notify: (d, n) => notify(`Obtained: ${esc(d.name)}${n > 1 ? ' ×' + n : ''}`, ITEMS.RARITY[d.rarity].color), crew: () => [...crewmates.keys()], placeOf: (id) => book.at(id), places: () => (NET.online ? [0, ...crewmates.keys()].map((id) => book.at(id)) : [PLACE.id]), flags: flagsNow, pids: () => [CREWSHIP.me.pid, ...[...crewmates.values()].map((q) => q.pid).filter(Boolean)], who: (id) => crewmates.get(id) });
@@ -3121,9 +3106,9 @@
     crew: () => [{ id: 0, place: PLACE.id }, ...[...crewmates.keys()].map((id) => ({ id, place: book.at(id) }))] });
   QUEST2.init({ lend: LEND, enemies, spawn: spawnEnemy, keeps, floater, obstacles, player, IN, NET, owner: OWNER, name: PC.name, earn: (n) => { inv.earn(n, 'quest:story'); notify(`Obtained: ${n} ${ITEMS.CURRENCY.name}`, '#d2a94e'); saveNow(); }, give: (id, n = 1) => { if (inv.add(id, n)) notify(`Obtained: ${esc(DB[id].name)}${n > 1 ? ' ×' + n : ''}`, ITEMS.RARITY[DB[id].rarity].color); saveNow(); }, shake: (k) => { shake = Math.max(shake, k); }, toast, banner, tone, noise, props: () => props, place: () => PLACE.id, travelling: () => TRAVEL.on, travel: (to, at) => travel(to, at), renderQuest: () => renderQuest(), folk: (s, x, y, now) => { shadow({ x, y, z: 0 }); drawChar(s, x, y, { dir: 0, pose: 'idle', t: now / 1000 }); }, has: (id) => inv.items.some((x) => x.id === id), crew: () => [{ id: 0, place: PLACE.id }, ...[...crewmates.keys()].map((id) => ({ id, place: book.at(id) }))] });
   window.GAME = { openMenu: (id) => openMenu(id), notify: (d, n) => notify(`Obtained: ${esc(d.name)}${n > 1 ? ' ×' + n : ''}`, ITEMS.RARITY[d.rarity].color), screen: (x, y) => ({ x: clamp(x - camX, 20, VW - 20), y: clamp(y - camY, 20, VH - 20) }), danger: () => enemies.some((e) => e.alive && e.state !== 'idle' && Math.hypot(e.x - player.x, e.y - player.y) < 360), busy: () => !!(menu.open || UI().isOpen || TRAVEL.on), shake: (k) => { shake = Math.max(shake, k); }, flags: flagsNow, wherePid, placeName, tone, noise, props: () => props, painted: (id) => { const P = PLACES.get(id); if (P && !P.ground) paintPlace(P); return P; }, read: readBook, tellHere: (m) => tell(m), equipSlot, DEV: { spawn: spawnEnemy, enemies: () => enemies, clear: () => { for (const e of enemies) e.alive = false; enemies.length = 0; player.lock = null; }, smash, mend, refill: () => { const p = player; p.hp = p.maxHp; p.st = p.maxSt; p.poison = 0; p.exhausted = false; refillTonics(); if (p.state === 'dead') { p.state = 'move'; p.t = 0; } }, put: (b, x, y) => { b.x = x; b.y = y; b.vx = b.vy = 0; b.safe = null; if (b === player) snapCam(); } }, smash, inv, shop: shopNow, buy, NET, MARKET, get ONLINE() { return NET.online; }, get waiting() { return !!MARKET.wait; }, blip: (a, b = .1) => tone(a, b, 'triangle', .05), obstacles: () => obstacles, breaks: () => BREAKS, place: () => PLACE, travel: (to, at) => travel(to, at), setFlag, TRAVEL, CULL, WORLD, ITEMS, DB, PC, IN, player, get stats() { return ST; }, computeStats, weaponBuild, styleCompat, styleName: styleDef.name, equipSlot, useItem: useFromMenu, dropItem, itemIcon, toast, save: saveNow,
-    canUseNow, levelUp, respec, respecWhy, fruitPower, PROG, CREATION, get prog() { return prog; }, A: A0, level: () => PROG.levelOf(prog), haki: () => haki, hakiLearn, hakiReset, blip: (a, b = .1) => tone(a, b, 'triangle', .05), look: () => playerSprite, styleDef, styleGroup, origin: byId(CC.ORIGINS, PC.origin), done,
+    canUseNow, levelUp, respec, respecWhy, fruitPower, PROG, CREATION, get prog() { return prog; }, A: A0, level: () => PROG.levelOf(prog), haki: () => haki, hakiLearn, hakiReset, blip: (a, b = .1) => tone(a, b, 'triangle', .05), look: () => playerSprite, styleDef, styleGroup, origin: byId(CC.ORIGINS, PC.origin),
     live: () => ({ regen: Math.round(ST.regen * (player.stamBuff > 0 ? 1.5 : 1)), atk: Math.round(ST.mb.atk * (player.hone > 0 ? 1.1 : 1)), buffs: [player.stamBuff > 0 && 'Stamina Tonic: recovery +50%', player.hone > 0 && 'Honed edge: damage +10%', player.poison > 0 && 'Poisoned', player.poisonImm > 0 && 'Poison immunity'].filter(Boolean) }),
-    fruitName, hakiName, weaponMastery: famList, bounty: () => player.bounty, quick: () => player.quick, setQuick: (i) => { player.quick = i; renderEquip(); save(); }, complete };
+    fruitName, hakiName, weaponMastery: famList, bounty: () => player.bounty, quick: () => player.quick, setQuick: (i) => { player.quick = i; renderEquip(); save(); } };
   // what the Developer Testing Mode (devmode.js) needs from the game. It exists only in a developer session, which has its own save and no online play (dev-gate.js)
   if (window.MDSGATE && window.MDSGATE.isolated) window.GAME.TEST = {
     hooks: TESTER, openMenu, closeMenu, renderMenu, menu, keyOf, save: saveNow, enemies: () => enemies, inv,
@@ -3162,7 +3147,7 @@
   // the journey begins: everybody stands aboard the ship of the crew, each on their own spot. A new journey finds her out on the open sea
   function setOut() {
     if (!NET.isGuest && fresh && !embarked) CREWSHIP.adrift();
-    embarked = 1; if (fresh) done.add('board'); // being aboard from the first moment is not something this pirate did
+    embarked = 1;
     TRAVEL.on = false; if (LOAD.on) { LOAD.on = 0; $('#load').className = ''; }
     STAND = NET.online ? [...crewmates.keys()].map(wire).filter((i) => i < NET.id).length % 5 : 0; setPlace(SHIPDECK.ID, null); STAND = null; player.invuln = 1; saveNow();
     banner(CREWSHIP.doc.name, 'gold', 2400); toast(CREWSHIP.doc.dock === 'open-sea' ? 'Your crew is aboard. The wheel sets the course: Sabaody is waiting.' : `Your crew is aboard. ${IN.device === 'pad' ? 'Menu' : 'Esc'} opens the menu.`);
@@ -3187,5 +3172,5 @@
   }
   requestAnimationFrame(frame);
   setTimeout(() => { try { indexedDB.deleteDatabase('mare-figures'); } catch (e) {} }, 5000); // the pictures of the forms that the game used to keep in the browser: nobody reads them any more
-  window.__game = { crewmates, book, ZONE, keeps, mates, spawnPoint, killEnemy, addBounty, eatFruit, player, enemies, dummy, CFG, INPUT: IN, menu, openMenu, spawnBrute, spawnAll, hitPlayer, done, equip, targets, inv, pickups, get ST() { return ST; }, takePickup, interact };
+  window.__game = { crewmates, book, ZONE, keeps, mates, spawnPoint, killEnemy, addBounty, eatFruit, player, enemies, dummy, CFG, INPUT: IN, menu, openMenu, spawnBrute, spawnAll, hitPlayer, equip, targets, inv, pickups, get ST() { return ST; }, takePickup, interact };
 }
