@@ -2828,8 +2828,8 @@
   function renderEquip() {
     const w = player.wb.w, ws = $('#wslot'); ws.innerHTML = ''; ws.style.setProperty('--rc', ITEMS.RARITY[w.rarity].color); ws.appendChild(ITEMS.picture(w) || PX.weaponIcon(player.wb.kind, 3, null, /^katana[23]/.test(player.wb.kind) || w.id === 'unarmed' ? null : w.id));
     const off = inv.def(inv.get(inv.equip.off)); if (off && !/^katana[23]/.test(player.wb.kind)) { const oc = PX.weaponIcon(off.kind, 1, null, off.id); oc.className = 'pxi offw'; ws.appendChild(oc); }
-    const fs = $('#fslot'); [...fs.querySelectorAll('canvas')].forEach((c) => c.remove());
-    const qd = inv.def(inv.get(inv.equip['q' + (player.quick + 1)])); if (qd) { const c = itemIcon(qd, 54).cloneNode(); c.getContext('2d').drawImage(itemIcon(qd, 54), 0, 0); c.style.width = c.style.height = '54px'; fs.prepend(c); }
+    const fs = $('#fslot'); [...fs.querySelectorAll('canvas, img')].forEach((c) => c.remove());
+    const qd = inv.def(inv.get(inv.equip['q' + (player.quick + 1)])); if (qd) { let c = ITEMS.picture(qd); if (!c) { c = itemIcon(qd, 54).cloneNode(); c.getContext('2d').drawImage(itemIcon(qd, 54), 0, 0); c.style.width = c.style.height = '54px'; } fs.prepend(c); }
     $('#qdots').innerHTML = [0, 1, 2, 3].map((i) => `<i class="${i === player.quick ? 'on' : ''} ${inv.equip['q' + (i + 1)] ? 'full' : ''}"></i>`).join('');
     $('#winfo').innerHTML = `<b style="color:${ITEMS.RARITY[w.rarity].color === '#b8b0a0' ? 'var(--parch)' : ITEMS.RARITY[w.rarity].color}">${esc(w.name)}</b><span><b class="stl">${esc(styleDef.name)}</b>${(styleDef.blades || 1) > 1 ? ` · ${{ katana: 1, katana2: 2, katana3: 3 }[player.wb.kind] || 0} of ${styleDef.blades} swords` : ''} · ATK ${player.wb.atk}${FAM() && famXp(famId()) ? ` · Mastery ${famRank()}` : ''}${player.wb.compat ? '' : ' · <em style="color:var(--bad)">unsuited</em>'}</span><span> · ${qd ? esc(qd.name) : 'Quick slot ' + (player.quick + 1) + ' empty'} · Load <em style="color:${ST.band.color};font-style:normal">${ST.band.name}</em></span>`;
   }
