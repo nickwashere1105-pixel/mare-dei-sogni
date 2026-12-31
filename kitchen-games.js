@@ -16,7 +16,6 @@
   const S = { r: null, D: null, role: 'cook', stage: 0, mode: 'intro', t: 0, last: 0, scores: [], g: null, held: new Set(), mouse: { x: W / 2, y: H / 2, down: false }, pressed: [], started: false, quit: 0, result: null, cv: null, padWas: {} };
   const sfx = (f, d = .05) => SHIPUI.blip(f, d), play = (n) => { if (window.SHIPFX) SHIPFX.play(n); };
   const images = new Map(), art = (d) => { const k = d.art || d.id; if (!images.has(k)) images.set(k, ITEMS.picture(d)); const im = images.get(k); return im && im.complete && im.naturalWidth ? im : null; };
-  const icon = (id) => { const d = ITEMS.DB[id]; return d ? GAME.itemIcon(d, 36) : null; };
 
   // ================= input: the keys, the mouse and the controller, read here because online the game keeps its own input quiet while a window is open =================
   const on = () => SHIPUI.isOpen && SHIPUI.state.page === 'minigame';
@@ -45,34 +44,26 @@
     for (const [cx, cy, sx, sy] of [[x, y, 1, 1], [x + w, y, -1, 1], [x, y + h, 1, -1], [x + w, y + h, -1, -1]]) { g.fillRect(min(cx, cx + sx * 14), min(cy, cy + sy * 3), 14, 3); g.fillRect(min(cx, cx + sx * 3), min(cy, cy + sy * 14), 3, 14); }
   }
   const R = (g, x, y, w, h, c) => { g.fillStyle = c; g.fillRect(round(x), round(y), round(w), round(h)); };
-  const oval = (g, x, y, rx, ry, c) => { g.fillStyle = c; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, PI * 2); g.fill(); };
-  const pix = (g, c, x, y, s, a = 0) => { if (!c) return; g.save(); g.imageSmoothingEnabled = false; g.translate(x, y); g.rotate(a); g.drawImage(c, -s / 2, -s / 2, s, s); g.restore(); };
-  const sparks = []; const burst = (x, y, col, n = 14, v = 260) => { for (let i = 0; i < n; i++) { const a = rnd(0, PI * 2), s = rnd(.3, 1) * v; sparks.push({ x, y, vx: cos(a) * s, vy: sin(a) * s - 80, t: rnd(.3, .6), col }); } };
+  const FX = KITCHENART.fx, scene = (id, g, q, now, dt) => { KITCHENART.scenes[id](q, now, dt, S); KITCHENART.show(g, dt); };
   let flash = null; const say = (s, col, x = W / 2, y = 150) => { flash = { s, col, x, y, t: .8 }; };
   const rate = (v) => (v >= .95 ? ['Perfect!', '#f4cc64'] : v >= .7 ? ['Great', '#9ada70'] : v >= .4 ? ['Fine', '#d6d4e6'] : ['Missed', '#ff7088']);
-  const wood = (g, x, y, w, h) => { R(g, x, y, w, h, '#7a4e2e'); R(g, x, y, w, 8, '#a8704a'); R(g, x, y + h - 10, w, 10, '#4a2c1c'); for (let i = 1; i < 5; i++) R(g, x, y + i * h / 5, w, 2, '#5f3b23'); for (let i = 0; i < 9; i++) R(g, x + 60 + i * 117 % w, y + (i * 53 % (h - 30)) + 12, 34, 2, '#8f5e3a'); };
 
   // ================= the cook =================
   const G = {
     chop: {
       start() { const ids = Object.keys(S.r.cost), L = []; let t = 1.2; for (let i = 0; i < 12; i++) { L.push({ id: ids[i % ids.length], at: t, v: rnd(330, 430), s: null, cut: 0 }); t += rnd(.55, .95); } return { L, chop: 0, KX: 330, t: 0 }; },
       step(q, dt) {
-        q.t += dt; q.chop = max(0, q.chop - dt * 6); for (const e of q.L) { e.x = q.KX + (e.at - q.t) * e.v + 0; if (e.s != null) e.cut += dt; if (e.s == null && e.x < q.KX - 75) { e.s = 0; say('Missed', '#ff7088', q.KX, 470); sfx(180, .08); } }
+        q.t += dt; q.chop = max(0, q.chop - dt * 6); for (const e of q.L) { e.x = q.KX + (e.at - q.t) * e.v + 0; if (e.s != null) e.cut += dt; if (e.s == null && e.x < q.KX - 75) { e.s = 0; q.combo = 0; say('Missed', '#ff7088', q.KX, 470); sfx(180, .08); } }
         if (hit()) {
-          q.chop = 1; let best = null; for (const e of q.L) if (e.s == null && abs(e.x - q.KX) < 75 && (!best || abs(e.x - q.KX) < abs(best.x - q.KX))) best = e;
-          if (best) { best.s = clamp(1 - (abs(best.x - q.KX) - 14) / 52, 0, 1); best.cut = .001; const [w, c] = rate(best.s); say(w, c, q.KX, 470); sfx(360 + best.s * 500, .05); burst(q.KX, 320, c, 10); }
-          else { q.waste = (q.waste || 0) + 1; say('Too early', '#ff7088', q.KX, 470); sfx(150, .06); }
+          q.chop = 1; FX.shake(2); let best = null; for (const e of q.L) if (e.s == null && abs(e.x - q.KX) < 75 && (!best || abs(e.x - q.KX) < abs(best.x - q.KX))) best = e;
+          if (best) { best.s = clamp(1 - (abs(best.x - q.KX) - 14) / 52, 0, 1); best.cut = .001; const [w, c] = rate(best.s); say(w, c, q.KX, 470); sfx(360 + best.s * 500, .05); q.combo = best.s >= .7 ? (q.combo || 0) + 1 : 0; FX.chips(q.KX / 3, 108, KITCHENART.COLOR[best.id], 18); if (best.s >= .95) { FX.stars(q.KX / 3, 100, '#ffe468', 12, 120); FX.shake(4); } else if (q.combo) FX.stars(q.KX / 3, 100, '#ffffff', 6, 70); }
+          else { q.waste = (q.waste || 0) + 1; q.combo = 0; say('Too early', '#ff7088', q.KX, 470); sfx(150, .06); }
         }
         if (q.L.every((e) => e.s != null) && q.t > q.L[q.L.length - 1].at + .7) return clamp(q.L.reduce((a, e) => a + e.s, 0) / q.L.length - (q.waste || 0) * .05, 0, 1);
         return null;
       },
-      draw(g, q) {
-        wood(g, 40, 230, W - 80, 180); R(g, q.KX - 38, 232, 76, 176, 'rgba(244,204,100,.16)'); R(g, q.KX - 13, 232, 26, 176, 'rgba(244,204,100,.3)');
-        for (const e of q.L) { if (e.x > W - 60 || e.x < 40) continue; const c = icon(e.id); if (e.s != null && e.s > 0) { const k = min(1, e.cut * 5); pix(g, c, e.x - 14 * k, 320 + 8 * k, 66, -.4 * k); pix(g, c, e.x + 14 * k, 320 + 8 * k, 66, .4 * k); R(g, e.x - 2, 292, 4, 62, '#4a2c1c'); } else { oval(g, e.x, 356, 34, 9, 'rgba(0,0,0,.3)'); pix(g, c, e.x, 320, 72); } }
-        const y = 96 + q.chop * 150; // the knife
-        R(g, q.KX - 7, y - 40, 14, 62, '#3a241c'); R(g, q.KX - 7, y - 40, 5, 62, '#6a4430'); for (const k of [-28, -8, 12]) R(g, q.KX - 2, y + k, 4, 4, '#d8b04a');
-        g.fillStyle = '#c8d4e4'; g.beginPath(); g.moveTo(q.KX - 14, y + 22); g.lineTo(q.KX + 12, y + 22); g.lineTo(q.KX + 12, y + 108); g.lineTo(q.KX - 2, y + 122); g.lineTo(q.KX - 14, y + 100); g.fill(); R(g, q.KX - 14, y + 22, 6, 84, '#eef4ff'); R(g, q.KX + 6, y + 22, 6, 86, '#7a88a0');
-        text(g, `${q.L.filter((e) => e.s != null).length} of ${q.L.length}`, W - 80, 195, 30, '#bbb8cc', 'right');
+      draw(g, q, now, dt) {
+        scene('chop', g, q, now, dt); text(g, `${q.L.filter((e) => e.s != null).length} of ${q.L.length}`, W - 56, 158, 32, '#fff4d8', 'right'); if (q.combo > 1) text(g, `Combo ×${q.combo}`, 150, 176, 44 + min(16, q.combo * 2), q.combo > 5 ? '#ff8a40' : '#ffd860');
       },
     },
     fire: {
@@ -81,19 +72,11 @@
         q.t += dt; q.v += ((holding() ? 62 : -48) - q.v) * min(1, dt * 4.5); q.heat = clamp(q.heat + q.v * dt, 0, 100); if (q.heat <= 0 || q.heat >= 100) q.v = 0;
         if (q.t < 0) return null; q.next -= dt; if (q.next <= 0) { q.next = rnd(2.2, 3.4); q.goal = q.goal > 50 ? rnd(24, 46) : rnd(56, 80); }
         q.band += clamp(q.goal - q.band, -17 * dt, 17 * dt); const d = abs(q.heat - q.band); q.good = d <= 10; q.inside += dt * (d <= 10 ? 1 : d <= 16 ? .45 : 0);
-        if (Math.random() < dt * (q.heat / 14)) sparks.push({ x: rnd(330, 610), y: 320, vx: rnd(-20, 20), vy: rnd(-140, -60), t: rnd(.3, .7), col: q.heat > q.band + 16 ? '#5a5668' : '#eef4ff' });
         return q.t >= q.dur ? clamp(q.inside / q.dur / .82, 0, 1) : null;
       },
-      draw(g, q, now) {
-        R(g, 160, 470, 640, 50, '#23222e'); R(g, 160, 470, 640, 6, '#6a6880'); // the stove
-        const F = 14 + q.heat * 1.15; for (let i = 0; i < 17; i++) { const x = 300 + i * 22, h = F * (.6 + .4 * abs(sin(now / 90 + i * 2.3))); for (const [k, c] of [[1, '#c8362c'], [.68, '#f08a30'], [.4, '#ffd866']]) { g.fillStyle = c; g.beginPath(); g.moveTo(x - 13 * k, 470); g.quadraticCurveTo(x - 13 * k, 470 - h * k * .5, x + sin(now / 130 + i) * 6, 470 - h * k); g.quadraticCurveTo(x + 13 * k, 470 - h * k * .5, x + 13 * k, 470); g.fill(); } }
-        oval(g, 468, 362, 196, 46, '#0d0c12'); oval(g, 468, 352, 190, 42, '#3a3a48'); oval(g, 468, 350, 168, 33, '#1c1b24'); R(g, 650, 340, 190, 22, '#2a2a36'); R(g, 650, 340, 190, 6, '#6a6880'); R(g, 760, 338, 90, 26, '#6a3e2a'); R(g, 760, 338, 90, 7, '#a8683c');
-        Object.keys(S.r.cost).forEach((id, i, L) => pix(g, icon(id), 372 + i * (200 / max(1, L.length - 1)), 340 + sin(now / 120 + i * 1.7) * q.heat / 14, 52, sin(now / 300 + i) * .3));
-        // the gauge
-        frame(g, 900, 90, 74, 430); const Y = (v) => 512 - v * 4.14; R(g, 912, Y(q.band + 16), 50, Y(q.band - 16) - Y(q.band + 16), 'rgba(154,218,112,.18)'); R(g, 912, Y(q.band + 10), 50, Y(q.band - 10) - Y(q.band + 10), 'rgba(154,218,112,.55)');
-        R(g, 912, Y(q.heat), 50, 512 - Y(q.heat), q.good ? '#f4cc64' : q.heat > q.band ? '#ff5a4a' : '#5a9ae0'); R(g, 894, Y(q.heat) - 3, 86, 6, '#ffffff');
-        text(g, 'Heat', 937, 72, 28, '#bbb8cc'); text(g, q.t < 0 ? 'Get ready…' : q.good ? 'Sizzling nicely' : q.heat > q.band ? 'Too hot!' : 'Too cold', 468, 120, 46, q.t < 0 ? '#d6d4e6' : q.good ? '#9ada70' : q.heat > q.band ? '#ff7088' : '#8ac0ff');
-        R(g, 208, 160, 520, 12, '#23222e'); R(g, 208, 160, 520 * clamp(q.t / q.dur, 0, 1), 12, '#e8a040');
+      draw(g, q, now, dt) {
+        q.ids = Object.keys(S.r.cost); scene('fire', g, q, now, dt); text(g, 'Heat', 937, 66, 30, '#fff4d8'); R(g, 260, 74, 416, 60, 'rgba(16,8,22,.82)'); text(g, q.t < 0 ? 'Get ready…' : q.good ? 'Sizzling nicely' : q.heat > q.band ? 'Too hot!' : 'Too cold', 468, 104, 52, q.t < 0 ? '#fff4d8' : q.good ? '#b8ff80' : q.heat > q.band ? '#ff7088' : '#a0d0ff');
+        R(g, 208, 146, 520, 14, '#20101a'); R(g, 211, 149, 514 * clamp(q.t / q.dur, 0, 1), 8, '#ffb040');
       },
     },
     toss: {
@@ -102,15 +85,10 @@
         const p = pad(), k = (S.held.has('KeyD') || S.held.has('ArrowRight') ? 1 : 0) - (S.held.has('KeyA') || S.held.has('ArrowLeft') ? 1 : 0) || (abs(p.ax) > .25 ? p.ax : p.x);
         if (k) { q.px += k * 620 * dt; S.mouse.moved = false; } else if (S.mouse.moved) q.px += clamp(S.mouse.x - q.px, -700 * dt, 700 * dt); q.px = clamp(q.px, 150, W - 150);
         if (!q.food) { q.wait -= dt; if (q.wait <= 0 && q.n < 5) { let x1; do x1 = rnd(170, W - 170); while (abs(x1 - q.px) < 170); q.food = { x0: q.px, x1, t: 0, dur: 1.45 - q.n * .09, id: Object.keys(S.r.cost)[q.n % Object.keys(S.r.cost).length] }; q.n++; sfx(520, .06); } }
-        else { const f = q.food; f.t += dt / f.dur; f.x = lerp(f.x0, f.x1, min(1, f.t)); f.y = 440 - sin(PI * min(1, f.t)) * 330; if (f.t >= 1) { const d = abs(f.x1 - q.px), s = d > 105 ? 0 : clamp(1 - (d - 22) / 110, 0, 1); q.L.push(s); const [w, c] = rate(s); say(w, c, f.x1, 350); if (s) { burst(f.x1, 440, c); sfx(300 + s * 400, .06); } else { burst(f.x1, 500, '#8a5a3a', 20, 180); sfx(140, .12); } q.food = null; q.wait = .55; } }
+        else { const f = q.food; f.t += dt / f.dur; f.x = lerp(f.x0, f.x1, min(1, f.t)); f.y = 440 - sin(PI * min(1, f.t)) * 330; if (f.t >= 1) { const d = abs(f.x1 - q.px), s = d > 105 ? 0 : clamp(1 - (d - 22) / 110, 0, 1); q.L.push(s); const [w, c] = rate(s); say(w, c, f.x1, 350); if (s) { FX.chips(f.x1 / 3, 146, KITCHENART.COLOR[f.id], 12); FX.stars(f.x1 / 3, 142, c, s >= .95 ? 14 : 8, s >= .95 ? 130 : 80); FX.steam(f.x1 / 3, 140, '#e8f0f8', 4); FX.shake(s >= .95 ? 4 : 2); sfx(300 + s * 400, .06); } else { FX.splash(f.x1 / 3, 166, KITCHENART.COLOR[f.id], 26); FX.shake(5); sfx(140, .12); } q.food = null; q.wait = .55; } }
         return q.L.length >= 5 && !q.food && q.wait < 0 ? q.L.reduce((a, b) => a + b, 0) / 5 : null;
       },
-      draw(g, q) {
-        R(g, 40, 510, W - 80, 8, '#4c4a63'); const f = q.food;
-        if (f) { oval(g, f.x1, 508, 40, 9, 'rgba(244,204,100,.35)'); oval(g, f.x1, 508, 16, 4, '#f4cc64'); pix(g, icon(f.id), f.x, f.y, 84, f.t * 9); }
-        oval(g, q.px, 458, 112, 24, '#0d0c12'); oval(g, q.px, 450, 108, 22, '#4a4a5a'); oval(g, q.px, 448, 92, 15, '#1c1b24'); R(g, q.px + 100, 444, 74, 13, '#6a3e2a'); R(g, q.px + 100, 444, 74, 4, '#a8683c'); if (!f && q.n < 5) Object.keys(S.r.cost).slice(0, 3).forEach((id, i) => pix(g, icon(id), q.px - 36 + i * 36, 436, 44));
-        for (let i = 0; i < 5; i++) { const s = q.L[i]; R(g, 850 + i * 34, 100, 24, 24, s == null ? '#23222e' : rate(s)[1]); g.strokeStyle = '#6a6880'; g.strokeRect(850 + i * 34, 100, 24, 24); }
-      },
+      draw(g, q, now, dt) { q.ids = Object.keys(S.r.cost); scene('toss', g, q, now, dt); },
     },
     // ================= the doctor =================
     order: {
@@ -126,19 +104,13 @@
         if (tapped('KeyA', 'ArrowLeft', 'PadL')) q.cur = (q.cur + 4) % 5; if (tapped('KeyD', 'ArrowRight', 'PadR')) q.cur = (q.cur + 1) % 5; if (tapped('Space', 'Enter', 'KeyE', 'PadA')) pick = q.cur;
         const over = [0, 1, 2, 3, 4].find((i) => abs(S.mouse.x - this.X(i)) < 76 && abs(S.mouse.y - 300) < 110); if (over != null && S.mouse.moved) q.cur = over; if (tapped('Click') && over != null) pick = over;
         if (q.idle > 7) { q.idle = 0; q.L.push(false); say('Too slow', '#ff7088', W / 2, 184); sfx(130, .2); if (q.L.length === q.seq.length) q.end = .9; }
-        if (pick >= 0) { q.idle = 0; const good = pick === q.seq[q.L.length]; q.L.push(good); q.lit = pick; q.litT = .3; q.cur = pick; if (good) { sfx(330 + pick * 90, .12); burst(this.X(pick), 200, '#9ada70', 10, 180); say('Right', '#9ada70', this.X(pick), 184); } else { sfx(130, .2); say('Wrong jar', '#ff7088', this.X(pick), 184); } if (q.L.length === q.seq.length) q.end = .9; }
+        if (pick >= 0) { q.idle = 0; const good = pick === q.seq[q.L.length]; q.L.push(good); q.lit = pick; q.litT = .3; q.cur = pick; if (good) { sfx(330 + pick * 90, .12); FX.magic(this.X(pick) / 3, 82, KITCHENART.COLOR[q.jars[pick]], 26); say('Right', '#9ada70', this.X(pick), 184); } else { FX.shake(5); FX.steam(this.X(pick) / 3, 72, '#5a4860', 8); sfx(130, .2); say('Wrong jar', '#ff7088', this.X(pick), 184); } if (q.L.length === q.seq.length) q.end = .9; }
         return null;
       },
-      draw(g, q) {
-        const listening = q.t >= q.seq.length * .72 + .2; wood(g, 30, 410, W - 60, 90);
-        text(g, listening ? 'Now you: add them in the same order' : 'Watch the order…', W / 2, 76, 40, listening ? '#f4cc64' : '#d6d4e6');
-        q.jars.forEach((id, i) => {
-          const x = this.X(i), lit = q.lit === i && q.litT > 0, lift = lit ? 18 : 0; if (lit) { oval(g, x, 300, 110, 130, 'rgba(244,204,100,.18)'); oval(g, x, 300, 78, 96, 'rgba(244,204,100,.22)'); }
-          oval(g, x, 410, 70, 12, 'rgba(0,0,0,.35)'); R(g, x - 40, 200 - lift, 80, 28, '#a8704a'); R(g, x - 40, 200 - lift, 80, 7, '#d89a64');
-          g.fillStyle = lit ? 'rgba(255,244,200,.4)' : 'rgba(190,234,244,.18)'; g.beginPath(); g.roundRect(x - 66, 226 - lift, 132, 182, 22); g.fill(); g.strokeStyle = lit ? '#f4cc64' : '#7ab0c8'; g.lineWidth = 3; g.stroke(); R(g, x - 52, 242 - lift, 9, 130, 'rgba(255,255,255,.3)');
-          pix(g, icon(id), x, 330 - lift, 92); ITEMS.DB[id].name.split(' ').forEach((w, k) => text(g, w, x, 438 + k * 26, 28)); if (listening) { text(g, String(i + 1), x, 524, 30, '#bbb8cc'); if (q.cur === i) frame(g, x - 80, 188, 160, 230, 'rgba(0,0,0,0)', '#f4cc64', '#f4cc64'); }
-        });
-        for (let i = 0; i < q.seq.length; i++) { R(g, W / 2 - 111 + i * 39, 118, 28, 28, q.L[i] == null ? '#23222e' : q.L[i] ? '#9ada70' : '#ff7088'); g.strokeStyle = '#6a6880'; g.lineWidth = 2; g.strokeRect(W / 2 - 111 + i * 39, 118, 28, 28); }
+      draw(g, q, now, dt) {
+        const listening = q.t >= q.seq.length * .72 + .2; q.X = this.X; scene('order', g, q, now, dt);
+        text(g, listening ? 'Now you: add them in the same order' : 'Watch the order…', W / 2, 82, 44, listening ? '#ffd860' : '#eeeaff');
+        R(g, 24, 434, W - 48, listening ? 122 : 68, 'rgba(16,8,22,.72)'); q.jars.forEach((id, i) => { const x = this.X(i); ITEMS.DB[id].name.split(' ').forEach((w, k) => text(g, w, x, 456 + k * 27, 30)); if (listening) text(g, String(i + 1), x, 536, 32, '#c8b8f0'); });
       },
     },
     pour: {
@@ -150,18 +122,11 @@
         if (q.state === 'ready') { q.idle = (q.idle || 0) + dt; if (down) q.state = 'pour'; else if (q.idle > 8) { q.L.push(0); say('Too slow', '#ff7088'); q.state = 'next'; q.done = 1.1; } }
         if (q.state === 'pour') { if (down) { q.flow = min(.42, q.flow + dt * .5); if (floor(q.fill * 30) !== floor((q.fill + q.flow * dt) * 30)) sfx(300 + q.fill * 600, .02); } else q.state = 'drip'; }
         if (q.state === 'drip') q.flow = max(0, q.flow - dt * 2.4);
-        if (q.state === 'pour' || q.state === 'drip') { q.fill = min(1, q.fill + q.flow * dt); if (q.fill >= 1 || (q.state === 'drip' && q.flow <= 0)) { const e = abs(q.fill - q.lines[q.i]), s = clamp(1 - (e - .015) / .13, 0, 1); q.L.push(s); const [w, c] = rate(s); say(q.fill >= 1 ? 'Spilled!' : w, c, W / 2, 110); sfx(s > .6 ? 880 : 180, .12); q.state = 'next'; q.done = 1.1; q.flow = 0; } }
+        if (q.state === 'pour' || q.state === 'drip') { q.fill = min(1, q.fill + q.flow * dt); if (q.fill >= 1 || (q.state === 'drip' && q.flow <= 0)) { const e = abs(q.fill - q.lines[q.i]), s = clamp(1 - (e - .015) / .13, 0, 1); q.L.push(s); const [w, c] = rate(s); say(q.fill >= 1 ? 'Spilled!' : w, c, W / 2, 110); if (s >= .7) FX.magic(W / 6, (480 - q.fill * 270) / 3, S.D.liquid, s >= .95 ? 40 : 20); else { FX.splash(W / 6, (480 - q.fill * 270) / 3, S.D.liquid, 24); FX.shake(q.fill >= 1 ? 5 : 2); } sfx(s > .6 ? 880 : 180, .12); q.state = 'next'; q.done = 1.1; q.flow = 0; } }
         return null;
       },
-      draw(g, q, now) {
-        const P = S.D, x = W / 2, top = 210, h = 270, Y = (v) => top + h - v * h; wood(g, 30, 490, W - 60, 50);
-        // the bottle that pours
-        const tip = q.state === 'pour' ? 1 : 0; g.save(); g.translate(x - 82, 140); g.rotate(tip * 1.9 + (1 - tip) * .25); R(g, -30, -52, 60, 92, P.liquid); R(g, -30, -52, 60, 20, 'rgba(255,255,255,.18)'); R(g, -14, -84, 28, 34, 'rgba(190,234,244,.5)'); R(g, -17, -96, 34, 14, tip ? 'rgba(0,0,0,0)' : '#a8704a'); g.strokeStyle = '#bfeaf4'; g.lineWidth = 3; g.strokeRect(-30, -52, 60, 92); R(g, -22, -40, 7, 68, 'rgba(255,255,255,.35)'); g.restore();
-        if (q.flow > 0) { const w = 3 + q.flow * 18; R(g, x - w / 2, 160, w, Y(q.fill) - 160, P.liquid); R(g, x - w / 2, 160, w / 3, Y(q.fill) - 160, 'rgba(255,255,255,.35)'); for (let i = 0; i < 3; i++) R(g, x + rnd(-22, 22), Y(q.fill) - rnd(0, 18), 5, 5, P.liquid); }
-        R(g, x - 70, Y(q.fill), 140, q.fill * h, P.liquid); if (q.fill > 0) { R(g, x - 70, Y(q.fill), 140, 6, 'rgba(255,255,255,.45)'); for (let i = 0; i < 9; i++) { const k = (now / 900 + i * .37) % 1; if (k < q.fill * 1.6) oval(g, x - 55 + i * 53 % 110, top + h - k * q.fill * h, 3 + i % 3, 3 + i % 3, 'rgba(255,255,255,.3)'); } }
-        g.strokeStyle = '#bfeaf4'; g.lineWidth = 5; g.beginPath(); g.moveTo(x - 73, top - 14); g.lineTo(x - 73, top + h + 3); g.lineTo(x + 73, top + h + 3); g.lineTo(x + 73, top - 14); g.stroke(); R(g, x - 60, top + 10, 9, h - 40, 'rgba(255,255,255,.22)'); for (let i = 1; i < 10; i++) R(g, x + 46, Y(i / 10), 24, 2, 'rgba(255,255,255,.35)');
-        const L = Y(q.lines[q.i]); R(g, x - 96, L - 2, 192, 4, '#f4cc64'); g.fillStyle = '#f4cc64'; g.beginPath(); g.moveTo(x + 96, L); g.lineTo(x + 116, L - 11); g.lineTo(x + 116, L + 11); g.fill();
-        text(g, `Vial ${q.i + 1} of 3`, 150, 120, 40); for (let i = 0; i < 3; i++) R(g, 92 + i * 44, 152, 30, 30, q.L[i] == null ? '#23222e' : rate(q.L[i])[1]); if (q.state === 'ready') text(g, 'Hold to pour', x + 230, L, 34, '#bbb8cc');
+      draw(g, q, now, dt) {
+        scene('pour', g, q, now, dt); text(g, `Vial ${q.i + 1} of 3`, 150, 108, 44); if (q.state === 'ready') text(g, 'Hold to pour', 800, 480 - q.lines[q.i] * 270, 36, '#ffd860');
       },
     },
     stir: {
@@ -177,20 +142,13 @@
         q.speed += (turned / max(dt, .001) - q.speed) * min(1, dt * 2.2);
         const half = q.t > q.dur / 2; q.lo = half ? .9 : .5; q.hi = half ? 1.45 : 1; q.label = q.t < 0 ? 'Get ready…' : half && q.t < q.dur / 2 + 1.6 ? 'It thickens: stir faster!' : null;
         if (q.t < 0) return null; const good = q.speed >= q.lo && q.speed <= q.hi; q.good = good; q.inside += dt * (good ? 1 : q.speed >= q.lo - .2 && q.speed <= q.hi + .25 ? .4 : 0);
-        if (q.speed > q.hi + .25 && Math.random() < dt * 22) burst(W / 2 + rnd(-160, 160), 320, S.D.liquid, 3, 200);
+        if (q.speed > q.hi + .25 && Math.random() < dt * 22) { FX.splash(W / 6 + rnd(-55, 55), 118, S.D.liquid, 4); FX.shake(1); }
         return q.t >= q.dur ? clamp(q.inside / q.dur / .8, 0, 1) : null;
       },
-      draw(g, q, now) {
-        const x = W / 2, y = 360, P = S.D, done = clamp(q.inside / (q.dur * .8), 0, 1);
-        for (let i = 0; i < 11; i++) { const h = 20 + 16 * abs(sin(now / 100 + i * 1.9)); g.fillStyle = i % 2 ? '#f08a30' : '#c8362c'; g.beginPath(); g.moveTo(x - 140 + i * 28 - 14, 530); g.lineTo(x - 140 + i * 28, 530 - h); g.lineTo(x - 140 + i * 28 + 14, 530); g.fill(); }
-        g.fillStyle = '#23222e'; g.beginPath(); g.moveTo(x - 210, y); g.bezierCurveTo(x - 230, y + 210, x + 230, y + 210, x + 210, y); g.fill(); R(g, x - 150, y + 60, 12, 66, 'rgba(255,255,255,.1)');
-        oval(g, x, y, 214, 66, '#6a6880'); oval(g, x, y, 198, 56, '#14131c'); oval(g, x, y + 4, 184, 48, '#6a7a80'); g.globalAlpha = .25 + done * .75; oval(g, x, y + 4, 184, 48, P.liquid); g.globalAlpha = 1;
-        for (let k = 0; k < 3; k++) { g.strokeStyle = 'rgba(255,255,255,.4)'; g.lineWidth = 4; g.beginPath(); g.ellipse(x, y + 4, 150 - k * 46, 38 - k * 12, 0, q.angle + k * 2.1, q.angle + k * 2.1 + min(2.6, .3 + q.speed * 1.4)); g.stroke(); }
-        for (let i = 0; i < 7; i++) { const k = (now / 700 + i * .29) % 1, a = i * 2.4 + q.angle * .5; oval(g, x + cos(a) * 130 * (.4 + i % 3 * .3), y + 4 + sin(a) * 30, k * 9, k * 7, 'rgba(255,255,255,.35)'); }
-        const sx = x + cos(q.angle) * 120, sy = y + 4 + sin(q.angle) * 30; g.strokeStyle = '#5a3626'; g.lineWidth = 17; g.lineCap = 'round'; g.beginPath(); g.moveTo(sx, sy); g.lineTo(x + cos(q.angle) * 210, 150 + sin(q.angle) * 26); g.stroke(); g.strokeStyle = '#b9804e'; g.lineWidth = 9; g.stroke(); g.lineCap = 'butt'; oval(g, sx, sy, 20, 8, 'rgba(255,255,255,.35)');
-        // the pace
-        const X = (v) => 232 + clamp(v / 2, 0, 1) * 600; frame(g, 220, 78, 624, 44); R(g, X(q.lo), 86, X(q.hi) - X(q.lo), 28, 'rgba(154,218,112,.55)'); R(g, X(q.speed) - 4, 70, 8, 60, q.good ? '#f4cc64' : '#ffffff');
-        text(g, 'slow', 180, 100, 28, '#bbb8cc'); text(g, 'fast', 884, 100, 28, '#bbb8cc'); if (q.label) text(g, q.label, x, 158, 38, '#f4cc64'); R(g, 272, 540, 520, 10, '#23222e'); R(g, 272, 540, 520 * clamp(q.t / q.dur, 0, 1), 10, '#e8a040');
+      draw(g, q, now, dt) {
+        scene('stir', g, q, now, dt); const x = W / 2, X = (v) => 232 + clamp(v / 2, 0, 1) * 600;
+        frame(g, 220, 66, 624, 48, 'rgba(20,12,30,.9)', '#c89838', '#ffd860'); R(g, X(q.lo), 74, X(q.hi) - X(q.lo), 32, 'rgba(154,238,112,.65)'); R(g, X(q.speed) - 6, 58, 12, 64, '#20101a'); R(g, X(q.speed) - 3, 61, 6, 58, q.good ? '#ffd840' : '#ffffff');
+        text(g, 'slow', 178, 90, 32, '#c8b8f0'); text(g, 'fast', 888, 90, 32, '#c8b8f0'); if (q.label) { R(g, x - 250, 126, 500, 46, 'rgba(16,8,22,.82)'); text(g, q.label, x, 148, 42, '#ffd860'); } R(g, 272, 540, 520, 14, '#20101a'); R(g, 275, 543, 514 * clamp(q.t / q.dur, 0, 1), 8, '#ffb040');
       },
     },
   };
@@ -200,14 +158,14 @@
   const total = () => round(100 * STAGES[S.role].reduce((a, s, i) => a + s.weight * (S.scores[i] || 0), 0));
   function begin(id) {
     const r = SHIP.RECIPES.find((v) => v.id === id); Object.assign(S, { r, D: KITCHEN.of(r), role: r.role, stage: 0, mode: 'intro', t: 0, last: performance.now(), scores: [], g: null, started: false, quit: 0, result: null, cv: null, sent: false });
-    S.held.clear(); S.pressed.length = 0; S.mouse.down = false; S.mouse.moved = false; sparks.length = 0; flash = null;
+    S.held.clear(); S.pressed.length = 0; S.mouse.down = false; S.mouse.moved = false; KITCHENART.reset(); flash = null;
   }
   const enough = () => Object.entries(S.r.cost).every(([k, n]) => SHIPUI.stock(k) >= n);
   async function finish() {
     if (S.sent) return; S.sent = true; const score = total(), g = KITCHEN.grade(score), item = ITEMS.DB[KITCHEN.graded(S.r.make, g)], mine = S.r;
     S.mode = 'result'; S.t = 0; S.result = { score, g, item, say: 'Serving…', ok: null }; SHIPUI.render();
     const a = await SHIPUI.serve(mine, g); if (S.r !== mine || !S.result) return; S.result.ok = !!a.ok; S.result.say = a.ok ? `${mine.n} × ${item.name} in your bag` : a.why;
-    if (a.ok) { play(S.role === 'cook' ? 'cook' : 'pour'); sfx(g === 's' ? 990 : g === 'a' ? 780 : 520, .25); burst(230, 270, g === 's' ? '#f4cc64' : '#9ada70', 40, 420); }
+    if (a.ok) { play(S.role === 'cook' ? 'cook' : 'pour'); sfx(g === 's' ? 990 : g === 'a' ? 780 : 520, .25); FX.magic(77, 88, g === 's' ? '#ffc830' : '#60d850', 70); FX.shake(g === 's' ? 7 : 4); }
     if (!on()) GAME.toast(a.ok ? `${S.D.name}: grade ${g.toUpperCase()}. ${mine.n} are in your bag.` : a.why);
   }
   function step(dt) {
@@ -217,29 +175,29 @@
       if (S.quit > 0) { finish(); return; } S.quit = 3; sfx(200, .08); return;
     }
     if (S.mode === 'intro') { if (hit() && S.t > .25) { if (!S.started && !enough()) { say('Something is missing', '#ff7088'); return; } S.started = true; S.mode = 'play'; S.g = G[stage().id].start(); S.t = 0; S.held.delete('Space'); S.pressed.length = 0; S.mouse.moved = false; sfx(620, .06); } return; }
-    if (S.mode === 'play') { const v = G[stage().id].step(S.g, dt); if (v != null) { S.scores[S.stage] = v; S.mode = 'score'; S.t = 0; sfx(v > .7 ? 880 : 440, .1); } return; }
+    if (S.mode === 'play') { const v = G[stage().id].step(S.g, dt); if (v != null) { S.scores[S.stage] = v; S.mode = 'score'; S.t = 0; sfx(v > .7 ? 880 : 440, .1); FX.magic(W / 6, 95, rate(v)[1], v > .7 ? 60 : 20); FX.shake(v > .7 ? 4 : 2); } return; }
     if (S.mode === 'score') { if ((hit() && S.t > .5) || S.t > 3.5) { if (S.stage < 2) { S.stage++; S.mode = 'intro'; S.t = 0; SHIPUI.render(); } else finish(); } return; }
     if (S.mode === 'result' && hit() && S.t > .8 && S.result.ok != null) return 'leave';
   }
   function draw(now, dt) {
-    const g = S.cv.getContext('2d'); g.imageSmoothingEnabled = false; g.clearRect(0, 0, W, H); frame(g, 0, 0, W, H, '#181721');
-    const st = stage(), dev = GAME.IN.device === 'pad' ? 1 : 0, dish = art(ITEMS.DB[S.r.make]);
-    if (S.mode !== 'result') { STAGES[S.role].forEach((s, i) => { const x = 24 + i * 190; R(g, x, 14, 176, 6, i < S.stage || (i === S.stage && S.mode === 'score') ? '#9ada70' : i === S.stage ? '#ff5a7c' : '#3a3948'); text(g, `${i + 1} · ${s.name}`, x, 38, 26, i === S.stage ? '#ffffff' : '#8886a0', 'left'); }); }
+    const g = S.cv.getContext('2d'); g.clearRect(0, 0, W, H); const st = stage(), dev = GAME.IN.device === 'pad' ? 1 : 0, dish = art(ITEMS.DB[S.r.make]), ids = Object.keys(S.r.cost);
+    const picture = (x, y, k) => { if (!dish) return; g.imageSmoothingEnabled = true; g.drawImage(dish, x - k / 2, y - k / 2, k, k); g.imageSmoothingEnabled = false; };
     if (S.mode === 'intro') {
-      if (dish) { g.imageSmoothingEnabled = true; g.drawImage(dish, W / 2 - 120, 66, 240, 240); g.imageSmoothingEnabled = false; }
-      text(g, st.name, W / 2, 340, 72, '#f4cc64'); g.font = `36px ${FONT}`; text(g, st.how, W / 2, 398, min(36, floor(36 * (W - 80) / g.measureText(st.how).width))); text(g, st.keys[dev], W / 2, 444, 28, '#bbb8cc'); text(g, dev ? 'Press A to start' : 'Press Space or click to start', W / 2, 508, 34, floor(now / 450) % 2 ? '#ff8aa4' : '#ffffff');
+      KITCHENART.intro(S.role, ids, now, dt); KITCHENART.show(g, dt); picture(W / 2, 170 + sin(now / 420) * 7, 250);
+      text(g, st.name, W / 2, 336, 84, '#ffd860'); g.font = `36px ${FONT}`; text(g, st.how, W / 2, 398, min(36, floor(36 * (W - 200) / g.measureText(st.how).width))); text(g, st.keys[dev], W / 2, 446, 28, '#c8c0e0'); text(g, dev ? 'Press A to start' : 'Press Space or click to start', W / 2, 506, 36, floor(now / 450) % 2 ? '#ff8aa4' : '#ffffff');
     } else if (S.mode === 'result') {
-      const T = S.result, col = { s: '#f4cc64', a: '#9ada70', b: '#8ac0ff', c: '#d6d4e6' }[T.g], pop = min(1, S.t * 3);
-      if (dish) { g.imageSmoothingEnabled = true; const k = 340 * (.7 + .3 * pop); g.drawImage(dish, 230 - k / 2, 270 - k / 2, k, k); g.imageSmoothingEnabled = false; }
-      text(g, T.g.toUpperCase(), 730, 150, round(230 - 70 * pop + 40), col); text(g, (S.role === 'cook' ? KITCHEN.WORD : KITCHEN.PWORD)[T.g], 730, 268, 52, col);
-      STAGES[S.role].forEach((s, i) => { const y = 322 + i * 36, v = S.scores[i] || 0; text(g, s.name, 560, y, 30, '#bbb8cc', 'left'); R(g, 690, y - 8, 150, 16, '#23222e'); R(g, 690, y - 8, 150 * v, 16, rate(v)[1]); text(g, String(round(v * 100)), 900, y, 30, '#ffffff', 'right'); });
-      text(g, `Score ${T.score}`, 730, 440, 36); text(g, T.say, W / 2, 496, 34, T.ok === false ? '#ff7088' : '#ffffff'); if (T.ok != null) text(g, dev ? 'A: done' : 'Space: done', W / 2, 536, 26, '#bbb8cc');
+      const T = S.result, col = { s: '#ffd860', a: '#a8f080', b: '#8ac0ff', c: '#e0dcf0' }[T.g], pop = min(1, S.t * 2.6), slam = 1 + max(0, 1 - S.t * 4) * 1.4;
+      KITCHENART.result(S.role, T.g, now, dt, S.t); KITCHENART.show(g, dt); picture(230, 264 + sin(now / 500) * 6, 360 * (.6 + .4 * pop + .12 * sin(PI * pop)));
+      const size = round(230 * slam); for (const [dx, dy] of [[-6, 0], [6, 0], [0, -6], [0, 9]]) { g.font = `${size}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#2a101c'; g.fillText(T.g.toUpperCase(), 730 + dx, 140 + dy); } text(g, T.g.toUpperCase(), 730, 140, size, col); text(g, (S.role === 'cook' ? KITCHEN.WORD : KITCHEN.PWORD)[T.g], 730, 262, 56, col);
+      STAGES[S.role].forEach((s, i) => { const y = 328 + i * 38, v = (S.scores[i] || 0) * clamp(S.t * 1.6 - .3 - i * .35, 0, 1); text(g, s.name, 556, y, 32, '#d8d0f0', 'left'); R(g, 690, y - 10, 150, 20, '#20101a'); R(g, 693, y - 7, 144 * v, 14, rate(S.scores[i] || 0)[1]); R(g, 693, y - 7, 144 * v, 4, 'rgba(255,255,255,.45)'); text(g, String(round(v * 100)), 906, y, 32, '#ffffff', 'right'); });
+      text(g, `Score ${round(T.score * clamp(S.t * .9, 0, 1))}`, 730, 448, 42, '#fff4d8'); text(g, T.say, W / 2 + 60, 500, 34, T.ok === false ? '#ff7088' : '#ffffff'); if (T.ok != null) text(g, dev ? 'A: done' : 'Space: done', W / 2 + 60, 540, 26, '#c8c0e0');
     } else {
-      G[st.id].draw(g, S.g, now);
-      if (S.mode === 'score') { const v = S.scores[S.stage], [w, c] = rate(v); frame(g, W / 2 - 200, 190, 400, 190, 'rgba(16,15,22,.94)'); text(g, st.name + ' done', W / 2, 226, 32, '#bbb8cc'); text(g, String(round(v * 100)), W / 2, 288, 80, c); text(g, w === 'Missed' ? 'Rough' : w, W / 2, 346, 32, c); }
+      G[st.id].draw(g, S.g, now, dt);
+      if (S.mode === 'score') { const v = S.scores[S.stage], [w, c] = rate(v), pop = min(1, S.t * 4), bw = 420 * (.7 + .3 * pop); frame(g, W / 2 - bw / 2, 180, bw, 210, 'rgba(22,12,30,.93)', '#c89838', '#ffd860'); text(g, st.name + ' done', W / 2, 220, 36, '#d8d0f0'); text(g, String(round(v * 100 * min(1, S.t * 2))), W / 2, 290, round(90 * (1 + max(0, .25 - S.t) * 2)), c); text(g, w === 'Missed' ? 'Rough' : w, W / 2, 356, 38, c); }
     }
-    for (let i = sparks.length - 1; i >= 0; i--) { const s = sparks[i]; s.t -= dt; if (s.t <= 0) { sparks.splice(i, 1); continue; } s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 480 * dt; R(g, s.x, s.y, 6, 6, s.col); }
-    if (flash && S.mode === 'play') { flash.t -= dt; if (flash.t > 0) text(g, flash.s, flash.x, flash.y - (.8 - flash.t) * 26, 44, flash.col); }
+    if (S.mode !== 'result') { R(g, 0, 0, W, 54, 'rgba(16,8,22,.72)'); STAGES[S.role].forEach((s, i) => { const x = 24 + i * 190; R(g, x, 8, 176, 8, i < S.stage || (i === S.stage && S.mode === 'score') ? '#a8f080' : i === S.stage ? '#ff5a7c' : '#4a4060'); text(g, `${i + 1} · ${s.name}`, x, 35, 28, i === S.stage ? '#ffffff' : '#a8a0c0', 'left'); }); }
+    if (flash && S.mode === 'play') { flash.t -= dt; if (flash.t > 0) { const sz = round(52 * (1 + max(0, flash.t - .65) * 2.5)); for (const [dx, dy] of [[-3, 0], [3, 0], [0, -3]]) { g.font = `${sz}px ${FONT}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#20101a'; g.fillText(flash.s, flash.x + dx, flash.y - (.8 - flash.t) * 26 + dy); } text(g, flash.s, flash.x, flash.y - (.8 - flash.t) * 26, sz, flash.col); } }
+    frame(g, 0, 0, W, H, 'rgba(0,0,0,0)', '#c89838', '#ffd860');
     if (S.quit > 0) { frame(g, W / 2 - 300, H - 74, 600, 56, '#2a181c'); text(g, `${dev ? 'B' : 'Esc'} again: stop now and serve it as it is`, W / 2, H - 46, 30, '#ff8aa4'); }
   }
 
