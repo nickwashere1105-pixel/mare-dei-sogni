@@ -97,7 +97,7 @@
   // ---------------- preview scene ----------------
   const scene = $('#scene'), sx = scene.getContext('2d');
   sx.imageSmoothingEnabled = false;
-  // the cabin and the big pirate, in fine pixels (bust.js). The small one on the barrel is the same pirate as the island will show it: it turns, walks and fights
+  // the cabin, and in it the pirate's own sprite, the same as the island will show it, twice the size: it turns, walks and fights
   const SW = 160, SH = 192, cabin = document.createElement('canvas'); cabin.width = SW; cabin.height = SH;
   { const g = cabin.getContext('2d'), R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); }, INK = '#0c0812', disc = (x, y, r, c) => { g.fillStyle = c; for (let j = -r; j <= r; j++) { const l = Math.round(Math.sqrt(r * r - j * j + r * .6)); g.fillRect(x - l, y + j, l * 2, 1); } };
     R(0, 0, SW, SH, '#1c7468'); for (let y = 12; y < 150; y += 23) { R(0, y, SW, 1, '#0e4a4a'); R(0, y + 1, SW, 1, '#2c9080'); for (let x = (y * 7) % 61; x < SW; x += 61) R(x, y - 22, 1, 22, '#0e4a4a'); }
@@ -105,15 +105,13 @@
     disc(130, 42, 27, INK); disc(130, 42, 25, '#e0a040'); disc(130, 42, 22, INK); disc(130, 42, 20, '#3c78d8'); g.save(); g.beginPath(); g.rect(109, 44, 42, 20); g.clip(); disc(130, 42, 20, '#20308c'); g.restore(); disc(138, 34, 5, '#fff4d0'); for (const [x, y, w] of [[114, 49, 9], [128, 47, 12], [120, 54, 14], [138, 55, 7], [127, 59, 8]]) R(x, y, w, 1, '#58b0f0'); for (const [x, y] of [[106, 42], [154, 42], [130, 18], [130, 66]]) R(x - 1, y - 1, 3, 3, '#fff0b0');
     R(6, 22, 26, 3, INK); R(6, 25, 26, 1, '#d8844c'); for (const [x, h, c] of [[8, 13, '#a83048'], [14, 10, '#e0a040'], [19, 14, '#3c50a8'], [25, 11, '#e8dcc0']]) { R(x - 1, 21 - h, 7, h + 1, INK); R(x, 22 - h, 5, h, c); }
   }
-  let big = null, bigOf = '';
   function drawScene(t) {
     let pose = view.pose; let clip, u; if (t < view.attackUntil) pose = 'attack';
     if (pose === 'attack') { const set = ANIMS.setOf(S.style, kindOf(S.style, S.weapon)), list = [...set.light.map((_, i) => 'light' + i), 'heavy', 'skill'], q = t / 620; clip = list[Math.floor(q) % list.length]; u = Math.min(3, (q % 1) * 3.2); }
-    const fs = { ...S, look: worn(S), weapon: kindOf(S.style, S.weapon), anim: styleOf(S.style).anim, flat: true }, key = [S.gender, S.age, S.body, S.race, JSON.stringify(fs.look)].join(); if (bigOf !== key) { bigOf = key; big = BUST.paint({ ...S, look: fs.look }); }
-    sx.drawImage(cabin, 0, 0); sx.drawImage(big, -14, SH - BUST.H + Math.round(Math.sin(t / 900)));
-    // the barrel and the small pirate
-    const R = (x, y, w, h, c) => { sx.fillStyle = c; sx.fillRect(x, y, w, h); }; R(117, 176, 36, 16, '#0c0812'); R(115, 174, 40, 4, '#0c0812'); R(116, 175, 38, 2, '#e09858'); R(118, 178, 34, 14, '#a85434'); R(118, 183, 34, 2, '#e0a040'); for (const x of [126, 134, 143]) R(x, 178, 1, 14, '#6a2c28');
-    PX.draw(sx, fs, { dir: view.dir, pose, t, clip, u, x: 112, y: 176 - 62 });
+    const fs = { ...S, look: worn(S), weapon: kindOf(S.style, S.weapon), anim: styleOf(S.style).anim, flat: true };
+    sx.drawImage(cabin, 0, 0);
+    sx.fillStyle = 'rgba(12,8,18,.35)'; for (const [w, y] of [[36, 170], [48, 172], [36, 174]]) sx.fillRect(80 - w / 2, y, w, 2); // its shadow on the floor
+    PX.draw(sx, fs, { dir: view.dir, pose, t, clip, u, x: 32, y: 172 - 61 * 2, s: 2 });
   }
   const showAttack = () => { view.attackUntil = performance.now() + 2000; };
 
