@@ -81,7 +81,7 @@ Object.assign(SHIP, (() => {
 
   // ================= voyages =================
   // the harbours the ship can lie in. A new island = one more line and a berth in its map
-  const PORTS = { 'sab-yard': { name: 'Sabaody, the Shipyard', short: 'Sabaody', island: 'Sabaody Archipelago', way: 'The Log Pose keeps pointing here: the archipelago has no magnetic field of its own, so the needle was set in the yard.', pose: 'Eternal Pose of the yard' }, 'dawn-cove': { name: 'Dawn Island, the west cove', short: 'Dawn Island', island: 'Dawn Island', way: 'You know this road by heart. The needle agrees.', pose: 'Eternal Pose of Dawn Island', known: 'dawn' } }; // known = the place that makes it known, when it is not the harbour itself
+  const PORTS = { 'sab-yard': { name: 'Sabaody, the Shipyard', short: 'Sabaody', island: 'Sabaody Archipelago', way: 'The Log Pose keeps pointing here: the archipelago has no magnetic field of its own, so the needle was set in the yard.', pose: 'Eternal Pose of the yard' }, 'dawn-cove': { name: 'Dawn Island, the west cove', short: 'Dawn Island', island: 'Dawn Island', way: 'You know this road by heart. The needle agrees.', pose: 'Eternal Pose of Dawn Island', known: 'dawn' }, 'open-sea': { name: 'The open sea', short: 'the open sea', island: 'The open sea', way: 'No needle points at open water.', pose: 'No harbour here' } }; // known = the place that makes it known, when it is not the harbour itself · open-sea is where a new journey begins: no berth, so nobody can set a course for it
   const VOYAGE = { time: 60, cruise: 75, wear: 8, unfit: .2, min: 14 };
 
   // ================= contracts of the yard =================

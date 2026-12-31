@@ -97,23 +97,20 @@
   // ---------------- preview scene ----------------
   const scene = $('#scene'), sx = scene.getContext('2d');
   sx.imageSmoothingEnabled = false;
-  // the cabin and the big pirate, in fine pixels (bust.js). The small one on the barrel is the same pirate as the island will show it: it turns, walks and fights
-  const SW = 160, SH = 192, cabin = document.createElement('canvas'); cabin.width = SW; cabin.height = SH;
-  { const g = cabin.getContext('2d'), R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); }, INK = '#0c0812', disc = (x, y, r, c) => { g.fillStyle = c; for (let j = -r; j <= r; j++) { const l = Math.round(Math.sqrt(r * r - j * j + r * .6)); g.fillRect(x - l, y + j, l * 2, 1); } };
-    R(0, 0, SW, SH, '#1c7468'); for (let y = 12; y < 150; y += 23) { R(0, y, SW, 1, '#0e4a4a'); R(0, y + 1, SW, 1, '#2c9080'); for (let x = (y * 7) % 61; x < SW; x += 61) R(x, y - 22, 1, 22, '#0e4a4a'); }
-    R(0, 146, SW, 46, '#a85434'); R(0, 144, SW, 3, INK); R(0, 147, SW, 2, '#d8844c'); for (const y of [160, 176]) R(0, y, SW, 1, '#6a2c28');
-    disc(130, 42, 27, INK); disc(130, 42, 25, '#e0a040'); disc(130, 42, 22, INK); disc(130, 42, 20, '#3c78d8'); g.save(); g.beginPath(); g.rect(109, 44, 42, 20); g.clip(); disc(130, 42, 20, '#20308c'); g.restore(); disc(138, 34, 5, '#fff4d0'); for (const [x, y, w] of [[114, 49, 9], [128, 47, 12], [120, 54, 14], [138, 55, 7], [127, 59, 8]]) R(x, y, w, 1, '#58b0f0'); for (const [x, y] of [[106, 42], [154, 42], [130, 18], [130, 66]]) R(x - 1, y - 1, 3, 3, '#fff0b0');
-    R(6, 22, 26, 3, INK); R(6, 25, 26, 1, '#d8844c'); for (const [x, h, c] of [[8, 13, '#a83048'], [14, 10, '#e0a040'], [19, 14, '#3c50a8'], [25, 11, '#e8dcc0']]) { R(x - 1, 21 - h, 7, h + 1, INK); R(x, 22 - h, 5, h, c); }
+  // nothing behind: only the pirate's own sprite, the same as the island will show it, and a round base at its feet. It turns, walks and fights
+  const SW = 160, SH = 120, FEET = 107, base = document.createElement('canvas'); base.width = SW; base.height = SH; // shown five times as large: whole pixels. Wider than its panel so wings and swings are never cut
+  { const g = base.getContext('2d'), INK = '#0c0812';
+    // a disc seen a little from above, drawn in the same 2x2 pixels as the pirate
+    const oval = (cy, rx, ry, c) => { g.fillStyle = c; for (let y = -ry; y < ry; y += 2) { const l = Math.round(rx * Math.sqrt(1 - ((y + 1) / ry) ** 2) / 2) * 2; g.fillRect(80 - l, cy + y, l * 2, 2); } };
+    oval(FEET + 6, 40, 10, INK); oval(FEET + 4, 38, 8, '#6b5a2e'); oval(FEET + 2, 40, 10, INK); oval(FEET, 40, 10, INK); oval(FEET, 38, 8, '#f0d488'); oval(FEET, 34, 6, '#34323e'); oval(FEET, 18, 4, '#1c1b23'); // the last one is its shadow
   }
-  let big = null, bigOf = '';
   function drawScene(t) {
     let pose = view.pose; let clip, u; if (t < view.attackUntil) pose = 'attack';
     if (pose === 'attack') { const set = ANIMS.setOf(S.style, kindOf(S.style, S.weapon)), list = [...set.light.map((_, i) => 'light' + i), 'heavy', 'skill'], q = t / 620; clip = list[Math.floor(q) % list.length]; u = Math.min(3, (q % 1) * 3.2); }
-    const fs = { ...S, look: worn(S), weapon: kindOf(S.style, S.weapon), anim: styleOf(S.style).anim, flat: true }, key = [S.gender, S.age, S.body, S.race, JSON.stringify(fs.look)].join(); if (bigOf !== key) { bigOf = key; big = BUST.paint({ ...S, look: fs.look }); }
-    sx.drawImage(cabin, 0, 0); sx.drawImage(big, -14, SH - BUST.H + Math.round(Math.sin(t / 900)));
-    // the barrel and the small pirate
-    const R = (x, y, w, h, c) => { sx.fillStyle = c; sx.fillRect(x, y, w, h); }; R(117, 176, 36, 16, '#0c0812'); R(115, 174, 40, 4, '#0c0812'); R(116, 175, 38, 2, '#e09858'); R(118, 178, 34, 14, '#a85434'); R(118, 183, 34, 2, '#e0a040'); for (const x of [126, 134, 143]) R(x, 178, 1, 14, '#6a2c28');
-    PX.draw(sx, fs, { dir: view.dir, pose, t, clip, u, x: 112, y: 176 - 62 });
+    const fs = { ...S, look: worn(S), weapon: kindOf(S.style, S.weapon), anim: styleOf(S.style).anim, flat: true };
+    sx.clearRect(0, 0, SW, SH); sx.drawImage(base, 0, 0);
+    const k = S.race === 'titan' ? 1.5 : 2; // a titan is drawn larger by itself
+    PX.draw(sx, fs, { dir: view.dir, pose, t, clip, u, x: 80 - 24 * k, y: FEET - 61 * k, s: k });
   }
   const showAttack = () => { view.attackUntil = performance.now() + 2000; };
 
@@ -451,7 +448,7 @@
     if (!S.name.trim()) { toast('Your pirate needs a name first.'); go(0); setTimeout(() => $('#nameIn') && $('#nameIn').focus(), 50); return; }
     const left = budget() - spent();
     let other = false; try { other = !!localStorage.getItem('mds.player'); } catch (e) {}
-    ask('Set sail?', `<b>${esc(S.name)}</b>, ${esc(byId(CC.RACES, S.race).name)} ${esc(styleOf(S.style).name)} from the ${esc(byId(CC.ORIGINS, S.origin).name)}.<br>Once you leave port these choices are <b>permanent</b>.${left ? `<br><span style="color:var(--bad)">${left} attribute point(s) are still unspent and will be lost.</span>` : ''}${other ? '<br>Your earlier pirate\'s progress is kept in this browser, but there is no way to switch back to them yet.' : ''}`,
+    ask('Set sail?', `<b>${esc(S.name)}</b>, ${esc(byId(CC.RACES, S.race).name)} ${esc(styleOf(S.style).name)} from the ${esc(byId(CC.ORIGINS, S.origin).name)}.<br>Once you leave port these choices are <b>permanent</b>.${left ? `<br><span style="color:var(--bad)">${left} attribute point(s) are still unspent and will be lost.</span>` : ''}${other ? '<br>Your earlier pirates stay saved: you find them under Continue Journey in the main menu.' : ''}`,
       [['Not yet', null], ['Begin your journey', begin, true]]);
   }
   function buildPlayer() {
@@ -459,7 +456,7 @@
     return {
       version: 2, created: new Date().toISOString(), name: S.name.trim(), epithet: S.epithet.trim(), dream: S.dream,
       identity: { gender: S.gender, body: S.body, age: S.age }, race: S.race, origin: S.origin, background: S.bg, profession: S.prof,
-      style: S.style, look: { ...S.look }, level: 1, xp: 0, bounty: 0,
+      style: S.style, look: { ...S.look }, voyage: 'new' /* a new journey: it begins aboard the ship, out on the open sea (game.js) */, level: 1, xp: 0, bounty: 0,
       coin: CC.START_COIN + (S.bg === 'merch' ? 300 : 0),
       attributes: A, derived: { hp: d.hp, maxHp: d.hp, stamina: d.stamina, maxStamina: d.stamina, attack: d.atk, defense: d.def, poise: d.poise, maxLoad: d.maxLoad, regen: d.regen },
       equipment: { weapon: S.weapon, body: S.look.clothes, gift: S.gift === 'none' ? null : S.gift },
@@ -471,8 +468,11 @@
   function begin() {
     const p = buildPlayer();
     try {
+      // nobody is ever dropped from the list: every pirate made here can be taken up again from "Continue Journey"
+      const ros = JSON.parse(localStorage.getItem(ROSTER) || '[]'), old = JSON.parse(localStorage.getItem('mds.player') || 'null'), key = (r) => r.created || r.name;
+      if (old && !ros.some((r) => key(r) === key(old))) ros.push(old);
+      ros.push(p); localStorage.setItem(ROSTER, JSON.stringify(ros));
       localStorage.setItem('mds.player', JSON.stringify(p));
-      const ros = JSON.parse(localStorage.getItem(ROSTER) || '[]'); ros.push(p); localStorage.setItem(ROSTER, JSON.stringify(ros.slice(-12)));
       localStorage.removeItem(DRAFT);
     } catch (e) {}
     window.__player = p;
@@ -481,10 +481,10 @@
     j.appendChild(el('p', null, `<b style="color:var(--gold)">Dream: ${esc(byId(CC.DREAMS, p.dream).name)}</b>`));
     j.appendChild(el('p', null, `A ${esc(byId(CC.RACES, p.race).name.toLowerCase())} ${esc(byId(CC.PROFESSIONS, p.profession).name.toLowerCase())} from the ${esc(byId(CC.ORIGINS, p.origin).name)}, carrying ${p.equipment.weapon === 'unarmed' ? 'nothing but their fists' : bladesOf(styleOf(p.style), weaponOf(p.equipment.weapon)) > 1 ? ['', '', 'two katanas', 'three katanas'][styleOf(p.style).blades] : 'a ' + esc(weaponOf(p.equipment.weapon).name)} and little else.`));
     const cv = el('canvas'); cv.width = 140; cv.height = 92; j.appendChild(cv);
-    j.appendChild(el('p', null, 'Bounty: ฿0. Not for long.<br><span style="color:var(--dim)">Your pirate is saved in this browser. Your first stop is Dawn Island: the Marines are there, and so is a Devil Fruit.</span>'));
+    j.appendChild(el('p', null, 'Bounty: ฿0. Not for long.<br><span style="color:var(--dim)">Your pirate is saved in this browser. Next: gather your crew, then board your ship.</span>'));
     const row = el('div', 'row');
     const again = el('button', 'btn', 'Create another pirate'); again.onclick = () => { j.classList.remove('on'); journeyAnim = null; resetAll(); };
-    const play = el('button', 'btn gold', 'Land on Dawn Island ▶'); play.onclick = () => { location.href = 'game.html'; };
+    const play = el('button', 'btn gold', 'To the crew lobby ▶'); play.onclick = () => { try { sessionStorage.setItem('mds.lobby', '1'); } catch (e) {} location.href = 'game.html'; };
     row.appendChild(play); row.appendChild(again); j.appendChild(row);
     j.classList.add('on'); setTimeout(() => play.focus(), 50);
     const jx = cv.getContext('2d'); jx.imageSmoothingEnabled = false;
@@ -501,7 +501,7 @@
   }
   let journeyAnim = null;
   function renderSaved() {
-    try { const ros = JSON.parse(localStorage.getItem(ROSTER) || '[]'); $('#saved').innerHTML = ros.length ? `Saved: ${esc(ros.map((r) => r.name).slice(-3).join(', '))} · <a href="game.html" style="color:var(--gold)">Dawn Island ▶</a>` : ''; } catch (e) {}
+    try { const ros = JSON.parse(localStorage.getItem(ROSTER) || '[]'); $('#saved').innerHTML = ros.length ? `Saved: ${esc(ros.map((r) => r.name).slice(-3).join(', '))} · <a href="index.html" style="color:var(--gold)">Main menu ▶</a>` : ''; } catch (e) {}
   }
 
   // ---------------- input: keyboard + controller ----------------
@@ -522,6 +522,7 @@
     if (best) { best.focus(); best.scrollIntoView({ block: 'nearest' }); }
   }
   function onAction(a) {
+    if (window.START && START.on) return; // the main menu is in front
     if (journeyAnim) { if (a === 'ok') document.activeElement && document.activeElement.click(); return; }
     if (modalKeys) {
       if (a === 'back') closeModal();
@@ -538,7 +539,7 @@
         moveFocus(a === 'right' ? 1 : -1, 0); break;
       }
       case 'ok': if (act && act.classList.contains('opt')) act.click(); else moveFocus(0, 1); break;
-      case 'back': if (section > 0) go(section - 1); break;
+      case 'back': if (section > 0) go(section - 1); else if (window.START) START.open(); break;
       case 'prev': go(section - 1); break;
       case 'next': go(section + 1); break;
       case 'rand': randomize(); break;

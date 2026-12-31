@@ -98,7 +98,7 @@ html .opt{background:none;border:0 solid;border-width:6px;border-color:transpare
 html .opt .nm{font-weight:400;font-size:23px;line-height:1.05}html .grid .opt .nm{font-size:18px;line-height:1}html .opt .sub{font-size:18px;line-height:1.1}html .opt .ic,html .grid .opt canvas{background:var(--well);border:0;box-shadow:inset 0 0 0 3px var(--hair)}
 html .chips .opt{padding:2px 12px}html .chips .opt.sel{background:var(--sel);}html .sw .opt{border:3px solid #2a181c;border-image:none}html .sw .opt.sel{outline:3px solid var(--gold)}html .sw .opt.cur{box-shadow:0 0 0 3px #2a181c,0 0 0 6px var(--parch2)}
 html .stars{font-size:18px}html .note{font-size:18px;line-height:1.2}html .pts{background:var(--well);border:0 solid;border-width:9px;border-color:transparent;padding:0 8px;font-size:23px}html .pts b{font-weight:400}html .arow .v{font-weight:400}html .arow .bm{font-size:17px}html .pm{font-size:25px}
-html #pname{font-size:64px;height:56px;line-height:.86}html #pname.empty{color:var(--off)}html #ptitle{font-size:21px}html #scene{border:0 solid;border-width:9px;border-color:transparent;box-shadow:none}
+html #pname{font-size:64px;height:56px;line-height:.86}html #pname.empty{color:var(--off)}html #ptitle{font-size:21px}html #scene{border:0;box-shadow:none}
 html .btn{font-size:23px;padding:4px 16px 5px}html .btn.gold{background:var(--sel);color:var(--gold);}html #begin{font-family:var(--head);font-size:36px;line-height:28px;letter-spacing:0;padding:4px 24px 9px}html .bigbegin{font-family:var(--head);font-weight:400;font-size:40px;letter-spacing:0;padding:8px}
 html #info{padding:8px 12px}html #info h3{font-size:50px;line-height:.86;color:var(--parch);margin:2px 0 6px}html #info p{font-size:21px;line-height:1.22}html #info .pc,html #info table{font-size:20px}html #info .pro,html #info .chipz .up{color:var(--good)}html #info .con,html #info .chipz .dn{color:var(--bad)}html #info .chipz span{font-size:18px;background:var(--well);border:1px solid var(--line)}
 html .statgrid{font-size:21px}html .attrs>div{background:var(--well);border:0 solid;border-width:6px;border-color:transparent}html .attrs b{font-weight:400;font-size:26px;line-height:1}html .attrs small{font-size:17px;letter-spacing:0}html .lvl{font-size:22px}html .lvl b{font-size:42px;line-height:.8;color:var(--gold)}html .locked div{border:1px dashed var(--line);font-size:19px}html .locked b{font-weight:400;letter-spacing:0;color:var(--parch)}html #bottom .hints{font-size:19px}
@@ -113,7 +113,7 @@ html :is(#iv,#sv,#cv) .L,html :is(#iv,#sv,#cv) .C,html :is(#iv,#sv,#cv) .Rt,html
 html :is(#iv,#sv,#cv) .C .parch,html #lv .Rt .parch{border:0;border-image:none;background:none;padding:0 4px}html #lv .Rt .parch{padding-bottom:6px;background:var(--fade) bottom/100% 3px no-repeat}
 html #info{}
 html .mi b,html .fsheet b,html :is(#iv,#sv,#cv) b,html #lv b,html #stage b{font-weight:400}
-html #scene{width:468px;height:562px}html #bg{filter:brightness(.42) saturate(.55) sepia(.25)}html #top .game small{font-family:var(--body);font-size:20px!important;color:var(--dim)!important}
+html #scene{width:800px;height:600px}html #bg{filter:brightness(.42) saturate(.55) sepia(.25)}html #top .game small{font-family:var(--body);font-size:20px!important;color:var(--dim)!important}
 html .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}html .grid .opt{padding:2px}html .grid .opt canvas{max-width:100%;height:auto}
 html #mapc{width:auto;max-width:100%;height:min(52vh,560px);display:block;margin:0 auto}
 /* the interface grows and shrinks with the window (--z is set in game.js: 1 = 1280 x 720) */
@@ -174,7 +174,7 @@ html :is(#iv,#sv,#cv) .mode.on,html #lv .mode.on,html nav.screens .mode.on{color
 html .key,html kbd,html .btn .k,html #bottom .hints b{color:#000!important;background:#fff!important;border:1px solid #000!important;border-image:none!important;border-radius:2px;box-shadow:0 0 0 1px #fff;font-weight:600!important}
 html .pad{border:1px solid #fff;border-radius:11px}
 /* inner boxes */
-html .box,html :is(#iv,#sv,#cv) .parch,html #lv :is(.parch,.sumbox,.stage),html #info,html .pts,html #scene,html #mapc,html #chartc,html #journey canvas,html :is(#iv,#sv,#cv) .parch .big,html #info .wicon{border:1px solid var(--frame);border-image:none;border-radius:0}
+html .box,html :is(#iv,#sv,#cv) .parch,html #lv :is(.parch,.sumbox,.stage),html #info,html .pts,html #mapc,html #chartc,html #journey canvas,html :is(#iv,#sv,#cv) .parch .big,html #info .wicon{border:1px solid var(--frame);border-image:none;border-radius:0}
 html .box{background:var(--bg)}
 html :is(#iv,#sv,#cv,#lv) .parch,html #info{background:rgba(255,255,255,.03)}
 html :is(#iv,#sv,#cv) .C .parch,html #lv .Rt .parch{border:0;background:none}
@@ -443,6 +443,18 @@ html #hud #adm .b::before,html #hud #adm .b::after{content:"";position:absolute;
 html #hud #adm .b::before{right:calc(100% + 8px)}html #hud #adm .b::after{left:calc(100% + 8px)}
 html #hud #adm .b i{background:linear-gradient(#ff5a62,#b81c2c)}html #hud #adm .b s{top:-1px;bottom:-1px;width:2px}
 html #hud #admsay:not(.low){top:168px}html #hud.boss #toast{top:230px}
+/* the Salvage Enforcer's bar: the same as the other boss's */
+html #hud #enf{width:600px;top:40px;bottom:auto}
+html #hud #enf .a{display:block;position:relative;text-align:center}
+html #hud #enf .n{position:relative;font-family:var(--head);font-size:30px;line-height:32px;color:#fff;text-shadow:var(--edge)}
+html #hud #enf .n small{display:block;margin:0;font-family:var(--body);font-size:13px;letter-spacing:3px;color:var(--dim)}
+html #hud #enf .h{position:absolute;left:100%;bottom:0;margin-left:8px;white-space:nowrap}html #hud #enf .h .hp{display:none}
+html #hud #enf .b{box-sizing:border-box;height:14px;margin:8px 0;background:rgba(0,0,0,.75);border:1px solid #fff;border-image:none;box-shadow:0 0 0 3px rgba(0,0,0,.55);transform:none}
+html #hud #enf .b::before,html #hud #enf .b::after{content:"";position:absolute;top:50%;width:9px;height:9px;margin-top:-5px;background:#fff;transform:rotate(45deg)}
+html #hud #enf .b::before{right:calc(100% + 8px)}html #hud #enf .b::after{left:calc(100% + 8px)}
+html #hud #enf .b i{background:linear-gradient(#ff5a62,#b81c2c)}html #hud #enf .b s{top:-1px;bottom:-1px;width:2px}
+html #hud #enfsay:not(.low){top:168px}html #hud.enf #toast{top:230px}
+html #hud #enfw{bottom:150px}html #hud #enfw b{color:#fff}html #hud #enfw.big{bottom:150px}html #hud #enfw.big b{font-size:40px;line-height:40px}html #hud #enfw.big span{font-size:20px}
 html #feed{left:330px;bottom:20px}
 html #interact{bottom:110px}
 html #toast{border-bottom-color:#fff}

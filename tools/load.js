@@ -11,4 +11,4 @@ for (const f of ['materials', 'ship-data', 'ship-furniture', 'ship-pieces', 'shi
 // the treasures put their chests, crates and hidden doors into every place
 for (const f of ['treasure-data', 'treasure-core', 'treasure', 'treasure-art', 'treasure-maps']) get(f); TREASURE.begin({ pid: 'aaaaaaaaaa', name: 'Ada' });
 get('rooms', 'ROOMS'); get('casino-rules'); get('casino'); get('sabaody', 'SABAODYMAP'); get('arena', 'ENCOUNTER'); for (const f of ['port', 'grove13', 'cove']) get(f); get('sabaody-kit', 'SABKIT');
-for (const f of ['sab-yard', 'sab-park', 'sab-town', 'sab-hotel', 'sab-lawless']) get(f); get('treasure-dens'); // the sections of the great expansion, one file each
+for (const f of ['sab-yard', 'sab-park', 'sab-town', 'sab-hotel', 'sab-lawless']) get(f); get('treasure-dens'); get('story-data'); get('story-places'); // the sections of the great expansion, one file each; the first quest's two rooms

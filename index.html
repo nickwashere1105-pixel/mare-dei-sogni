@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mare dei Sogni — Create your pirate (One Piece fan game)</title>
+<title>Mare dei Sogni (One Piece fan game)</title>
 <style>
 @font-face{font-family:'Bangers';src:url(fonts/bangers.woff2) format('woff2');size-adjust:82%;font-display:swap}
 @font-face{font-family:'Pixelify Sans';src:url(fonts/pixelify.woff2) format('woff2');font-weight:400 700;font-display:swap}
@@ -98,7 +98,7 @@ h2.sec{font-family:'Bangers',sans-serif;font-weight:400;font-size:46px;margin:0 
 #pname{font-family:'Bangers',sans-serif;font-size:58px;color:var(--parch);line-height:1;height:62px;text-shadow:0 3px 0 #000;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #pname.empty{color:#9fb4c8}
 #ptitle{font-size:18px;color:var(--dim);height:24px;margin-bottom:6px}
-#scene{width:500px;height:600px;image-rendering:pixelated;border:3px solid #120c06;box-shadow:0 0 0 2px var(--brown2)}
+#scene{width:800px;height:600px;margin:0 -140px;pointer-events:none;image-rendering:pixelated;background:transparent}
 #pvctl{display:flex;justify-content:center;gap:10px;margin-top:12px}
 .btn{display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;padding:9px 18px;background:linear-gradient(180deg,#3b2a18,#24180d);border:3px solid var(--brown2);box-shadow:0 0 0 2px #120c06;font-size:20px;font-weight:600;color:var(--parch);outline:none}
 .btn:hover,.btn:focus-visible{border-color:var(--gold);color:#fff3cf}
@@ -169,7 +169,8 @@ h2.sec{font-family:'Bangers',sans-serif;font-weight:400;font-size:46px;margin:0 
 #rotate{position:fixed;inset:0;z-index:100;background:#07090e;color:var(--parch);display:none;place-items:center;text-align:center;padding:30px;font-size:20px}
 @media (orientation:portrait) and (max-width:900px){#rotate{display:grid}}
 </style>
-<link rel="stylesheet" href="ui.css?v=d7e3327c">
+<link rel="stylesheet" href="ui.css?v=e72c23dd">
+<link rel="stylesheet" href="start.css?v=e72c23dd">
 </head>
 <body>
 <canvas id="bg"></canvas>
@@ -183,7 +184,7 @@ h2.sec{font-family:'Bangers',sans-serif;font-weight:400;font-size:46px;margin:0 
   <section id="center" class="frame"><i class="cb"></i>
     <div id="pname"></div>
     <div id="ptitle"></div>
-    <canvas id="scene" width="160" height="192"></canvas>
+    <canvas id="scene" width="160" height="120"></canvas>
     <div id="pvctl">
       <button class="btn" id="rotL" data-tip="Rotate the preview (X / controller X)">◀</button>
       <button class="btn" id="poseB" data-tip="Cycle preview poses (P)">Pose: Idle</button>
@@ -210,15 +211,17 @@ h2.sec{font-family:'Bangers',sans-serif;font-weight:400;font-size:46px;margin:0 
   <div id="journey"></div>
 </div>
 <div id="rotate"><div>Turn your phone sideways.<br>The character creator is made for a wide screen.</div></div>
-<script src="dev-gate.js?v=d7e3327c"></script>
-<script src="data.js?v=d7e3327c"></script>
-<script src="anims.js?v=d7e3327c"></script>
-<script src="wear.js?v=d7e3327c"></script>
-<script src="sprite.js?v=d7e3327c"></script>
-<script src="chunk.js?v=d7e3327c"></script>
-<script src="wear-art.js?v=d7e3327c"></script>
-<script src="bust.js?v=d7e3327c"></script>
-<script src="creator.js?v=d7e3327c"></script>
+<script src="dev-gate.js?v=e72c23dd"></script>
+<script src="data.js?v=e72c23dd"></script>
+<script src="anims.js?v=e72c23dd"></script>
+<script src="wear.js?v=e72c23dd"></script>
+<script src="sprite.js?v=e72c23dd"></script>
+<script src="chunk.js?v=e72c23dd"></script>
+<script src="wear-art.js?v=e72c23dd"></script>
+<script src="creator.js?v=e72c23dd"></script>
+<script src="progression.js?v=e72c23dd"></script>
+<script src="screens.js?v=e72c23dd"></script>
+<script src="start.js?v=e72c23dd"></script>
 <script>
 // while you make your pirate, the browser already fetches the files of the game: it opens at once
 addEventListener('load', () => setTimeout(() => fetch('game.html').then((r) => r.text()).then((t) => { for (const m of t.matchAll(/(?:src|href)="([^"]+\.(?:js|css)[^"]*)"/g)) { const l = document.createElement('link'); l.rel = 'prefetch'; l.href = m[1]; document.head.appendChild(l); } }).catch(() => {}), 800));

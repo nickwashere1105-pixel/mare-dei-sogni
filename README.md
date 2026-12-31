@@ -1,6 +1,6 @@
 # Mare dei Sogni
 
-An unofficial, free One Piece fan game: create your pirate, land on Dawn Island, fight the Marines and find a Devil Fruit, alone or online. One Piece belongs to Eiichiro Oda, Shueisha and Toei Animation; this project is not affiliated with them.
+An unofficial, free One Piece fan game: create your pirate, gather a crew, board your ship and set a course for Sabaody, alone or online. One Piece belongs to Eiichiro Oda, Shueisha and Toei Animation; this project is not affiliated with them.
 
 The internal ids (`tide`, `pelt`, `dawn`, `brute`…) are the old names on purpose: saved pirates depend on them.
 
@@ -20,7 +20,15 @@ The internal ids (`tide`, `pelt`, `dawn`, `brute`…) are the old names on purpo
 The finished character is saved in the browser (`localStorage["mds.player"]`).
 The old version with islands is in branch `v1-isole`.
 
-## Dawn Island (`game.html`)
+## The start of a journey
+Opening the game shows the main menu (`index.html`, `start.js`): New Journey, Continue Journey, Settings. New Journey goes through the creator; Continue lists every saved pirate and shows the chosen one. Both lead to the crew lobby (`lobby.js`, in `game.html`): Play Alone, or a room for up to five (the usual rooms of `net.js`; message `lob`), where the host starts once everybody is ready. Then the crew stands aboard the ship (`setOut` in `game.js`).
+- A new pirate carries `voyage: 'new'`. Their first start puts the ship out on the open sea (harbour `open-sea` in `ship-plan.js`: no berth, so it is never a destination) and writes `embarked` into the save, so it happens once. From there the wheel offers Sabaody's Shipyard. Dawn Island is not part of a new journey; it can still be reached by boat from the Sabaody shore
+- Pirates saved before this keep their place, bag and ship
+- The saves are the same as before. The save also notes `t` (last played), `pn` (place name), `look` and `fruitName` for the Continue screen
+- `screens.js` / `start.css`: what the menu and the lobby share. The menu picture is `art/menu/sea.png`, made by `tools/make_menu_art.py` on a 480x270 grid and shown with whole-number scaling
+- Test: `node tools/test_newstart.js` (and `online`)
+
+## The game (`game.html`)
 - `input.js`: central input (all actions, keyboard/mouse/controller, rebinding saved in `localStorage["mds.controls.v1"]`)
 - `combat-data.js`: every movement/combat/enemy number (balance here)
 - `game.js`: movement, combat, enemy AI, HUD, menus
@@ -33,7 +41,7 @@ The old version with islands is in branch `v1-isole`.
 - `progression.js`: levels, attribute caps, level cost formula, soft-capped stat formulas and attribute perks (balance here)
 - `levelup-ui.js`: Level Up, Respec and Character (K) screens; the Training Post on the island opens Level Up. Respec moves bought attribute points (free while testing, not in a fight); Pin keeps a build aside to compare
 
-Game progress is saved in `localStorage["mds.save.v1"]` (inventory, equipment, bought attributes, finished quests). Race/background bonuses live in the created pirate and are never re-applied. `mds.save.v1` holds the pirate played last; before another pirate writes over it, it is put aside as `mds.save.v1:<owner>` and taken up again when its owner comes back. There is no button to switch pirates yet. "Start over" removes only the progress of the pirate in play.
+Game progress is saved in `localStorage["mds.save.v1"]` (inventory, equipment, bought attributes, finished quests). Race/background bonuses live in the created pirate and are never re-applied. `mds.save.v1` holds the pirate played last; before another pirate writes over it, it is put aside as `mds.save.v1:<owner>` and taken up again when its owner comes back. Any saved pirate is taken up again from Continue Journey on the main menu. "Start over" removes only the progress of the pirate in play.
 
 ## Developer Testing Mode
 `game.html?dev=1` asks for the developer key file (kept by the owner, never in this repository). `` ` `` opens the menu (also a line in the pause menu): Weapons, Fruits, Clothing, Haki, Pirate, Enemies, World, Save. `?dev=0` or Save → Leave goes back.
@@ -46,7 +54,7 @@ Game progress is saved in `localStorage["mds.save.v1"]` (inventory, equipment, b
 
 ## Places
 - `places.js`: the rules. `PLACES.add({ id, name, make })` registers an island or a room, `PLACES.door({ … })` a way between two of them (fields and locks are described in the file). `TILES`: what each ground is (walkable, sea, wall, stairs); a second map gives every tile a level, 0-3. Levels only meet on stairs. Bridges cross water and gaps, never ground you can also walk on
-- `game.js`, section PLACES: `travel(to, door)` fades out, `setPlace` changes the island, fades in. Dawn Island is the place `dawn`: it is built by the same code as before and only registered. Saves have two new fields, `at` (place and door) and `places` (seen, flags); a save without them starts on Dawn Island
+- `game.js`, section PLACES: `travel(to, door)` fades out, `setPlace` changes the island, fades in. Dawn Island is the place `dawn`: it is built by the same code as before and only registered. Saves have two new fields, `at` (place and door) and `places` (seen, flags); a save without them starts on Dawn Island (only pirates made before the new start)
 - Online every pirate goes where they want: a door only moves who opens it (see Online co-op)
 - `places-test.js`: a bare test room, reachable only with `game.html?test=places`. Not part of the adventure
 - `node tools/check_places.js` checks grounds, stairs, doors and locks
@@ -227,6 +235,13 @@ Everything that can be put on or held is seen on the pirate: in the world, in ev
 - `anims.js` → `gait` (walking and running), `blend` (from one pose to the next), `CYCLE` (ground covered by one stride); `game.js` → `motion` (how a body really moves on the screen)
 - `game.js`, sections DEVIL FRUIT AND HAKI and BOUNTY. Fruit and bounty are saved in `mds.save.v1`
 - `fonts/`: Bangers and Pixelify Sans (Open Font License), served from here
+
+## The first quest: The Ship That Returned Empty
+Starts with Den at the Old Berth (Grove 56 quay, `sab-yard`). Three clues, three hull valves, the hold under the ship, a salvage crew and the Salvage Enforcer. The crew shares the progress; each pirate is paid once.
+- Files: `story-data.js` (all words and spots), `story-core.js` (rules), `story.js` (in the game, save, online), `story-places.js` (cabin and hold, painted with Sabaody's brush), `story-fights.js` (the crew fight and what wakes the boss), `story-art.js`, `story-ui.js` (the talking window)
+- The boss: `enforcer.js` (moves, scenes, online) and `enforcer-view.js` (what you see). One phase, built like the Admiral's fight; Kizaru's own files are not touched. No water: he has axes, kicks and the ship's crates (Cargo Slide, Crate Kick, and crates dropped as cover for Break the Hold). Nothing stands in the ring; beaten, he vanishes and leaves the axes
+- Nick's sprites: `tools/make_den.py`, `tools/make_mobs.py` (pirates and Marines, game-wide), `tools/make_enforcer.py`, `tools/make_dockers.py` (the two dockworkers on the quay, in new clothes colours). A sprite drawn 1 pixel to 1 must call `CHUNK.sharp`, or the game halves it and it blurs
+- Checks: `node tools/check_story.js`, `node tools/test_story.js` and `node tools/test_story.js online`
 
 ## Online co-op (up to 5 pirates)
 Menu (Esc) → Play online → open a room and send the code or the link (`game.html?room=CODE`).

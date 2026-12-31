@@ -1,0 +1,64 @@
+/* Mare dei Sogni — the screens before the journey: the main menu (start.js, index.html) and the crew lobby (lobby.js, game.html).
+   The night look of ui.css: near black, thin pale lines, four small white squares around what is chosen. The picture of the menu is pixel art: never smoothed. */
+.mds-screen{position:fixed;inset:0;z-index:90;overflow:hidden;background:#05070d;color:#ecebef;font-family:var(--body,'Card',sans-serif);--ticks4:linear-gradient(#fff,#fff) 0 0/6px 6px no-repeat,linear-gradient(#fff,#fff) 100% 0/6px 6px no-repeat,linear-gradient(#fff,#fff) 0 100%/6px 6px no-repeat,linear-gradient(#fff,#fff) 100% 100%/6px 6px no-repeat;animation:mdsin .45s ease-out;transition:opacity .5s}
+.mds-screen[hidden]{display:none}
+.mds-screen.out{opacity:0;pointer-events:none}
+@keyframes mdsin{from{opacity:0}}
+.mds-screen .sea{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);image-rendering:pixelated;image-rendering:crisp-edges;image-rendering:pixelated;max-width:none}
+.mds-screen .shade{position:absolute;inset:0;background:linear-gradient(90deg,rgba(3,6,16,.93) 0%,rgba(3,6,16,.82) 26%,rgba(3,6,16,.28) 50%,rgba(3,6,16,0) 66%),linear-gradient(0deg,rgba(3,6,16,.7),rgba(3,6,16,0) 30%),linear-gradient(180deg,rgba(3,6,16,.45),rgba(3,6,16,0) 25%)}
+.mds-screen .shade.full{background:rgba(3,5,12,.8)}
+.mds-screen .st{position:absolute;left:50%;top:50%;width:1920px;height:1080px;transform-origin:center center}
+.mds-screen h1{position:absolute;left:110px;top:130px;margin:0;font:400 128px/.98 var(--head,'Sticker',sans-serif);text-transform:uppercase;letter-spacing:4px;color:#fff;text-shadow:0 6px 0 #0b1022,0 0 40px rgba(0,0,0,.7)}
+.mds-screen .sub{position:absolute;left:116px;top:396px;font:400 46px/1 var(--script,'Script',cursive);color:#f0d488;text-shadow:0 3px 0 #0b1022}
+.mds-screen h2{margin:0;font:400 76px/1 var(--head,'Sticker',sans-serif);color:#fff;text-shadow:0 4px 0 #000}
+.mds-screen .lead{margin:6px 0 0;font-size:26px;color:#c9c7cf}
+.mds-screen button{font:inherit;color:inherit;cursor:pointer}
+.mds-screen .items{position:absolute;left:100px;top:520px;display:flex;flex-direction:column;gap:14px;width:560px}
+.mds-screen .b{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;min-height:74px;padding:10px 30px;background:rgba(8,9,16,.72);border:2px solid #3a3940;font-size:32px;line-height:1.15;text-align:left;outline:none;position:relative}
+.mds-screen .b small{font-size:19px;color:#9c9aa3}
+.mds-screen .b.cur{background:var(--ticks4),rgba(39,39,45,.95);border-color:#c9c7cf;color:#f0d488}
+.mds-screen .b.gold{border-color:#f0d488;color:#f0d488}
+.mds-screen .b.dis{opacity:.4;cursor:default}
+.mds-screen .b.row{flex-direction:row;align-items:center;justify-content:center;gap:14px;text-align:center;min-height:64px;font-size:28px}
+.mds-screen .foot{position:absolute;left:110px;right:110px;bottom:34px;font-size:19px;color:#9c9aa3;display:flex;justify-content:space-between;text-shadow:0 2px 0 #000}
+.mds-screen .head{position:absolute;left:110px;top:70px}
+.mds-screen .btns{position:absolute;left:110px;right:110px;bottom:96px;display:flex;gap:18px;justify-content:center;flex-wrap:wrap}
+.mds-screen .btns .b{min-width:300px}
+.mds-screen .note{position:absolute;left:110px;right:110px;bottom:190px;text-align:center;font-size:24px;color:#f0d488;text-shadow:0 2px 0 #000}
+/* saved journeys */
+.mds-screen .list{position:absolute;left:110px;top:230px;width:1240px;max-height:640px;overflow-y:auto;display:flex;flex-direction:column;gap:12px;padding-right:12px;scrollbar-width:thin}
+.mds-screen .list .b{flex-direction:row;align-items:center;justify-content:flex-start;gap:26px;min-height:132px;flex:none;padding:8px 26px}
+.mds-screen .list canvas,.mds-screen .card canvas{image-rendering:pixelated;flex:none}
+.mds-screen .list canvas{width:96px;height:114px}
+.mds-screen .list .nm{font-size:36px;min-width:380px}.mds-screen .list .nm small{display:block;font-size:21px}
+.mds-screen .list .kv{display:grid;grid-template-columns:repeat(2,auto);gap:4px 44px;font-size:22px;color:#c9c7cf}
+.mds-screen .kv b{font-weight:400;color:#fff}
+.mds-screen .empty{position:absolute;left:110px;top:300px;font-size:30px;line-height:1.5;color:#c9c7cf;max-width:800px}
+.mds-screen .sheet{position:absolute;left:110px;top:230px;width:1220px;height:610px;display:flex;gap:50px;background:rgba(10,11,18,.9);border:2px solid #3a3940;padding:36px 44px}
+.mds-screen .sheet canvas{width:400px;height:475px;image-rendering:pixelated;flex:none;align-self:center;background:radial-gradient(ellipse 60% 55% at 50% 55%,#1d2440,transparent)}
+.mds-screen .sheet .kv{flex:1;display:flex;flex-direction:column;justify-content:center;font-size:25px}
+.mds-screen .sheet .kv div{display:flex;justify-content:space-between;gap:20px;padding:5px 2px;border-bottom:1px solid #2b2a31;color:#9c9aa3}
+.mds-screen .sheet h3{margin:0 0 10px;font:400 52px/1.1 var(--head,'Sticker',sans-serif)}
+/* the crew lobby */
+.mds-screen .slots{position:absolute;left:110px;right:110px;top:270px;display:grid;grid-template-columns:repeat(5,1fr);gap:24px}
+.mds-screen .card{height:520px;display:flex;flex-direction:column;align-items:center;gap:10px;padding:20px 14px;background:rgba(10,11,18,.9);border:2px solid #3a3940;text-align:center;position:relative}
+.mds-screen .card.full{background:var(--ticks4),rgba(14,16,28,.94);border-color:#66646c}
+.mds-screen .card canvas{width:256px;height:304px}
+.mds-screen .card .nm{font-size:32px;line-height:1.15;max-width:100%;overflow-wrap:anywhere}
+.mds-screen .card .tag{font-size:19px;letter-spacing:4px;text-transform:uppercase;color:#f0d488;min-height:28px}
+.mds-screen .card .rd{margin-top:auto;font-size:26px;padding:6px 22px;border:2px solid #66646c;color:#9c9aa3}
+.mds-screen .card .rd.on{border-color:#3fd089;color:#3fd089}
+.mds-screen .card.open{justify-content:center;color:#6c6a72;font-size:28px;border-style:dashed}
+.mds-screen .code{position:absolute;right:110px;top:76px;text-align:right}
+.mds-screen .code b{display:block;font:400 74px/1 var(--head,'Sticker',sans-serif);letter-spacing:12px;color:#f0d488}
+.mds-screen .code small{font-size:20px;color:#9c9aa3}
+.mds-screen .choose{position:absolute;left:560px;top:290px;width:800px;display:flex;flex-direction:column;gap:18px}
+.mds-screen .choose .b{align-items:center;text-align:center;min-height:100px}
+.mds-screen .choose label{display:flex;gap:14px;align-items:stretch;margin-top:14px}
+.mds-screen input{flex:1;min-width:0;font:400 36px var(--body,'Card',sans-serif);letter-spacing:10px;text-transform:uppercase;text-align:center;padding:8px;background:#05060a;color:#fff;border:2px solid #66646c;outline:none}
+.mds-screen input:focus{border-color:#f0d488}
+.mds-screen .choose label .b{min-height:64px;flex:none;width:280px}
+/* while the game is loading on the way to the lobby or to its settings */
+body.boarding::after{content:'Making ready…';position:fixed;inset:0;z-index:95;display:grid;place-items:center;background:#05070d;color:#f0d488;font:400 56px var(--script,'Script',cursive)}
+body.settingsonly #hud,body.settingsonly #game,body.settingsonly #ov{visibility:hidden}
+body.settingsonly{background:#05070d}
