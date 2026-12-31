@@ -16,10 +16,14 @@ window.MOBS = (() => {
     if (o.pose === 'guard') return set.wind[0];
     return set.idle[floor(o.t / 220) % set.idle.length];
   }
+  // sets cut from another sheet (the second quest's enemies): add(name, its rects, its movements, the sheet)
+  const extra = {};
+  const add = (name, rects, set, src) => { const img = new Image(); img.src = src; extra[name] = { rects, sets: { [name]: set }, img }; };
   // one figure with its feet at (x, y). left = which way it looks
   function one(g, name, x, y, o, fx, left) {
-    const M = F(), set = M.sets[name]; if (!set) return;
-    const [sx, sy, w, h, ax] = M.rects[frame(set, o)]; let img = pic(); if (!img.complete || !img.width) return;
+    const M = extra[name] || F(), set = M.sets[name]; if (!set) return;
+    if (o.down != null && !set.down) { fx = { ...fx, rot: (left ? 1 : -1) * Math.PI / 2 * min(1, o.down / .18), alpha: max(0, 1 - max(0, o.down - .9) * 1.4) }; o = { ...o, down: null, pose: 'hurt' }; } // a sheet with no drawing of the fall
+    const sheet = M.img || pic(), [sx, sy, w, h, ax] = M.rects[frame(set, o)]; let img = sheet; if (!img.complete || !img.width) return;
     let ux = sx, uy = sy;
     if (fx.tint && tinted) { tinted.width = w; tinted.height = h; const t = tinted.getContext('2d'); t.drawImage(img, sx, sy, w, h, 0, 0, w, h); t.globalCompositeOperation = 'source-atop'; t.fillStyle = fx.tint; t.fillRect(0, 0, w, h); img = tinted; ux = uy = 0; }
     g.save(); g.imageSmoothingEnabled = false; if (fx.alpha != null) g.globalAlpha = fx.alpha;
@@ -27,7 +31,7 @@ window.MOBS = (() => {
      if (fx.rot) { g.translate(0, -h / 2); g.rotate(fx.rot); g.translate(0, h / 2); }
     g.scale((left === !!set.left ? 1 : -1) * (1 + (fx.squash || 0)) * (fx.sx || 1), (1 - (fx.squash || 0)) * (fx.sy || 1));
     g.drawImage(img, ux, uy, w, h, -ax, -h + 1, w, h);
-    if (window.CHUNK) CHUNK.sharp(g, pic(), sx, sy, w, h, -ax, -h + 1); // the game halves the finished picture into big pixels: these keep every one of theirs, like Kizaru
+    if (window.CHUNK) CHUNK.sharp(g, sheet, sx, sy, w, h, -ax, -h + 1); // the game halves the finished picture into big pixels: these keep every one of theirs, like Kizaru
     g.restore();
   }
   // drawChar hands over here. o.dir: 1 right, 3 left; seen from the front or the back the figure keeps the side it last showed (fx.left says it, when the caller knows)
@@ -37,10 +41,10 @@ window.MOBS = (() => {
   }
   // the face in the talk window: the figure standing, four times as big
   function portrait(spec, done) {
-    const c = document.createElement('canvas'), M = F(), set = M.sets[nameOf(spec, spec.n)], [sx, sy, w, h] = M.rects[set.idle[0]], img = pic(); c.width = w * 4; c.height = h * 4;
+    const c = document.createElement('canvas'), name = nameOf(spec, spec.n), M = extra[name] || F(), set = M.sets[name], [sx, sy, w, h] = M.rects[set.idle[0]], img = M.img || pic(); c.width = w * 4; c.height = h * 4;
     const paint = () => { const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(img, sx, sy, w, h, 0, 0, w * 4, h * 4); if (done) done(c); };
     if (img.complete && img.width) paint(); else img.addEventListener('load', paint, { once: true });
     return c;
   }
-  return { draw, one, portrait, load: pic, nameOf };
+  return { draw, one, add, portrait, load: pic, nameOf };
 })();
