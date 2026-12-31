@@ -61,6 +61,8 @@
     C.row('laundry', [[73.5, 55], [83.5, 62], [36, 53.5], [48, 70]], 0); C.row('tent', [[60, 90], [50, 93], [84, 96], [44, 22]], 1); C.put('bonfire', 55, 92); C.put('bonfire', 46, 16); C.put('firebarrel', 73, 62); C.put('firebarrel', 93, 57); C.put('firebarrel', 45, 60); C.put('lanterns', 79, 55, 1); C.put('lanterns', 42, 52, 0); C.put('cards', 57, 88, 0); C.put('still', 63, 56);
     C.box([37, 49, 'barrel'], [46, 52, 'crate'], [74, 57, 'barrel'], [84, 52, 'stack'], [93, 53, 'crate'], [83, 58, 'barrel'], [103, 41, 'crate'], [113, 41, 'barrel'], [30, 42, 'crate'], [48, 77, 'stack'], [57, 95, 'crate']); C.row('palisade', [[45, 26], [45, 33]], 0);
     C.folk([33, 54, 54, 53], [44, 60], [55, 94], [54, 90], [70, 56, 92, 56], [79, 61], [96, 43, 118, 43], [34, 78, 54, 77], [26, 43], [58, 90], [46, 18]);
+    // the closed theatre of the second quest, east of Broken Row: nobody has played here in years
+    C.pave(113, 77, 23, 6); C.house(116, 69, 17, 8, 8, 'oldtheatre'); C.row('deadlamp', [[115, 79], [133, 79]], 0); C.box([113, 78, 'barrel'], [135, 77, 'crate']); C.row('mushrooms', [[113, 74], [135, 75]], 1);
     C.fire(68, 47); return C.done({ spawn: [66, 48], taste: 'lawless', horizon: 6, light: dusk(C) });
   });
 
