@@ -48,8 +48,10 @@
     if (!((p.parryT > 0 || p.blocking) && Math.abs(a) < 1.2)) { p.jikiN = n - 1; p.jikiWait = ARMOUR.every * 2; } // and it is a moment before another comes
     return { dmg: dmg * (1 - ARMOUR.cut * n), poise };
   }
-  const pack = (p) => [p.jikiN | 0];
+  const pack = (p) => [p.jikiN | 0, p.awake > 0 ? 1 : 0];
   function hit(t, mv, ang, dmg, W) {
+    if (mv.pinned) return t.def && t.def.boss ? undefined : { k: 'jikirotten', time: mv.pinned };
+    if (mv.ball) return t.def && t.def.boss ? undefined : { k: 'jikiball', time: mv.ball };
     const look = t.def && t.def.sprite; if (look && METAL.test(look.weapon || '')) gain(W.player, [t.x, t.y - 16], W);
     if (mv.fruit || mv.type !== 'light' || W.player.claw === 0) return;
     const big = mv.jk4 || mv.fx === 'smash';
@@ -74,6 +76,7 @@
   const GIB = { reach: 128, half: 22, span: 1.75, back: .25, over: .2, swing: .26, fling: 700 };
   // from the top down, whichever side the pirate looks to
   const side = (face) => (cos(face) >= -.01 ? 1 : -1);
+  const smooth = (v) => { const k = clamp(v, 0, 1); return k * k * (3 - 2 * k); };
   // where the arm points, t seconds after the wind-up ends, counted from straight ahead along the swipe: [t, angle].
   // Hauled back slowly, held a breath, whipped across in a fifth of a second, past the end, and settling back
   const KEYS = [[-.5, -1.45], [-.3, -1.6], [-.08, -2.15], [0, -2.2], [.06, -1.55], [.12, .15], [.18, 1.55], [.25, 2.15], [.36, 1.68], [.48, 1.82]];
@@ -136,6 +139,9 @@
     }
   }
   function cast(F, mv, c, mine, W) {
+    if (mv.parts === 'jikiassign') { bind(c, mv, mine, W); return true; }
+    if (mv.parts === 'jikibull') { charge(c, mv, mine, W); return true; }
+    if (mv.parts === 'jikirotten') { summon(c, mv, mine, W); return true; }
     if (mv.parts === 'jikidamned') { if (hypot(c.x - W.player.x, c.y - W.player.y) < 500) { W.noise(.9, .3, 260); W.noise(.3, .2, 3400); W.tone(55, .9, 'sawtooth', .14, -10); W.tone(900, .7, 'square', .07, -600); W.shake(12); } return true; }
     if (mv.parts === 'jikigibson') { if (hypot(c.x - W.player.x, c.y - W.player.y) < 340) { W.noise(.4, .24, 380); W.noise(.14, .14, 3000); W.tone(70, .45, 'square', .12, -30); W.tone(800, .2, 'triangle', .05, -500); W.shake(7); } return true; }
     if (mv.parts !== 'jikirepel') return false;
@@ -152,6 +158,9 @@
     jikiz: [[0, {}], [.3, { r: [6, 4], l: [-3, 6], lean: 1, crouch: 2, wide: 4 }], [.65, { r: [11, 1], l: [8, 3], lean: -1, crouch: 3, wide: 5 }], [1, { r: [3, 2], l: [1, 4], lean: -5, crouch: 4, wide: 6 }], [1.3, { r: [13, 1], l: [11, 3], lean: 7, crouch: 2, wide: 7 }], [2, { r: [13, 2], l: [11, 4], lean: 4, crouch: 2, wide: 6 }], [2.5, { r: [8, 5], l: [4, 7], lean: 1, wide: 4 }], [3, {}]],
     jikix: [[0, {}], [.35, { r: [-2, -2], l: [6, 3], lean: -3, crouch: 2, wide: 4 }], [.85, { r: [-7, -8], l: [7, 1], lean: -7, crouch: 4, wide: 8 }], [1, { r: [-8, -8], l: [8, 1], lean: -8, crouch: 5, wide: 8 }], [1.25, { r: [7, -7], l: [2, 4], lean: 2, crouch: 1, wide: 9, hop: 2 }], [1.5, { r: [14, 2], l: [-5, 6], lean: 10, crouch: 3, wide: 10 }], [1.8, { r: [9, 9], l: [-6, 5], lean: 9, crouch: 6, wide: 9 }], [2.3, { r: [5, 10], l: [-4, 7], lean: 6, crouch: 5, wide: 7 }], [2.65, { r: [3, 8], l: [0, 8], lean: 2, crouch: 2, wide: 4 }], [3, {}]],
     jikic: [[0, {}], [.3, { r: [6, 8], l: [-2, 8], lean: 2, crouch: 3, wide: 5 }], [.65, { r: [10, 3], l: [6, 4], lean: -1, crouch: 4, wide: 7 }], [1, { r: [11, 1], l: [7, 2], lean: 2, crouch: 5, wide: 9 }], [1.15, { r: [7, 0], l: [3, 1], lean: -8, crouch: 4, wide: 10 }], [2, { r: [9, 1], l: [5, 2], lean: -5, crouch: 5, wide: 10 }], [2.5, { r: [8, 6], l: [3, 7], lean: -1, crouch: 2, wide: 5 }], [3, {}]],
+    jikiassign: [[0, {}], [.35, { r: [6, 4], l: [-3, 6], lean: 1, crouch: 2, wide: 4 }], [.8, { r: [12, -3], l: [-4, 5], lean: -2, crouch: 3, wide: 6 }], [1, { r: [13, -2], l: [-4, 5], lean: 4, crouch: 3, wide: 7 }], [1.5, { r: [14, -1], l: [-4, 6], lean: 6, crouch: 2, wide: 7 }], [2.2, { r: [9, 3], l: [-2, 7], lean: 2, wide: 4 }], [3, {}]],
+    jikibull: [[0, {}], [.35, { r: [-2, -2], l: [6, 3], lean: -3, crouch: 2, wide: 4 }], [.85, { r: [-7, -8], l: [7, 1], lean: -7, crouch: 4, wide: 8 }], [1, { r: [-8, -8], l: [8, 1], lean: -8, crouch: 5, wide: 8 }], [1.4, { r: [14, 0], l: [-5, 6], lean: 9, crouch: 3, wide: 10 }], [2.3, { r: [11, 2], l: [-4, 7], lean: 5, crouch: 3, wide: 7 }], [3, {}]],
+    jikirotten: [[0, {}], [.3, { r: [0, -6], l: [0, -6], crouch: 6, wide: 8 }], [1, { r: [2, -16], l: [-2, -16], lean: -3, wide: 7 }], [2, { r: [6, -17], l: [-6, -17], lean: -5, wide: 9 }], [3, {}]],
     jikim4: [[0, {}], [.35, { r: [2, 7], l: [2, 7], crouch: 3, lean: 1, wide: 4 }], [.7, { r: [0, -8], l: [0, -8], lean: -3, wide: 4, hop: 2 }], [1, { r: [-2, -11], l: [-2, -11], lean: -5, wide: 5, hop: 5 }], [1.4, { r: [10, -3], l: [9, -3], lean: 3, wide: 6, hop: 3 }], [1.8, { r: [10, 10], l: [8, 10], lean: 8, crouch: 7, wide: 7, hop: 0 }], [2.5, { r: [9, 10], l: [7, 10], lean: 6, crouch: 6, wide: 6 }], [3, {}]],
   };
 
@@ -686,6 +695,589 @@
     for (const p of [W.player, ...W.mates.values()]) { const M = MEM.get(p); if (M && M.r) add(p.y + (M.dir === 2 ? -.5 : M.z && M.z.kind === 'x' ? (sin(armAt(M.z)) > .2 ? 90 : -.5) : M.z && M.z.kind === 'c' ? (sin(M.z.a) > -.2 ? 90 : -.5) : .5), () => worn(g, M, now, W)); }
   }
 
+  // ================= the Awakening: the form key at full mastery. 20 s awake, then 60 s of rest (as the Ice and the Mochi). New moves on the keys =================
+  const AWAKE = { time: 20, cd: 60 };
+  const awakeOf = (p, me) => (me ? p.awake > 0 : !!(p.fk && p.fk[1]));
+  function wake(p, W) {
+    if (p.awake > 0 || p.state === 'dead') return true;
+    const max = (window.COMBAT.FRUITS.jiki.mast || window.COMBAT.MASTERY).xp.length, no = W.mastery() < max ? `Awakening: needs Magnet mastery ${max} (now ${W.mastery()})` : p.awakeCd > 0 ? `Awakening: ${Math.ceil(p.awakeCd)}s` : '';
+    if (no) { W.floater(p.x, p.y - 54, no, '#c8a0a0'); return true; }
+    p.awake = AWAKE.time; p.fcd = [0, 0, 0];
+    W.floater(p.x, p.y - 70, 'AWAKENING', '#d4fff6', true); W.shake(10); W.noise(1, .22, 1800); W.tone(48, .9, 'sawtooth', .09, 40); W.tone(700, .6, 'square', .04, 900);
+    return true;
+  }
+  function awakeTick(p, dt) { if (p.awake > 0) { p.awake -= dt; if (p.awake <= 0) { p.awake = 0; p.awakeCd = AWAKE.cd; p.fcd = [0, 0, 0]; } } else p.awakeCd = max(0, (p.awakeCd || 0) - dt); }
+
+  // ---------- Z awakened, Assign (Nick's pick, "Scrap ball"): the enemy is made magnetic and all the metal about flies to them, clamps into one ball round them and crushes ----------
+  // range = how far ahead it finds them, else it closes `ahead` in front · r = what the ball takes in · come = the first pieces · shut = the ball is closed · squeeze = it draws in · crush · end · first = its share on closing
+  const BALL = { range: 240, ahead: 110, r: 44, come: .3, shut: 1.05, squeeze: 1.85, crush: 2.2, end: 3, first: .3 };
+  const BALLS = [];
+  const assign = K.move('Assign', 'You make an enemy magnetic. All the metal about flies to them, clamps into one great ball round them and crushes. A boss is never held.', 'jikiassign', 440, [.5, .25, .35], 40, 120, 12, { parts: 'jikiassign', short: 'Assign', icon: 'jiki_repel', knock: 0, radius: 0 });
+  function ballAt(c, W) {
+    let best = null, near = 1e9; for (const t of W.targets()) { const dx = t.x - c.x, dy = t.y - c.y, d = hypot(dx, dy), off = Math.abs(Math.atan2(sin(Math.atan2(dy, dx) - c.a), cos(Math.atan2(dy, dx) - c.a))); if (d < BALL.range && off < 1.2 && d + off * 60 < near && W.clear(c.x, c.y, t.x, t.y)) { near = d + off * 60; best = t; } }
+    return best;
+  }
+  function use(i, a, W) { const p = W.player; if (a.cast === 'jikiassign' && !(p.fcd[i] > 0) && W.canAct()) { const foe = ballAt({ x: p.x, y: p.y, a: p.face }, W); if (foe) p.face = Math.atan2(foe.y - p.y, foe.x - p.x); } }
+  function bind(c, m, mine, W) {
+    const foe = ballAt(c, W), q = { x: foe ? foe.x : c.x + cos(c.a) * BALL.ahead, y: foe ? foe.y : c.y + sin(c.a) * BALL.ahead, foe, big: clamp((foe && foe.def && foe.def.scale) || 1, 1, 1.7), t: 0, m, mine, beat: 0, pieces: ballPieces(), keys: [{}, {}] };
+    BALLS.push(q);
+  }
+  const hears = (q, W) => hypot(q.x - W.player.x, q.y - W.player.y) < 420;
+  function world(W, dt) {
+    bulls(W, dt);
+    rottens(W, dt);
+    for (let i = BALLS.length - 1; i >= 0; i--) {
+      const q = BALLS[i]; q.t += dt; const near = hears(q, W);
+      // until it is shut it goes where they go
+      if (q.foe && q.foe.alive && q.t < BALL.shut) { q.x = q.foe.x; q.y = q.foe.y; }
+      const inside = () => W.targets().filter((t) => hypot(t.x - q.x, (t.y - q.y) * 1.3) <= BALL.r * q.big + (t.r || 7));
+      if (q.beat === 0 && q.t >= BALL.come) { q.beat = 1; if (near) { W.noise(.7, .14, 2600); W.tone(90, .8, 'sawtooth', .07, 220); } }
+      if (q.beat === 1 && q.t >= BALL.shut) {
+        q.beat = 2; if (q.mine) for (const t of inside()) W.damage(t, { ...q.m, m: q.m.m * BALL.first, lunge: 0, uid: {}, ball: BALL.crush - q.t + .1, stag: 30, knock: .1 }, Math.atan2(t.y - q.y, t.x - q.x));
+        if (near) { W.shake(7); W.noise(.3, .24, 500); W.noise(.12, .14, 3400); W.tone(70, .35, 'square', .12, -30); }
+      }
+      if (q.beat === 2 && q.t >= BALL.squeeze) { q.beat = 3; if (near) { W.tone(40, .5, 'sawtooth', .12, 180); W.noise(.4, .12, 1400); W.shake(4); } }
+      if (q.beat === 3 && q.t >= BALL.crush) {
+        q.beat = 4; if (q.mine) for (const t of inside()) W.damage(t, { ...q.m, m: q.m.m * (1 - BALL.first), lunge: 0, uid: {}, knock: 60 }, Math.atan2(t.y - q.y, t.x - q.x));
+        if (near) { W.shake(q.mine ? 14 : 6); W.noise(.8, .3, 160); W.noise(.3, .2, 2800); W.tone(38, .7, 'sine', .28, -18); W.tone(900, .3, 'square', .05, -600); if (q.mine) W.freeze(.12); }
+      }
+      if (q.t > BALL.end) BALLS.splice(i, 1);
+    }
+  }
+  // ---- heavy scrap with real sides: each piece a few flat faces, turned, lit from the upper left and painted on the art pixels with a dark line round it ----
+  const MATS = [['#3a4054', '#5c657c', '#8a93a6', '#d2dae4'], ['#4a2416', '#7a3a20', '#a8552a', '#d68446'], ['#222432', '#343a4c', '#50586e', '#808aa0'], ['#60420e', '#94681a', '#e8bc48', '#ffe896'], ['#968a78', '#c8bca4', '#f0e8d2', '#fffffa'], ['#8a5cf0', '#b48cff', '#e6d4ff', '#ffffff']].map((m) => m.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))));
+  const EDGEC = [24, 22, 38], LIT = [-.449, .299, .838];
+  const norm = (v) => { const l = hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const add3 = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+  // a frame along d, rolled
+  function axes(d, roll) { const u = norm(d), t = Math.abs(u[2]) < .9 ? [0, 0, 1] : [0, 1, 0], v = norm(cross(t, u)), w = cross(u, v), c = cos(roll), s = sin(roll); return [u, add3([v[0] * c, v[1] * c, v[2] * c], w, s), add3([w[0] * c, w[1] * c, w[2] * c], v, -s)]; }
+  // faces: [corners around its own middle, the way it looks, which metal]
+  function slab(F, at, [u, v, w], a, b, d, mat) {
+    const P = (i, j, k) => add3(add3(add3(at, u, a * i), v, b * j), w, d * k);
+    for (const [ax, s] of [[0, 1], [0, -1], [1, 1], [1, -1], [2, 1], [2, -1]]) { const pts = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => { const q = ax === 0 ? [s, x, y] : ax === 1 ? [x, s, y] : [x, y, s]; return P(...q); }), n = [u, v, w][ax]; F.push([pts, [n[0] * s, n[1] * s, n[2] * s], mat]); }
+  }
+  function cog(F, at, axis, r, th, mat) {
+    const [u, v, w] = axes(axis, 0), pts = []; for (let i = 0; i < 16; i++) { const a = i / 16 * PI * 2, rr = r * (i % 4 < 2 ? 1.3 : 1); pts.push(add3(add3(at, v, cos(a) * rr), w, sin(a) * rr)); }
+    for (const s of [1, -1]) { F.push([pts.map((q) => add3(q, u, s * th / 2)), [u[0] * s, u[1] * s, u[2] * s], mat]); F.push([[0, 1, 2, 3, 4, 5, 6, 7].map((i) => add3(add3(add3(at, u, s * (th / 2 + .8)), v, cos(i / 8 * PI * 2) * r * .36), w, sin(i / 8 * PI * 2) * r * .36)), [u[0] * s, u[1] * s, u[2] * s], 2]); }
+    for (let i = 0; i < 16; i++) { const a = pts[i], b = pts[(i + 1) % 16]; F.push([[add3(a, u, th / 2), add3(b, u, th / 2), add3(b, u, -th / 2), add3(a, u, -th / 2)], norm(add3([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], at, -1)), mat]); }
+  }
+  // a piece of its own, built round nought: girder, plate, cog or bar
+  function piece(kind, dir, roll, big, mat) {
+    const F = [], [u, v, w] = axes(dir, roll);
+    if (kind === 0) { slab(F, [0, 0, 0], [u, v, w], big * 1.25, big * .1, big * .34, mat); for (const k of [-1, 1]) slab(F, add3([0, 0, 0], w, k * big * .36), [u, v, w], big * 1.25, big * .36, big * .09, mat); }
+    else if (kind === 1) { slab(F, [0, 0, 0], [u, v, w], big * .9, big * .7, big * .2, mat); for (const k of [-.62, .62]) slab(F, add3(add3([0, 0, 0], u, k * big), w, big * .24), [u, v, w], 1, 1, .7, 2); }
+    else if (kind === 2) cog(F, [0, 0, 0], dir, big * .72, big * .34, mat === 2 ? 3 : mat);
+    else slab(F, [0, 0, 0], [u, v, w], big * 1.1, big * .24, big * .24, mat);
+    return F;
+  }
+  // the ball: where each piece ends up on it, and where it comes from. Some are left out at the front, so they can be seen inside
+  function ballPieces() {
+    const L = [], N = 88, mats = [0, 0, 0, 0, 2, 1];
+    for (let i = 0; i < N; i++) {
+      const z = 1 - 2 * (i + .5) / N, a = i * 2.39996, f = Math.sqrt(1 - z * z), d = [cos(a) * f, sin(a) * f, z];
+      if (d[1] > .35 && Math.abs(d[0]) < .45 && z > -.25 && z < .65) continue;
+      const tang = norm(cross(d, [rnd(i + 1) - .5, rnd(i + 2) - .5, rnd(i + 3) - .5])), kind = i % 9 === 0 ? 2 : i % 4 === 0 ? 0 : 1, mat = kind === 2 && i % 18 === 0 ? 3 : mats[floor(rnd(i + 4) * mats.length)];
+      const F = piece(kind, kind === 2 ? d : tang, kind === 2 ? 0 : Math.atan2(d[1], d[0]), kind === 0 ? 9.5 : kind === 2 ? 9 : 6.5 + rnd(i + 5) * 3.5, mat);
+      L.push({ i, d, F, mid: d, late: rnd(i + 6), from: norm([d[0] + (rnd(i + 7) - .5), d[1] + (rnd(i + 8) - .5), max(-.1, d[2] + (rnd(i + 9) - .4))]) });
+    }
+    return L;
+  }
+  const SHEETS = new Map();
+  // paint some pieces: [faces, where its middle is] each, in art pixels from the ground under the ball
+  function scrap(g, key, gx, gy, list) {
+    if (!list.length) return;
+    const view = (p) => [p[0], p[1] * .6 - p[2] * .85, p[1] * .85 + p[2] * .6], faces = []; let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    list.forEach(([F, at], id) => { for (const [pts, n, mat] of F) { if (n[1] * .85 + n[2] * .6 <= .02) continue; const V = pts.map((p) => view(add3(at, p, 1))); for (const [x, y] of V) { x0 = min(x0, x); y0 = min(y0, y); x1 = max(x1, x); y1 = max(y1, y); } faces.push([V, n, mat, id]); } });
+    x0 = floor(x0) - 2; y0 = floor(y0) - 2; const w = Math.ceil(x1) - x0 + 3, h = Math.ceil(y1) - y0 + 3; if (w < 1 || h < 1 || w > 600 || h > 600) return;
+    let S = SHEETS.get(key); if (!S) { S = document.createElement('canvas'); SHEETS.set(key, S); } S.width = w; S.height = h;
+    const q = S.getContext('2d'), img = q.createImageData(w, h), D = img.data, deep = new Float32Array(w * h).fill(-1e9), who = new Int16Array(w * h).fill(-1), lit = new Uint8Array(w * h);
+    for (const [V, n, mat, id] of faces) {
+      const lam = n[0] * LIT[0] + n[1] * LIT[1] + n[2] * LIT[2], col = MATS[mat][lam > .55 ? 2 : lam > .05 ? 1 : 0];
+      // the depth over the face, from three of its corners
+      const [a, b] = [V[0], V[1]]; let c = V[2], det = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]); for (let k = 3; k < V.length && Math.abs(det) < 2; k++) { c = V[k]; det = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]); } if (Math.abs(det) < .01) continue;
+      const zx = ((b[2] - a[2]) * (c[1] - a[1]) - (c[2] - a[2]) * (b[1] - a[1])) / det, zy = ((c[2] - a[2]) * (b[0] - a[0]) - (b[2] - a[2]) * (c[0] - a[0])) / det;
+      let top = 1e9, bot = -1e9; for (const p of V) { top = min(top, p[1]); bot = max(bot, p[1]); }
+      for (let y = max(0, floor(top - y0)); y <= min(h - 1, Math.ceil(bot - y0)); y++) {
+        const Y = y0 + y + .5; let l = 1e9, r = -1e9;
+        for (let k = 0; k < V.length; k++) { const p = V[k], s = V[(k + 1) % V.length]; if ((p[1] > Y) === (s[1] > Y)) continue; const X = p[0] + (Y - p[1]) / (s[1] - p[1]) * (s[0] - p[0]); l = min(l, X); r = max(r, X); }
+        for (let x = max(0, round(l - x0)); x < min(w, round(r - x0)); x++) { const k = y * w + x, z = a[2] + zx * (x0 + x + .5 - a[0]) + zy * (Y - a[1]); if (z <= deep[k]) continue; deep[k] = z; who[k] = id; lit[k] = lam > .55 ? mat + 1 : 0; D[k * 4] = col[0]; D[k * 4 + 1] = col[1]; D[k * 4 + 2] = col[2]; D[k * 4 + 3] = 255; }
+      }
+    }
+    const set = (k, c) => { D[k * 4] = c[0]; D[k * 4 + 1] = c[1]; D[k * 4 + 2] = c[2]; D[k * 4 + 3] = 255; };
+    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+      const k = y * w + x, around = [k - 1, k + 1, k - w, k + w];
+      if (who[k] < 0) { if (around.some((j) => who[j] >= 0)) set(k, EDGEC); continue; }
+      if (around.some((j) => who[j] >= 0 && who[j] !== who[k] && deep[j] - deep[k] > 1.5)) set(k, EDGEC);
+      else if (lit[k] && who[k - w] !== who[k]) set(k, MATS[lit[k] - 1][3]);
+    }
+    q.putImageData(img, 0, 0); const sm = g.imageSmoothingEnabled; g.imageSmoothingEnabled = false; g.drawImage(S, ev(gx) + x0 * 2, ev(gy) + y0 * 2, w * 2, h * 2); g.imageSmoothingEnabled = sm;
+  }
+  // lightning: a thin white-hot crooked line in a violet glow, with a fork off it
+  function arc(g, x0, y0, x1, y1, seed, fork) {
+    const L = hypot(x1 - x0, y1 - y0); if (L < 6) return; const n = max(3, round(L / 12)), nx = -(y1 - y0) / L, ny = (x1 - x0) / L, P = [[x0, y0]];
+    for (let i = 1; i < n; i++) { const u = i / n, j = (rnd(seed + i * 7) - .5) * 20 + (rnd(seed + i * 13) - .5) * 8; P.push([x0 + (x1 - x0) * u + nx * j, y0 + (y1 - y0) * u + ny * j]); } P.push([x1, y1]);
+    const line = (col, s, off) => { g.fillStyle = col; for (let i = 1; i < P.length; i++) { const m = Math.ceil(hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]) / 2) || 1; for (let k = 0; k <= m; k++) g.fillRect(ev(P[i - 1][0] + (P[i][0] - P[i - 1][0]) * k / m) - off, ev(P[i - 1][1] + (P[i][1] - P[i - 1][1]) * k / m) - off, s, s); } };
+    g.globalAlpha = .3; line('#8c6cff', 6, 2); g.globalAlpha = 1; line('#f2ecff', 2, 0);
+    if (fork) { const a = P[floor(n / 2)], t = Math.atan2(y1 - y0, x1 - x0) + (rnd(seed + 3) > .5 ? .8 : -.8); arc(g, a[0], a[1], a[0] + cos(t) * L * .3, a[1] + sin(t) * L * .3, seed + 91, false); }
+  }
+  const HEART = 27; // how high the middle of the ball is, art pixels
+  // one ball at this moment, split into what is behind the one inside and what is before them
+  function ballNow(q) {
+    const t = q.t, R = 23 * q.big, pull = smooth((t - BALL.squeeze) / (BALL.crush - BALL.squeeze)), burst = t - BALL.crush, back = [], front = [], flying = [], trem = pull > 0 && burst < 0 ? (floor(t * 40) % 2) * 2 - 1 : 0;
+    for (const P of q.pieces) {
+      const from = BALL.come + P.late * (BALL.shut - BALL.come - .34), u = clamp((t - from) / .34, 0, 1); if (u <= 0) continue;
+      let at;
+      if (burst >= 0) { if (burst > .45 && (P.i + floor(burst * 30)) % 2) continue; const v = 120 + 90 * P.late; at = [P.d[0] * (R + v * burst), P.d[1] * (R + v * burst), max(1, HEART * q.big + P.d[2] * R + (P.d[2] * v + 60) * burst - 260 * burst * burst)]; }
+      else {
+        const r = R * (1 - .3 * pull) * (1 + .04 * sin(t * 23 + P.i)), home = [P.d[0] * r + trem, P.d[1] * r, HEART * q.big + P.d[2] * r], e = u * u;
+        at = u < 1 ? add3(home, P.from, (1 - e) * (90 + 50 * P.late)) : home;
+        if (u < 1) at[2] = max(2, at[2]);
+      }
+      (u < 1 && burst < 0 ? flying : P.d[1] < 0 ? back : front).push([P.F, at, P]);
+    }
+    return { back, front, flying };
+  }
+  function ballThings(add, ctx, W) {
+    for (const q of BALLS) {
+      let B = null; const now = () => B || (B = ballNow(q)), gx = q.x, gy = q.y;
+      add(gy - 1, () => scrap(ctx, q.keys[0], gx, gy, now().back), q);
+      add(gy + 1, () => {
+        const t = q.t, b = now(), step = floor(t * 18), hy = gy - HEART * q.big * 1.7, R = 46 * q.big;
+        scrap(ctx, q.keys[1], gx, gy, b.front);
+        // the pieces still on their way, each with the air torn behind it
+        for (const [F, at, P] of b.flying) {
+          const x = gx + at[0] * 2, y = gy + (at[1] * .6 - at[2] * .85) * 2, ex = P.from[0], ey = P.from[1] * .6 - P.from[2] * .85;
+          ctx.fillStyle = 'rgba(232,236,255,.7)'; for (let k = 6; k < 26; k += 2) ctx.fillRect(ev(x + ex * k), ev(y + ey * k), 2, 2);
+          scrap(ctx, P.F, gx, gy, [[F, at]]);
+        }
+        // the mark on them: light drawn in from all round
+        if (t < BALL.shut) for (let i = 0; i < 5; i++) { const a = i * 1.257 + step * .9, far = R + 26 + 30 * rnd(step + i); arc(ctx, gx + cos(a) * far, hy + sin(a) * far * .7, gx + cos(a) * 8, hy + sin(a) * 8, step * 13 + i, i % 2 === 0); }
+        else if (t < BALL.crush) for (let i = 0; i < 4; i++) { const a = i * 1.57 + step * 1.9, a2 = a + 1.1; arc(ctx, gx + cos(a) * R * .8, hy + sin(a) * R * .7, gx + cos(a2) * R * 1.35, hy + sin(a2) * R, step * 29 + i, i < 2); }
+        const burst = t - BALL.crush;
+        if (burst >= 0 && burst < .5) {
+          if (burst < .07) { ctx.fillStyle = 'rgba(242,236,255,.85)'; for (let y = -R; y <= R; y += 2) { const half = ev(Math.sqrt(R * R - y * y)); ctx.fillRect(ev(gx) - half, ev(hy + y * .9), half * 2, 2); } }
+          if (burst < .2) for (let i = 0; i < 8; i++) arc(ctx, gx, hy, gx + cos(i * .785 + .3) * (70 + 260 * burst), hy + sin(i * .785 + .3) * (50 + 180 * burst), step * 7 + i, true);
+          for (const [late, col] of [[0, '#f2ecff'], [.08, '#8c6cff']]) { const a = burst - late; if (a < 0 || a > .3) continue; const r = 30 + a * 420; ctx.fillStyle = col; for (let k = 0; k < 6.283; k += 3 / r) { if (a > .18 && sin(k * 17) < 0) continue; ctx.fillRect(ev(gx + cos(k) * r), ev(gy + sin(k) * r * .6), a < .16 ? 4 : 2, a < .16 ? 4 : 2); } }
+        }
+      }, q);
+    }
+  }
+  // on the ground: the shadow of the ball and the cracks it drives into it
+  function under(ctx) {
+    bullUnder(ctx);
+    rottenUnder(ctx);
+    for (const q of BALLS) {
+      const shut = smooth((q.t - BALL.come) / (BALL.shut - BALL.come)), fade = 1 - smooth((q.t - BALL.crush - .4) / .4), w = 52 * q.big * shut; if (w < 4) continue;
+      ctx.fillStyle = `rgba(16,12,34,${.34 * fade * (q.t < BALL.crush ? 1 : .4)})`; for (let y = -w * .42; y <= w * .42; y += 2) { const half = ev(w * Math.sqrt(1 - (y / (w * .43)) ** 2)); if (half > 0) ctx.fillRect(ev(q.x) - half, ev(q.y + y + 4), half * 2, 2); }
+      if (q.t < BALL.shut) continue;
+      const long = (q.t > BALL.crush ? 1.7 : 1) * q.big; ctx.fillStyle = `rgba(24,30,20,${.85 * fade})`;
+      for (let i = 0; i < 9; i++) { let a = i * .698 + rnd(i) * .4, x = q.x + cos(a) * 26 * q.big, y = q.y + sin(a) * 13 * q.big; for (let k = 0; k < 4; k++) { a += (rnd(i * 5 + k) - .5) * 1.1; const nx = x + cos(a) * 11 * long, ny = y + sin(a) * 6 * long; for (let j = 0; j < 6; j++) ctx.fillRect(ev(x + (nx - x) * j / 6), ev(y + (ny - y) * j / 6), k < 2 ? 4 : 2, 2); x = nx; y = ny; } }
+    }
+  }
+  // ---------- X awakened, Punk Corna Dio (Nick's pick, "Scrap bull"): a great bull builds itself out of iron in front of you, paws the ground and charges through everyone in its way ----------
+  // built = it is whole · go = it charges · stop = it has run its course and bursts · end · far = how far it runs · wide = half the lane · burst = how far the burst reaches · run / last = shares of its damage
+  const BULL = { built: .7, go: 1.05, stop: 1.8, end: 2.45, far: 190, wide: 52, burst: 95, view: 1.35, run: .65, last: .35, size: .86 };
+  const BULLS = [];
+  const corna = K.move('Punk Corna Dio', 'A great bull builds itself out of iron in front of you and charges, running over everyone in its way, then bursts apart.', 'jikibull', 620, [.4, .3, .5], 46, 150, 16, { parts: 'jikibull', short: 'Corna Dio', icon: 'jiki_arm', knock: 0, radius: 0 });
+  // the bull standing at nought, facing along x: [faces, where it sits, which part, how late it arrives]
+  let HERD = null;
+  const BONE = 4, GLOW = 5;
+  function hornOf(a, b, c, w) {
+    const mid = [0, 1, 2].map((i) => (a[i] + 2 * b[i] + c[i]) / 4), F = [];
+    for (let i = 0; i < 12; i++) { const t = i / 11, j = 1 - t, at = [0, 1, 2].map((k) => j * j * a[k] + 2 * t * j * b[k] + t * t * c[k] - mid[k]), d = [0, 1, 2].map((k) => 2 * j * (b[k] - a[k]) + 2 * t * (c[k] - b[k])), r = w * (1 - t * .85) / 2; slab(F, at, axes(d, .6), Math.max(1.5, hypot(...d) / 11), r, r, BONE); }
+    return [F, mid];
+  }
+  // plates, beams and cogs laid all over an egg shape
+  function hide(L, c, rx, ry, rz, n, size, part, seed) {
+    for (let i = 0; i < n; i++) {
+      const z = 1 - 2 * (i + .5) / n, a = i * 2.39996, f = Math.sqrt(1 - z * z), d = [cos(a) * f, sin(a) * f, z], at = [c[0] + d[0] * rx, c[1] + d[1] * ry, c[2] + d[2] * rz], tang = norm(cross(d, [rnd(seed + i) - .5, rnd(seed + i + 1) - .5, rnd(seed + i + 2) - .5])), mat = [0, 0, 0, 2, 1][floor(rnd(seed + i + 3) * 5)];
+      const F = i % 11 === 0 ? piece(2, d, 0, size, i % 22 === 0 ? 3 : 0) : i % 5 === 0 ? piece(0, tang, rnd(seed + i + 4) * 3, size * 1.05, mat) : piece(1, tang, Math.atan2(d[1], d[0]), size * (.8 + rnd(seed + i + 5) * .4), mat);
+      L.push({ F, at, part });
+    }
+  }
+  function herd() {
+    if (HERD) return HERD; const L = [];
+    hide(L, [-18, 0, 38], 33, 15, 19, 110, 7.5, 'body', 10);
+    hide(L, [12, 0, 38], 17, 13, 17, 55, 7, 'body', 200);
+    hide(L, [31, 2, 27], 13, 11, 13, 52, 5.5, 'head', 300);
+    hide(L, [43, 3, 20], 8, 8, 8, 24, 4, 'head', 400);
+    for (const [a, b, c] of [[[30, -9, 36], [44, -22, 40], [62, -14, 46]], [[30, 13, 34], [46, 26, 34], [64, 16, 44]]]) { const [F, at] = hornOf(a, b, c, 9); L.push({ F, at, part: 'head' }); }
+    // a dark muzzle with a brass ring through it, so the head reads apart from the body
+    { const F = []; slab(F, [0, 0, 0], axes([1, 0, -.25], 0), 6, 7.5, 6, 2); L.push({ F, at: [51, 3, 17], part: 'head' }); }
+    for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, F = []; slab(F, [0, 0, 0], axes([0, -sin(a), cos(a)], 0), 2.2, 1.6, 1.6, 3); L.push({ F, at: [57, 3 + cos(a) * 6.5, 10 + sin(a) * 6.5], part: 'head' }); }
+    for (let i = 0; i < 6; i++) { const [F, at] = hornOf([-34 + i * 10, 0, 55 - (i < 2) * 4], [-38 + i * 10, 0, 62], [-45 + i * 10, 0, 67], 6); L.push({ F, at, part: 'body' }); }
+    // brass bands on the horns, great cogs at shoulder and hip, a core burning through the iron and two smoking pipes
+    for (const [at, d] of [[[41, -15.5, 39], [.7, -.7, .1]], [[41, 19.5, 37.5], [.7, .7, .1]]]) { const F = []; slab(F, [0, 0, 0], axes(d, 0), 2.6, 4.8, 4.8, 3); L.push({ F, at, part: 'head' }); }
+    for (const [x, y, z, r] of [[9, 16, 41, 5.6], [-33, 17, 37, 5]]) for (const side of [-1, 1]) { const F = []; cog(F, [0, 0, 0], [0, side, 0], r, 4, 3); L.push({ F, at: [x, side * y, z], part: 'body' }); }
+    for (const side of [-1, 1]) for (const [x, z, y] of [[-15, 37, 16.5], [-10, 39, 17.5], [-5, 41, 17]]) { const F = []; slab(F, [0, 0, 0], axes([.35, 0, 1], 0), 7, 1.4, 1.2, GLOW); L.push({ F, at: [x, side * y, z], part: 'body' }); }
+    for (const side of [-1, 1]) { const d = [-.45, side * .3, .84]; let F = []; slab(F, [0, 0, 0], axes(d, 0), 9, 3, 3, 2); L.push({ F, at: [-2, side * 8, 59], part: 'body' }); F = []; slab(F, [0, 0, 0], axes(d, 0), 2, 4, 4, 3); L.push({ F, at: [-6, side * 10.8, 66.5], part: 'body' }); }
+    L.forEach((P, i) => { P.late = rnd(i + 31); P.from = norm([rnd(i + 32) - .5, rnd(i + 33) - .5, rnd(i + 34) * .6]); });
+    return HERD = L;
+  }
+  // a leg of blocks from the hip to the hoof
+  function leg(L, hip, foot, thick, seed) {
+    const d = [foot[0] - hip[0], foot[1] - hip[1], foot[2] - hip[2]], len = hypot(...d), n = max(3, round(len / (thick * .55)));
+    for (let i = 0; i < n; i++) { const u = i / (n - 1), F = []; slab(F, [0, 0, 0], axes(d, (rnd(seed + i) - .5) * .7), thick * .55, thick * (.5 + .08 * (i % 2)) * (1 - u * .15), thick * .5 * (1 - u * .15), i === n - 1 ? 2 : [0, 0, 2, 1][floor(rnd(seed + i + 9) * 4)]); L.push({ F, at: [hip[0] + d[0] * u, hip[1] + d[1] * u, hip[2] + d[2] * u], part: 'leg', late: rnd(seed + i), from: [0, 0, 1] }); }
+  }
+  function charge(c, m, mine, W) {
+    const a = c.a, x = c.x + cos(a) * 52, y = c.y + sin(a) * 40; let far = 40; while (far < BULL.far && W.clear(x, y, x + cos(a) * (far + 30), y + sin(a) * (far + 30))) far += 30;
+    BULLS.push({ x0: x, y0: y, x, y, a, turn: Math.atan2(sin(a) / .6, cos(a)), far, d: 0, t: 0, m, mine, got: new Set(), beat: 0, step: 0, keys: {} });
+  }
+  const bullAt = (q) => { const u = clamp((q.t - BULL.go) / (BULL.stop - BULL.go), 0, 1); return q.far * (u < .35 ? u * u / .35 * .9 : .315 + (u - .35) / .65 * .685); };
+  function bulls(W, dt) {
+    for (let i = BULLS.length - 1; i >= 0; i--) {
+      const q = BULLS[i]; q.t += dt; q.d = bullAt(q); q.x = q.x0 + cos(q.a) * q.d; q.y = q.y0 + sin(q.a) * q.d; const near = hears(q, W);
+      if (q.beat === 0 && q.t >= BULL.built) { q.beat = 1; if (near) { W.shake(6); W.noise(.5, .2, 240); W.tone(62, .5, 'sawtooth', .14, -20); } }
+      if (q.t >= BULL.go && q.t < BULL.stop) {
+        if (q.t >= BULL.go + q.step * .11) { q.step++; if (near) { W.noise(.1, .2, 170); W.tone(48, .12, 'sine', .2, -20); W.shake(q.mine ? 7 : 3); } }
+        if (q.mine) for (const t of W.targets()) { if (q.got.has(t)) continue; const dx = t.x - q.x0, dy = t.y - q.y0, along = dx * cos(q.a) + dy * sin(q.a), off = Math.abs(dy * cos(q.a) - dx * sin(q.a)); if (along > -40 && along < q.d + 74 && off < BULL.wide + (t.r || 7)) { q.got.add(t); W.damage(t, { ...q.m, m: q.m.m * BULL.run, lunge: 0, uid: {}, knock: 130 }, q.a + (dy * cos(q.a) - dx * sin(q.a) > 0 ? .6 : -.6)); W.freeze(.05); } }
+      }
+      if (!q.off && q.t >= BULL.go) { q.off = true; if (near) { W.shake(q.mine ? 10 : 4); W.noise(.4, .28, 900); W.tone(90, .35, 'sawtooth', .18, -50); } }
+      if (q.beat === 1 && q.t >= BULL.stop) {
+        q.beat = 2; const hx = q.x + cos(q.a) * 66, hy = q.y + sin(q.a) * 40;
+        if (q.mine) for (const t of W.targets()) if (hypot(t.x - hx, t.y - hy) <= BULL.burst + (t.r || 7)) W.damage(t, { ...q.m, m: q.m.m * BULL.last, lunge: 0, uid: {}, knock: 100 }, Math.atan2(t.y - hy, t.x - hx));
+        if (near) { W.shake(q.mine ? 14 : 6); W.noise(.8, .3, 160); W.noise(.3, .2, 2800); W.tone(36, .7, 'sine', .28, -18); if (q.mine) W.freeze(.1); }
+      }
+      if (q.t > BULL.end) BULLS.splice(i, 1);
+    }
+  }
+  let wide = 1;
+  function zoom(Z, W) {
+    const p = W.player, huge = (p.state === 'attack' && p.move && p.move.cast === 'jikirotten' && p.t < p.move.wu) || ROTTENS.some((q) => heardBy(q, W) && q.t < ROT.end - .5), big = BULLS.some((q) => hears(q, W) && q.t < BULL.end - .3);
+    const to = huge ? ROT.view : big ? BULL.view : 1; wide += Math.max(-.045, Math.min(.05, to - wide)); Z.v = Math.max(Z.v, Math.round(wide * 32) / 32);
+  }
+  // a billow of dust: round, curled at the edge, lit from the upper left
+  const DUST = [['#4a3a22', '#a8905c', '#d8c48c', '#f4e8c4'], ['#2a2440', '#7c789a', '#b6b0cc', '#eceaf6']];
+  function puff(ctx, x, y, r, mat, seed) {
+    const C = DUST[mat], disc = (cx, cy, rr, col) => { ctx.fillStyle = col; for (let j = -ev(rr); j <= rr; j += 2) { const half = ev(Math.sqrt(max(0, rr * rr - j * j))); if (half > 0) ctx.fillRect(ev(cx) - half, ev(cy) + j, half * 2, 2); } };
+    const lobes = [[0, 0, 1], [-.7, .2, .62], [.72, .15, .6], [.05 + (rnd(seed) - .5) * .5, -.62, .66]];
+    for (const [dx, dy, k] of lobes) disc(x + dx * r, y + dy * r, r * k + 2, C[0]);
+    for (const [dx, dy, k] of lobes) disc(x + dx * r, y + dy * r, r * k, C[1]);
+    for (const [dx, dy, k] of lobes) disc(x + dx * r - r * .14, y + dy * r - r * .18, r * k * .7, C[2]);
+    disc(x - r * .28, y - r * .5, r * .3, C[3]);
+  }
+  // the bull as it is now: every piece turned to the way it runs
+  function bullPieces(q) {
+    const t = q.t, run = t >= BULL.go && t < BULL.stop, paw = t >= BULL.built && t < BULL.go, burst = t - BULL.stop, L = [], gait = t * 26;
+    const bob = run ? Math.abs(sin(gait)) * 5 : sin(t * 7) * 1.2, rear = paw ? sin((t - BULL.built) / (BULL.go - BULL.built) * PI) * 7 : 0, nod = run ? -3 + sin(gait + 1) * 2 : paw ? -rear * .8 : 0;
+    const legs = [];
+    [[-36, -9, -50, 0], [-28, 10, -30, 1.1], [6, -9, 2, 3.1], [14, 10, 30, 4.2]].forEach(([hx, hy, fx, ph], n) => {
+      let foot = [fx, hy, 2];
+      if (run) foot = [hx + sin(gait + ph) * 26, hy, 2 + max(0, cos(gait + ph)) * 15];
+      else if (paw && n === 3) foot = [fx - 14 + sin(t * 30) * 14, hy, 2 + max(0, cos(t * 30)) * 11];
+      leg(legs, [hx, hy, 28 + bob], foot, 9.5, 500 + n * 40);
+    });
+    const c = cos(q.turn), sn = sin(q.turn), S = BULL.size, rot = (v) => [v[0] * c - v[1] * sn, v[0] * sn + v[1] * c, v[2]];
+    for (const P of [...herd(), ...legs]) {
+      let at = [P.at[0] * S, P.at[1] * S, (P.at[2] + (P.part === 'leg' ? 0 : bob) + (P.part === 'head' ? nod : 0) + (P.part !== 'leg' && P.at[0] > 0 ? rear : 0)) * S]; at = rot(at);
+      let flying = null;
+      if (t < BULL.built) { const from = .05 + P.late * (BULL.built - .35), u = clamp((t - from) / .3, 0, 1); if (u <= 0) continue; const off = (1 - u * u) * (80 + 60 * P.late), w = rot(P.from); at = [at[0] + w[0] * off, at[1] + w[1] * off, max(2, at[2] + w[2] * off)]; if (u < 1) flying = w; }
+      if (burst >= 0) { if (burst > .4 && (floor(burst * 30) + floor(P.late * 9)) % 2) continue; const v = 130 + 170 * P.late, out = norm([at[0] * .6 + 40 * c, at[1] * .6 + 40 * sn, at[2] - 24]); at = [at[0] + out[0] * v * burst, at[1] + out[1] * v * burst, max(2, at[2] + (out[2] * v + 90) * burst - 330 * burst * burst)]; }
+      L.push([P.F.map(([pts, n, mat]) => [pts.map((p) => { const r = rot(p); return [r[0] * S, r[1] * S, r[2] * S]; }), rot(n), mat]), at, flying]);
+    }
+    return { L, bob, nod, rear, rot, run, paw, burst };
+  }
+  function bullThings(add, ctx, W) {
+    for (const q of BULLS) add(q.y + 2, () => {
+      const t = q.t, B = bullPieces(q), step = floor(t * 18), c = cos(q.a), sn = sin(q.a), x = q.x, y = q.y, P = (p) => { const r = B.rot(p); return [x + r[0] * 2 * BULL.size, y + (r[1] * .6 - r[2] * .85) * 2 * BULL.size]; };
+      // the air torn behind it
+      if (B.run) for (let i = 0; i < 26; i++) { const back = 70 + rnd(step + i) * 110, side = (rnd(i * 3 + 1) - .5) * 80, up = 12 + rnd(i * 5 + 2) * 96, len = 30 + rnd(step * 2 + i) * 70; ctx.fillStyle = i % 3 ? 'rgba(232,236,255,.75)' : 'rgba(170,140,255,.8)'; for (let k = 0; k < len; k += 2) ctx.fillRect(ev(x - c * (back + k) - sn * side), ev(y - sn * (back + k) + c * side * .5 - up), 2, 2); }
+      // loose iron circling it: the far half behind, the near half in front
+      const orbit = (near_) => { if (t < BULL.built || B.burst >= 0) return; for (let i = 0; i < 18; i++) { const an = t * 4 + i * .349, s_ = sin(an); if ((s_ > 0) !== near_) continue; const ox = x + cos(an) * (115 + rnd(i) * 26), oy = y + s_ * 42 - 30 - rnd(i + 5) * 70 + sin(t * 6 + i) * 5, k = 2 + floor(rnd(i + 9) * 3) * 2; ctx.fillStyle = '#181626'; ctx.fillRect(ev(ox) - k - 2, ev(oy) - k / 2 - 2, k * 2 + 4, k + 4); ctx.fillStyle = i % 3 ? '#8a93a6' : '#a8552a'; ctx.fillRect(ev(ox) - k, ev(oy) - k / 2, k * 2, k); ctx.fillStyle = '#d2dae4'; ctx.fillRect(ev(ox) - k, ev(oy) - k / 2, k, 2); } };
+      orbit(false);
+      scrap(ctx, q.keys, x, y, B.L);
+      orbit(true);
+      for (const [, at, w] of B.L) if (w) { const sx = x + at[0] * 2, sy = y + (at[1] * .6 - at[2] * .85) * 2; ctx.fillStyle = 'rgba(232,236,255,.65)'; for (let k = 8; k < 24; k += 2) ctx.fillRect(ev(sx + w[0] * k), ev(sy + (w[1] * .6 - w[2] * .85) * k), 2, 2); }
+      if (B.burst < 0 && t >= BULL.built - .15) {
+        // its eyes blazing, steam out of its nose, violet fire out of its chimneys and lightning from horn to horn
+        const up = (x_, y_, z_) => P([x_, y_, z_ + B.bob + (x_ > 0 ? B.rear : 0) + (x_ > 23 ? B.nod : 0)]);
+        for (const side of [-1, 1]) {
+          if (B.rot([.6, side, 0])[1] > -.35) { const [ex, ey] = up(44, 3 + side * 9, 28); ctx.fillStyle = '#181626'; ctx.fillRect(ev(ex) - 12, ev(ey) - 6, 24, 12); ctx.fillStyle = '#8c5cff'; ctx.fillRect(ev(ex) - 10, ev(ey) - 4, 20, 8); ctx.fillStyle = '#e6d4ff'; ctx.fillRect(ev(ex) - 6, ev(ey) - 2, 14, 4); ctx.fillStyle = '#ffffff'; ctx.fillRect(ev(ex), ev(ey) - 2, 6, 4); for (let k = 0; k < (B.run ? 26 : 10); k += 2) { ctx.fillStyle = k < 8 ? '#e6d4ff' : '#8c5cff'; ctx.fillRect(ev(ex - c * (k + 6)), ev(ey - sn * (k + 6) - k * .25 + sin(t * 20 + k * .4) * 2), 2, 2); } }
+          for (let i = 0; i < 16; i++) { const u = (t * 2.6 + i / 16 + side * .17) % 1, [fx_, fy_] = up(-7 - u * (B.run ? 46 : 12), side * (11.5 + sin(u * 9 + i) * 3), 69 + u * 30), r = ev(3 + sin(u * PI) * 9); if (r < 2) continue; ctx.fillStyle = u < .25 ? '#ffffff' : u < .5 ? '#d4bcff' : u < .75 ? '#8c5cff' : '#3c2c6c'; for (let j = -r / 2; j < r / 2; j += 2) { const half = ev(Math.sqrt(max(0, r * r / 4 - j * j))); if (half > 0) ctx.fillRect(ev(fx_) - half, ev(fy_) + j, half * 2, 2); } }
+        }
+        const [ax, ay] = up(62, -14, 46), [bx, by] = up(64, 16, 44);
+        if (B.run && step % 3 === 0) arc(ctx, ax, ay, bx, by, step * 29 + 5, true);
+        for (let i = 0; i < 4; i++) { const [lx, ly] = up(-40 + rnd(step + i) * 70, (rnd(step + i + 7) - .5) * 24, 54); arc(ctx, lx, ly, lx + (rnd(step * 3 + i) - .5) * 90 - c * 30, ly - 20 - rnd(step * 5 + i) * 50, step * 17 + i, i < 2); }
+        // the air splitting in front of its horns
+        if (B.run) for (let k = 0; k < 3; k++) { const u = (t * 5 + k / 3) % 1, [hx_, hy_] = up(84 - u * 34, 0, 30), R = 24 + u * 58; ctx.fillStyle = u < .4 ? '#ffffff' : '#b48cff'; for (let an = -1.25; an <= 1.25; an += 2.5 / R) { const fwd = cos(an) * R * .34, sd = sin(an) * R, th = u < .7 ? 4 : 2; ctx.fillRect(ev(hx_ + c * fwd - sn * sd), ev(hy_ + sn * fwd + c * sd * .8), th, th); } }
+      }
+      // the dirt its hooves tear up
+      if (B.run || B.paw) for (let i = 0; i < 20; i++) { const u = (t * 3.2 + rnd(i + 60)) % 1, back = (B.run ? 60 + u * 130 : -u * 20), side = (rnd(i + 61) - .5) * (60 + u * 70), r = ev(6 * (1 - u) + 2); const dx = x - c * back - sn * side, dy = y - sn * back + c * side * .6 - sin(u * PI) * (14 + rnd(i + 62) * 26); if (i % 3) puff(ctx, dx, dy, r * .9 + 2, 0, i); else { ctx.fillStyle = '#3c2e1a'; ctx.fillRect(ev(dx) - 4, ev(dy) - 2, 8, 6); ctx.fillStyle = '#8a6c40'; ctx.fillRect(ev(dx) - 2, ev(dy) - 4, 6, 4); } }
+      const g = t - BULL.go;
+      if (g >= 0 && g < .4) {
+        const gx = q.x0, gy = q.y0;
+        if (g < .16) for (let i = 0; i < 9; i++) arc(ctx, gx + cos(i * .7) * 20, gy - 40 + sin(i * .7) * 20, gx + cos(i * .7) * (110 + 260 * g), gy - 40 + sin(i * .7) * (70 + 170 * g), step * 11 + i, i % 3 === 0);
+        for (const [late, col] of [[0, '#f2ecff'], [.09, '#8c6cff']]) { const a2 = g - late; if (a2 < 0 || a2 > .28) continue; const r = 30 + a2 * 420; ctx.fillStyle = col; for (let k = 0; k < 6.283; k += 3 / r) { if (a2 > .17 && sin(k * 19) < 0) continue; const th = ev(10 - a2 * 26) || 2; ctx.fillRect(ev(gx + cos(k) * r), ev(gy + sin(k) * r * .6), th, th); } }
+      }
+      const b = B.burst;
+      if (b >= 0 && b < .45) {
+        const hx = x + c * 66, hy = y + sn * 40 - 30;
+        if (b < .07) { ctx.fillStyle = 'rgba(242,236,255,.85)'; for (let j = -110; j <= 110; j += 2) { const half = ev(Math.sqrt(12100 - j * j)); ctx.fillRect(ev(hx) - half, ev(hy + j * .65), half * 2, 2); } }
+        if (b < .26) for (let i = 0; i < 14; i++) arc(ctx, hx, hy, hx + cos(i * .449) * (130 + 420 * b), hy + sin(i * .449) * (90 + 290 * b), step * 7 + i, i % 2 === 0);
+        // a churning wall of dust rolling out, the far side drawn first
+        const roll = [];
+        for (let i = 0; i < 46; i++) { const an = rnd(i + 90) * 6.283, u = b / .45, reach = (40 + rnd(i + 91) * 150) * (1 - (1 - u) * (1 - u)), r = (14 + rnd(i + 92) * 18) * (1 - u * u * .85); if (r < 4) continue; roll.push([hy + 30 + sin(an) * reach * .55 - u * 40 * rnd(i + 93), hx + cos(an) * reach, r, i % 3 ? 0 : 1, i]); }
+        for (const [dy, dx, r, mat, i] of roll.sort((p, q2) => p[0] - q2[0])) puff(ctx, dx, dy, r, mat, i);
+        for (const [late, col] of [[0, '#f2ecff'], [.08, '#8c6cff']]) { const a = b - late; if (a < 0 || a > .3) continue; const r = 40 + a * 460; ctx.fillStyle = col; for (let k = 0; k < 6.283; k += 3 / r) { if (a > .18 && sin(k * 17) < 0) continue; ctx.fillRect(ev(hx + cos(k) * r), ev(hy + 30 + sin(k) * r * .6), 4, 4); } }
+      }
+    }, q);
+  }
+  // on the ground: its shadow, and the two ruts it ploughs
+  function bullUnder(ctx) {
+    for (const q of BULLS) {
+      const fade = 1 - smooth((q.t - BULL.stop - .3) / .35), c = cos(q.a), sn = sin(q.a), w = 74 * smooth(q.t / BULL.built);
+      if (w > 4 && q.t < BULL.stop) { ctx.fillStyle = 'rgba(16,12,34,.32)'; for (let y = -w * .34; y <= w * .34; y += 2) { const half = ev(w * Math.sqrt(1 - (y / (w * .35)) ** 2)); if (half > 0) ctx.fillRect(ev(q.x) - half, ev(q.y + y), half * 2, 2); } }
+      for (const side of [-1, 1]) for (let d = 0; d < q.d; d += 3) { const j = (rnd(floor(d / 9) + side * 7) - .5) * 7, x = q.x0 + c * d - sn * (side * 24 + j), y = q.y0 + sn * d + c * (side * 16 + j * .5); ctx.fillStyle = `rgba(40,26,14,${.8 * fade})`; ctx.fillRect(ev(x) - 4, ev(y) - 2, 10, 6); ctx.fillStyle = `rgba(196,164,104,${.75 * fade})`; ctx.fillRect(ev(x) - 4, ev(y) - 4 + (side > 0 ? 8 : 0), 8, 2); }
+    }
+  }
+  // ---------- C awakened, Punk Rotten (Nick's picture): all the island's iron builds a spiked skull and two spiked wheel fists over it. The fists hammer the island, then both come down at once ----------
+  // grab = everyone under it is pinned · up = it is whole and roars · rain = the first punch · n punches, one each `every` · wind = both fists rise · crush = both land · end · first / each = shares of the damage
+  const ROT = { reach: 900, view: 2.7, grab: .5, up: 1.6, rain: 2.3, every: .21, n: 12, slam: .16, wind: 4.9, crush: 5.5, burst: 6, end: 7.1, first: .1, each: .04 };
+  const ROTTENS = [];
+  const heardBy = (q, W) => q.mine || hypot(q.sx - W.player.x, q.sy - W.player.y) < 1000;
+  const rotten = K.move('Punk Rotten', 'All the metal of the island builds a spiked skull and two spiked fists over it. They hammer everything below, then come down together.', 'jikirotten', 900, [1.1, .4, .6], 60, 130, 60, { parts: 'jikirotten', short: 'Rotten', icon: 'jiki_beam', knock: 0, radius: 0, jetBlow: 1 });
+  const ART = {};
+  if (typeof Image !== 'undefined') for (const k of ['parts', 'name']) { ART[k] = new Image(); ART[k].src = 'fx/jiki-rotten-' + k + '.png'; }
+  const ready = (k) => ART[k] && ART[k].complete && ART[k].naturalWidth;
+  // where every piece of junk sits: [x, y, w, h on the sheet, x, y in the thing it belongs to]
+  let JUNKS = null;
+  if (typeof fetch === 'function') fetch('fx/jiki-rotten-parts.json').then((r) => r.json()).then((d) => { JUNKS = d; }).catch(() => {});
+  const junkReady = () => JUNKS && ready('parts');
+  function summon(c, m, mine, W) {
+    const q = { x: c.x, y: c.y, sx: c.x, sy: c.y, t: 0, m, mine, got: new Set(), next: 0, lands: [], beat: {}, punches: [] };
+    for (let i = 0; i < ROT.n; i++) { const side = i % 2 ? 1 : -1, sd = (c.x * 7 + c.y * 13 + i * 97) % 997; q.punches.push({ side, x: c.x + side * (90 + rnd(sd) * 420), y: c.y - 10 + rnd(sd + 1) * 260, at: ROT.rain + i * ROT.every }); }
+    ROTTENS.push(q);
+  }
+  const inReach = (q, t) => q.got.has(t) || hypot(t.x - q.sx, t.y - q.sy) <= ROT.reach + (t.r || 7);
+  const blow = (q, W, t, share, extra) => W.damage(t, { ...q.m, m: q.m.m * share, lunge: 0, uid: {}, ...extra }, Math.atan2(t.y - q.y, t.x - q.x));
+  function rottens(W, dt) {
+    for (let i = ROTTENS.length - 1; i >= 0; i--) {
+      const q = ROTTENS[i]; q.t += dt; const heard = heardBy(q, W);
+      const once = (name, at, f) => { if (!q.beat[name] && q.t >= at) { q.beat[name] = true; f(); } };
+      if (q.mine && q.t >= ROT.grab && q.t < ROT.grab + .3) for (const t of W.targets()) if (!q.got.has(t) && inReach(q, t)) { q.got.add(t); blow(q, W, t, ROT.first, { pinned: max(.4, ROT.crush - q.t + .15), stag: 20, knock: .1 }); }
+      once('call', .1, () => { if (heard) { W.shake(6); W.noise(1.4, .18, 300); W.tone(44, 1.4, 'sawtooth', .1, 90); } });
+      once('roar', ROT.up, () => { if (heard) { W.shake(16); W.noise(.9, .3, 140); W.noise(.3, .2, 2400); W.tone(36, 1, 'sine', .3, -12); if (q.mine) W.freeze(.12); } });
+      // each punch goes for whoever stands near where it was headed
+      while (q.next < q.punches.length && q.t >= q.punches[q.next].at - ROT.slam) { const P = q.punches[q.next++]; let best = null, near = 210; for (const e of W.enemies()) if (e.alive) { const d = hypot(e.x - P.x, e.y - P.y); if (d < near) { near = d; best = e; } } if (best) { P.x = best.x + P.side * 12; P.y = best.y + ((q.next % 3) - 1) * 10; } }
+      while (q.lands.length < q.punches.length && q.t >= q.punches[q.lands.length].at) {
+        q.lands.push(q.punches[q.lands.length]);
+        if (heard) { W.shake(q.mine ? 12 : 4); W.noise(.3, .26, 130); W.noise(.12, .16, 2600); W.tone(40, .28, 'sine', .28, -16); }
+        if (q.mine) for (const t of W.targets()) if (inReach(q, t)) blow(q, W, t, ROT.each, { stag: 8, knock: .1 });
+      }
+      once('wind', ROT.wind, () => { if (heard) { W.shake(8); W.noise(.6, .2, 500); W.tone(60, .6, 'sawtooth', .14, 220); } });
+      once('crush', ROT.crush, () => {
+        if (q.mine) for (const t of W.targets()) if (inReach(q, t)) blow(q, W, t, 1 - ROT.first - ROT.each * ROT.n, { stag: q.m.stag, knock: 60 });
+        if (heard) { W.shake(22); W.noise(1.6, .36, 100); W.noise(.8, .26, 1300); W.noise(.5, .18, 3200); W.tone(30, 1.6, 'sine', .34, -10); W.tone(62, 1, 'sawtooth', .12, -40); if (q.mine) W.freeze(.2); }
+      });
+      if (q.t > ROT.end) ROTTENS.splice(i, 1);
+    }
+  }
+  // one loose piece of junk on the screen, its own pixels kept
+  function junk(ctx, P, x, y, turn) {
+    const [sx, sy, w, h] = P;
+    ctx.save(); ctx.translate(ev(x + w), ev(y + h)); ctx.rotate(turn); ctx.drawImage(ART.parts, sx, sy, w, h, -w, -h, w * 2, h * 2); ctx.restore();
+  }
+  // the whole thing is drawn on a sheet of its own, one dot for each pixel of the ground, so it can turn and bend and stay on one grid
+  const SHEET = { w: 1000, h: 700, c: null, g: null, x: 0, y: 0 };
+  const sheet = () => { if (!SHEET.c) { SHEET.c = document.createElement('canvas'); SHEET.c.width = SHEET.w; SHEET.c.height = SHEET.h; SHEET.g = SHEET.c.getContext('2d'); } return SHEET; };
+  const outBack = (p) => 1 + 2.4 * (p - 1) ** 3 + 1.4 * (p - 1) ** 2;
+  // how each turning thing has turned by now (radians): the fists' wheels race as they strike, the hoop and cog never stop
+  function turned(q, what) {
+    const t = q.t, late = max(0, t - ROT.wind);
+    if (what === 'ship') return -t * .5 - late * late * 2.5;
+    if (what === 'cog') return t * 1.6 + late * late * 5;
+    if (what === 'hoop') return -t * 2.2 - late * late * 6;
+    const side = what === 'left' ? -1 : 1; let a = t * 2.4 + min(late, ROT.crush - ROT.wind) ** 2 * 26;
+    for (const P of q.punches) if (P.side === side) a += 6.283 * smooth((t - P.at + .2) / .42);
+    return a * -side;
+  }
+  // a thing built of junk, standing in a pose: it spirals in out of the air (u 0..1), lives and turns while it stands, and later bursts apart (b, seconds since)
+  // O: { group, x, y (where its middle is on the ground's picture), px, py (that middle on its own picture), rot, sx, sy, seed, lag(i, P) -> pose of a piece that trails }
+  function built(q, O, u, b) {
+    const g = SHEET.g, list = JUNKS[O.group], n = list.length, H = JUNKS.hubs, t = q.t;
+    for (let i = 0; i < n; i++) {
+      const P = list[i], k = O.seed + i * 13, [sx, sy, w, h, dx, dy, tag] = P, from = i / n * .42 + rnd(k) * .18, p = clamp((u - from) / .4, 0, 1); if (p <= 0) continue;
+      const S = O.lag ? O.lag(P) : O, cx = dx + w / 2, cy = dy + h / 2;
+      let ox = 0, oy = 0, spin = 0, size = 1;
+      // magnetism never holds quite still: a ripple runs through it
+      if (p >= 1 && b <= 0) { oy = sin(t * 7 - (cx + cy) * .045) * 1.1; ox = cos(t * 5 - cy * .06) * .7; }
+      if (tag === 5) { const r = hypot(cx - O.px, cy - O.py + 8) || 1, push = sin(t * 9 - r * .09 + cx * .03) * 3.5 + (t >= ROT.up && t < ROT.up + .5 ? sin((t - ROT.up) * 2 * PI) * 14 : 0); ox += (cx - O.px) / r * push; oy += (cy - O.py + 8) / r * push; }
+      // spiralling in, faster the nearer it gets, a little past its place and back
+      if (p < 1) { const e = outBack(p), away = (1 - e) * (210 + rnd(k + 2) * 190), a = Math.atan2(cy - O.py, cx - O.px) + rnd(k + 1) * 2 - 1 + (1 - min(1, e)) * 3.6; ox += cos(a) * away; oy += sin(a) * away * .72; spin = (1 - e) * (5 + rnd(k + 3) * 6) * (i % 2 ? 1 : -1); size = .55 + .45 * min(1, e); }
+      if (b > 0) { const s = max(0, b - rnd(k + 4) * .2); if (s > 0) { if (s > .85 && (floor(s * 30) + i) % 2) continue; ox += ((cx - O.px) * 1.7 + (rnd(k + 5) - .5) * 190) * s * (2 - s); oy += (-60 - rnd(k + 6) * 130) * s + 380 * s * s; spin = s * (5 + rnd(k + 7) * 9) * (i % 2 ? 1 : -1); } }
+      g.setTransform(1, 0, 0, 1, Math.round((S.x - SHEET.x) / 2), Math.round((S.y - SHEET.y) / 2));
+      if (Math.abs(S.rot) > .012) g.rotate(S.rot);
+      g.scale(S.sx, S.sy); g.translate(-O.px, -O.py);
+      const what = tag === 1 ? O.group : tag === 2 ? 'ship' : tag === 3 ? 'cog' : tag === 4 ? 'hoop' : null;
+      if (what) { // turned in its own slanted plane
+        const [hx, hy, ax, ay, bx, by] = H[what], th = O.turn[what], c = cos(th), s_ = sin(th), det = ax * by - bx * ay;
+        const m00 = ax * c + bx * s_, m10 = ay * c + by * s_, m01 = -ax * s_ + bx * c, m11 = -ay * s_ + by * c;
+        g.translate(hx, hy); g.transform((m00 * by - m01 * ay) / det, (m10 * by - m11 * ay) / det, (m01 * ax - m00 * bx) / det, (m11 * ax - m10 * bx) / det, 0, 0); g.translate(-hx, -hy);
+      }
+      g.translate(Math.round(cx + ox), Math.round(cy + oy)); if (spin) g.rotate(spin); if (size !== 1) g.scale(size, size);
+      g.drawImage(ART.parts, sx, sy, w, h, -w / 2, -h / 2, w, h);
+      // the clank as it fits into place
+      const since = u - from - .4; if (b <= 0 && u < 1 && since >= 0 && since < .035 && i % 3 === 0) { g.fillStyle = '#ffffff'; g.fillRect(-4, 0, 9, 1); g.fillRect(0, -4, 1, 9); }
+    }
+  }
+  // the faint copies behind a swing are the thing as one picture, so a frame draws each in one go
+  const WHOLE = {};
+  function ghost(O) {
+    let W_ = WHOLE[O.group];
+    if (!W_) {
+      const L = JUNKS[O.group], x = min(...L.map((P) => P[4])), y = min(...L.map((P) => P[5])), c = document.createElement('canvas'); c.width = max(...L.map((P) => P[4] + P[2])) - x; c.height = max(...L.map((P) => P[5] + P[3])) - y;
+      const g = c.getContext('2d'); for (const P of L) g.drawImage(ART.parts, P[0], P[1], P[2], P[3], P[4] - x, P[5] - y, P[2], P[3]);
+      W_ = WHOLE[O.group] = { c, x, y };
+    }
+    const g = SHEET.g; g.setTransform(1, 0, 0, 1, Math.round((O.x - SHEET.x) / 2), Math.round((O.y - SHEET.y) / 2)); g.rotate(O.rot); g.scale(O.sx, O.sy); g.drawImage(W_.c, W_.x - O.px, W_.y - O.py);
+  }
+  // where a fist is, and how it is held, at any moment: it winds back, whips down in a curve, flattens as it lands and springs back
+  function fistPose(q, side, t) {
+    const rest = [q.x + side * 468 + sin(t * 2.3 + side) * 14, q.y - 130 + sin(t * 4.2 + side * 2) * 20];
+    const bez = (a, c, b, k) => [0, 1].map((i) => (1 - k) ** 2 * a[i] + 2 * (1 - k) * k * c[i] + k * k * b[i]);
+    const lift = (P) => [q.x + side * 500 + (P.x - q.x) * .12, q.y - 270];
+    let at = rest, rot = sin(t * 2.7 + side) * .04, sx = 1, sy = 1, prev = null;
+    if (t >= ROT.wind - .12) {
+      const high = [q.x + side * 345, q.y - 290], down = [q.x + side * 190, q.y - 145], fall = ROT.crush - .2;
+      const last = q.punches.filter((P) => P.side === side).pop(), from = bez([last.x, last.y - 190], [(last.x + rest[0]) / 2, rest[1] - 90], rest, smooth((ROT.wind - .12 - last.at) / .3));
+      if (t < fall) { const k = smooth((t - ROT.wind + .12) / .5); at = bez(from, [q.x + side * 560, q.y - 190], high, k); const tremble = clamp((t - ROT.wind - .3) / .2, 0, 1); at[0] += sin(t * 71) * 5 * tremble; at[1] += sin(t * 57 + side) * 4 * tremble; rot = side * .28 * k; sx = 1 + .06 * k; sy = 1 + .06 * k; }
+      else if (t < ROT.crush) { const k = ((t - fall) / .2) ** 2.4; at = bez(high, [q.x + side * 330, q.y - 420], down, k); rot = side * (.28 - .5 * k); sx = 1 - .08 * k; sy = 1 + .12 * k; }
+      else { const a = t - ROT.crush, j = Math.exp(-a * 8) * cos(a * 30); at = [down[0], down[1] + 34 * j]; rot = -side * .22 * Math.exp(-a * 6); sx = 1 + .28 * j; sy = 1 - .26 * j; }
+      return { x: at[0], y: at[1], rot, sx, sy };
+    }
+    for (const P of q.punches) {
+      if (P.side !== side) continue;
+      const start = P.at - .24, hit = [P.x, P.y - 190];
+      if (t < start) break;
+      prev = P;
+      if (t < P.at) { // wind back, then whip
+        const k = (t - start) / .24, was = q.punches.filter((o) => o.side === side && o.at < P.at).pop();
+        const origin = was ? bez([was.x, was.y - 190], [(was.x + rest[0]) / 2, rest[1] - 70], rest, smooth((start - was.at) / .2)) : rest;
+        if (k < .46) { const e = smooth(k / .46); at = bez(origin, [origin[0] + side * 70, origin[1] - 20], lift(P), e); rot = side * .26 * e; sx = 1 - .04 * e; sy = 1 + .04 * e; }
+        else { const e = ((k - .46) / .54) ** 2.2; at = bez(lift(P), [hit[0] + side * 60, lift(P)[1] - 110], hit, e); rot = side * (.26 - .46 * e); sx = 1 - .12 * e; sy = 1 + .14 * e; }
+        return { x: at[0], y: at[1], rot, sx, sy };
+      }
+    }
+    if (prev) { const a = t - prev.at, hit = [prev.x, prev.y - 190], e = smooth((a - .04) / .2), j = Math.exp(-a * 13) * cos(a * 34);
+      at = bez(hit, [(hit[0] + rest[0]) / 2, rest[1] - 70], rest, e); at[1] += 26 * j; rot = -side * .2 * Math.exp(-a * 7); sx = 1 + .3 * j; sy = 1 - .26 * j; }
+    return { x: at[0], y: at[1], rot, sx, sy };
+  }
+  const fistAt = (q, side) => { const F = fistPose(q, side, q.t); return { at: [F.x, F.y] }; };
+  // the head: it breathes and sways, throws itself about as it roars, nods into every blow, rears up and comes down with the last
+  function headPose(q, t) {
+    let x = q.x + sin(t * 1.7) * 14, y = q.y - 536 + 336 + sin(t * 3.1) * 13, rot = sin(t * 1.3) * .035, sx = 1 + sin(t * 3.1) * .012, sy = 1 - sin(t * 3.1) * .012;
+    const roar = t - ROT.up; if (roar >= 0 && roar < .8) { const j = Math.exp(-roar * 5) * sin(roar * 17); sx += .16 * j; sy += .16 * j; rot += sin(roar * 34) * .06 * Math.exp(-roar * 5); y -= 40 * Math.exp(-roar * 4) * sin(min(1, roar * 3) * PI / 2); }
+    for (const P of q.punches) { const a = t - P.at; if (a < -.14 || a > .5) continue; const k = a < 0 ? smooth((a + .14) / .14) : Math.exp(-a * 9) * cos(a * 16); x += P.side * 30 * k; y += 20 * k; rot += P.side * .07 * k; }
+    if (t >= ROT.wind) { const up = smooth((t - ROT.wind) / .45) * (1 - clamp((t - ROT.crush + .14) / .14, 0, 1)); y -= 70 * up; sx += .1 * up; sy += .1 * up; }
+    const c = t - ROT.crush; if (c >= 0) { const j = Math.exp(-c * 7) * cos(c * 24); y += 70 * j + 20; sx += .22 * j; sy -= .22 * j; }
+    return { x, y, rot, sx, sy };
+  }
+  // on the ground: the shadow of the whole thing, and what each blow leaves
+  function rottenUnder(ctx) {
+    const oval = (x, y, rx, ry, col) => { ctx.fillStyle = col; for (let j = -ev(ry); j <= ry; j += 2) { const half = ev(rx * Math.sqrt(max(0, 1 - (j / ry) * (j / ry)))); if (half > 0) ctx.fillRect(ev(x) - half, ev(y) + j, half * 2, 2); } };
+    const crack = (x, y, R, seed, al) => { for (let i = 0; i < 7; i++) { let a = i / 7 * 6.283 + rnd(seed + i), px = x, py = y; for (let k = 0; k < 5; k++) { a += (rnd(seed + i * 7 + k) - .5) * 1.3; const len = R / 5 * (.7 + rnd(seed + i + k * 3) * .7), nx = px + cos(a) * len, ny = py + sin(a) * len * .6, th = k < 2 ? 4 : 2; for (let d = 0; d <= 1; d += 2 / max(2, hypot(nx - px, ny - py))) { const cx = ev(px + (nx - px) * d), cy = ev(py + (ny - py) * d); ctx.fillStyle = `rgba(24,16,30,${al})`; ctx.fillRect(cx, cy, th, th); if (k < 3) { ctx.fillStyle = `rgba(176,128,255,${al * .9})`; ctx.fillRect(cx, cy + th, th, 2); } } px = nx; py = ny; } } };
+    for (const q of ROTTENS) {
+      const fade = 1 - smooth((q.t - ROT.end + .6) / .6);
+      q.lands.forEach((P, i) => { oval(P.x, P.y, 62, 30, `rgba(30,18,44,${.42 * fade})`); crack(P.x, P.y, 120, i * 41 + 5, .85 * fade); });
+      if (q.t >= ROT.crush) { oval(q.x, q.y + 40, 250, 120, `rgba(30,18,44,${.55 * fade})`); crack(q.x, q.y + 40, 560, 777, .9 * fade); }
+      if (q.t < ROT.burst) { const k = smooth((q.t - .4) / 1.1) * .34; if (k > .02) { oval(q.x, q.y - 40, 250, 80, `rgba(10,6,24,${k})`); for (const side of [-1, 1]) { const f = fistAt(q, side).at; oval(f[0], f[1] + 225, 160, 56, `rgba(10,6,24,${k})`); } } }
+    }
+  }
+  function rottenOver(ctx, now, W) {
+    for (const q of ROTTENS) {
+      if (!heardBy(q, W)) continue;
+      const t = q.t, x = q.x, y = q.y, step = floor(t * 18), b = t - ROT.burst, u = clamp((t - .25) / (ROT.up - .25), 0, 1), sm = ctx.imageSmoothingEnabled;
+      ctx.imageSmoothingEnabled = false;
+      const dark = smooth(t / .5) * (1 - smooth((t - ROT.burst - .4) / .6));
+      if (dark > 0) { ctx.fillStyle = `rgba(62,6,104,${.6 * dark})`; ctx.fillRect(ev(x) - 1400, ev(y) - 900, 2800, 1800); }
+      // violet lightning out of the sky while it gathers and while it strikes
+      if (t < ROT.burst) for (let i = 0; i < (t < ROT.up ? 9 : 4); i++) { const ax = x + (rnd(step * 13 + i) - .5) * 1500, ay = y - 460; if (t < ROT.up) arc(ctx, ax, y - 100 + (rnd(step + i * 5) - .3) * 500, x + (rnd(i) - .5) * 200, y - 270, step * 7 + i, i % 2 === 0); else if (rnd(step * 3 + i) < .5) arc(ctx, ax, ay, ax + (rnd(step + i) - .5) * 240, ay + 200 + rnd(step * 5 + i) * 400, step * 11 + i, true); }
+      // the iron of the island streaming up to it
+      if (t < ROT.up + .1) for (let i = 0; i < 150; i++) {
+        const start = rnd(i + 200) * 1.1, k = clamp((t - start) / .5, 0, 1); if (k <= 0 || k >= 1) continue;
+        const gx = x + (rnd(i + 201) - .5) * 1300, gy = y + 40 + (rnd(i + 202) - .3) * 560, to = i % 3 === 0 ? [x, y - 270] : [x + (i % 3 === 1 ? -468 : 468), y - 130];
+        const px = gx + (to[0] - gx) * k * k, py = gy + (to[1] - gy) * k - sin(k * PI) * 90;
+        for (let tail = 3; tail >= 1; tail--) { const kk = max(0, k - tail * .05); ctx.fillStyle = `rgba(170,130,255,${.5 - tail * .12})`; ctx.fillRect(ev(gx + (to[0] - gx) * kk * kk), ev(gy + (to[1] - gy) * kk - sin(kk * PI) * 90), 8, 8); }
+        if (junkReady()) { const L = JUNKS[i % 2 ? 'skull' : 'left']; junk(ctx, L[floor(rnd(i + 204) * L.length)], px, py, k * 9 + i); }
+      }
+      if (junkReady() && b < 1.3) {
+        const L = sheet(), gg = L.g; L.x = ev(x - SHEET.w); L.y = ev(y - 930);
+        gg.setTransform(1, 0, 0, 1, 0, 0); gg.clearRect(0, 0, L.w, L.h); gg.imageSmoothingEnabled = false;
+        const turn = {}; for (const what of ['ship', 'cog', 'hoop', 'left', 'right']) turn[what] = turned(q, what);
+        const head = headPose(q, t), bb = max(0, b);
+        // loose ends trail the head: the hoop and the mane arrive a moment later
+        const behind = { 4: headPose(q, t - .08), 5: headPose(q, t - .045), 2: headPose(q, t - .06) };
+        built(q, { group: 'skull', ...head, px: 180, py: 168, seed: 11, turn, lag: (P) => behind[P[6]] || head }, u, bb);
+        // the jaw drops as it roars, and chomps as the fists strike
+        const open = t < ROT.up ? 0 : t < ROT.rain ? 62 * outBack(clamp((t - ROT.up) / .2, 0, 1)) * (1 - .45 * smooth((t - 2.05) / .25)) + sin(t * 40) * 4 : 20 + (.5 - .5 * cos((t - ROT.rain) * 2 * PI / ROT.every)) * 24 + (t >= ROT.wind ? 30 * (1 - smooth((t - ROT.crush) / .1)) : 0);
+        const J = headPose(q, t - .03), down = 193 * J.sy + open * .7, jaw = { x: J.x - sin(J.rot) * down, y: J.y + cos(J.rot) * down, rot: J.rot * 1.6, sx: J.sx, sy: J.sy };
+        built(q, { group: 'jaw', ...jaw, px: 42, py: 46, seed: 23, turn }, u, bb);
+        for (const side of [-1, 1]) {
+          const k = side < 0 ? 'left' : 'right', F = fistPose(q, side, t), was = fistPose(q, side, t - .045), speed = hypot(F.x - was.x, F.y - was.y);
+          if (speed > 60) for (const [late, al] of [[.07, .2], [.038, .38]]) { gg.globalAlpha = al; ghost({ group: k, ...fistPose(q, side, t - late), px: 145, py: 145 }); gg.globalAlpha = 1; }
+          // the far side of the drum trails the leading knuckles, so the whole fist stretches into the swing and catches up
+          const poses = [F, fistPose(q, side, t - .016), fistPose(q, side, t - .032)];
+          built(q, { group: k, ...F, px: 145, py: 145, seed: side < 0 ? 41 : 53, turn, lag: (P) => (speed > 25 ? poses[P[6] ? (P[5] < 120 ? 2 : 1) : 0] : F) }, u, bb);
+        }
+        ctx.drawImage(L.c, L.x, L.y, L.w * 2, L.h * 2);
+        // its eyes
+        if (t >= ROT.up && b < 0) for (const side of [-1, 1]) {
+          const lx = side * 32 * head.sx, ly = 36 * head.sy, ex = ev(head.x + cos(head.rot) * lx - sin(head.rot) * ly), ey = ev(head.y + sin(head.rot) * lx + cos(head.rot) * ly), flare = t < ROT.up + .2 || t >= ROT.wind ? 2 : 1, beat = 1 + .2 * sin(t * 18);
+          for (const [r, col] of [[ev(22 * flare * beat), 'rgba(140,90,255,.35)'], [ev(12 * flare * beat), 'rgba(180,140,255,.8)'], [6, '#ffffff']]) { ctx.fillStyle = col; for (let j = -r; j <= r; j += 2) { const half = ev((r - Math.abs(j)) * 1.1); if (half > 0) ctx.fillRect(ex - half, ey + ev(j * .6), half * 2, 2); } }
+          arc(ctx, ex, ey, ex + side * (90 + rnd(step + side) * 80), ey - 40 - rnd(step * 3 + side) * 60, step * 19 + side, false);
+        }
+      }
+      // the roar: rings off the skull
+      for (const [late, col] of [[0, '#ffffff'], [.1, '#b48cff'], [.22, '#7c4ce0']]) { const a = t - ROT.up - late; if (a < 0 || a > .45) continue; const r = 80 + a * 1500, th = ev(16 - a * 30) || 2; ctx.fillStyle = col; for (let an = 0; an < 6.283; an += 5 / r) { if (a > .3 && sin(an * 23) < 0) continue; ctx.fillRect(ev(x + cos(an) * r), ev(y - 190 + sin(an) * r * .6), th, th); } }
+      // where the punches land: a white flash, a burst of blades of light, rings, thrown iron, bolts and a wall of dust
+      const disc = (px, py, rx, ry, col) => { ctx.fillStyle = col; for (let j = -ev(ry); j <= ry; j += 2) { const half = ev(rx * Math.sqrt(max(0, 1 - (j / ry) * (j / ry)))); if (half > 0) ctx.fillRect(ev(px) - half, ev(py) + j, half * 2, 2); } };
+      const blades = (px, py, n, r0, r1, wd, col, seed) => { ctx.fillStyle = col; for (let k = 0; k < n; k++) { const an = k / n * 6.283 + rnd(seed + k) * .5, len = r1 * (.55 + rnd(seed + k + 40) * .6); for (let d = r0; d < len; d += 4) { const th = ev(wd * (1 - (d - r0) / (len - r0))) || 2; ctx.fillRect(ev(px + cos(an) * d) - th / 2, ev(py + sin(an) * d * .55) - th / 2, th, th); } } };
+      q.lands.forEach((P, i) => {
+        const a = t - P.at; if (a > .55) return;
+        if (a < .08) { ctx.fillStyle = 'rgba(214,190,255,.22)'; ctx.fillRect(ev(x) - 1400, ev(y) - 900, 2800, 1800); }
+        if (a < .16) { const k = a / .16; disc(P.x, P.y, 90 + k * 130, 50 + k * 70, `rgba(140,90,255,${.75 * (1 - k)})`); disc(P.x, P.y, 80 * (1 - k) + 20, 46 * (1 - k) + 10, '#ffffff'); blades(P.x, P.y, 16, 30 + k * 90, 230 + k * 120, 16, '#c9a8ff', i * 31); blades(P.x, P.y, 16, 30 + k * 90, 170 + k * 90, 8, '#ffffff', i * 31); }
+        for (const [late, col] of [[0, '#ffffff'], [.06, '#c4a0ff'], [.14, '#7c4ce0']]) { const d = a - late; if (d < 0 || d > .28) continue; const r = 60 + d * 900, th = ev(20 - d * 62) || 2; ctx.fillStyle = col; for (let an = 0; an < 6.283; an += 5 / r) { if (d > .18 && sin(an * 17) < 0) continue; ctx.fillRect(ev(P.x + cos(an) * r), ev(P.y + sin(an) * r * .5), th, th); } }
+        if (a < .22) for (let k = 0; k < 9; k++) arc(ctx, P.x, P.y - 10, P.x + cos(k * .698 + i) * (170 + 450 * a), P.y - 50 + sin(k * .698 + i) * (110 + 260 * a), step * 5 + k + i, k % 2 === 0);
+        const roll = [];
+        for (let k = 0; k < 18; k++) { const an = k / 18 * 6.283 + i, grow = min(1, a / .4), reach = 40 + rnd(i * 13 + k) * 150 * (1 - (1 - grow) * (1 - grow)), r = (20 + rnd(i * 7 + k) * 24) * (1 - (a / .55) * (a / .55)); if (r >= 5) roll.push([P.y + 6 + sin(an) * reach * .45 - a * 90 * rnd(k + i), P.x + cos(an) * reach, r, k % 3 ? 1 : 0, k + i]); }
+        if (a > .04) for (const [py, px, r, mat, n] of roll.sort((m, o) => m[0] - o[0])) puff(ctx, px, py, r, mat, n);
+        for (let k = 0; k < 14; k++) { const an = rnd(i * 17 + k) * 6.283, v = 180 + rnd(i * 19 + k) * 320, px = P.x + cos(an) * v * a, py = P.y + sin(an) * v * a * .45 - (260 + rnd(k + i * 3) * 320) * a + 900 * a * a, w = 8 + floor(rnd(k * 5 + i) * 3) * 4; if (py > P.y + 60) continue; ctx.fillStyle = '#140e26'; ctx.fillRect(ev(px) - 2, ev(py) - 2, w + 4, w + 2); ctx.fillStyle = k % 3 === 0 ? '#c4682e' : k % 5 === 0 ? '#d0a03c' : '#848cb4'; ctx.fillRect(ev(px), ev(py), w, ev(w * .8)); ctx.fillStyle = '#ced4f0'; ctx.fillRect(ev(px), ev(py), w, 2); }
+      });
+      // both at once
+      const c = t - ROT.crush, cx = x, cy = y + 40;
+      if (c >= 0 && c < 1) {
+        if (c < .09) { ctx.fillStyle = 'rgba(245,240,255,.95)'; ctx.fillRect(ev(x) - 1400, ev(y) - 900, 2800, 1800); }
+        else if (c < .3) { ctx.fillStyle = `rgba(190,150,255,${(.3 - c) * 2.6})`; ctx.fillRect(ev(x) - 1400, ev(y) - 900, 2800, 1800); }
+        if (c < .3) { const k = c / .3; for (const [rr, col] of [[1, `rgba(140,90,255,${.8 * (1 - k)})`], [.55, '#ffffff']]) { const R = (180 + k * 420) * rr; ctx.fillStyle = col; for (let j = -ev(R * .55); j <= R * .55; j += 2) { const half = ev(R * Math.sqrt(max(0, 1 - (j / (R * .55)) ** 2))); if (half > 0) ctx.fillRect(ev(cx) - half, ev(cy) + j, half * 2, 2); } } ctx.fillStyle = '#ffffff'; for (let i = 0; i < 40; i++) { const an = i / 40 * 6.283 + rnd(i) * .3, len = 500 + rnd(i + 9) * 600; for (let d = 200 + k * 260; d < len; d += 5) { const th = ev(22 * (1 - d / len)) || 2; ctx.fillRect(ev(cx + cos(an) * d), ev(cy + sin(an) * d * .55), th, th); } } }
+        if (c < .4) for (let i = 0; i < 18; i++) arc(ctx, cx, cy - 40, cx + cos(i * .349) * (300 + 1100 * c), cy - 40 + sin(i * .349) * (180 + 600 * c), step * 9 + i, i % 2 === 0);
+        const roll = [];
+        for (let i = 0; i < 90; i++) { const an = rnd(i + 300) * 6.283, k = min(1, c / .8), reach = (80 + rnd(i + 301) * 640) * (1 - (1 - k) * (1 - k)), r = (30 + rnd(i + 302) * 46) * (1 - k * k * .9); if (r < 4) continue; roll.push([cy + sin(an) * reach * .5 - k * 130 * rnd(i + 303), cx + cos(an) * reach, r, i % 3 ? 1 : 0, i]); }
+        if (c > .05) for (const [py, px, r, mat, i] of roll.sort((p, o) => p[0] - o[0])) puff(ctx, px, py, r, mat, i);
+        for (const [late, col] of [[0, '#ffffff'], [.1, '#c4a0ff'], [.22, '#7c4ce0']]) { const d = c - late; if (d < 0 || d > .5) continue; const r = 100 + d * 1700, th = ev(26 - d * 44) || 2; ctx.fillStyle = col; for (let an = 0; an < 6.283; an += 6 / r) { if (d > .34 && sin(an * 29) < 0) continue; ctx.fillRect(ev(cx + cos(an) * r), ev(cy + sin(an) * r * .55), th, th); } }
+      }
+      // its name, slammed across the bottom
+      const n = t - ROT.up - .05;
+      if (ready('name') && n >= 0 && n < 1.7) {
+        const big = n < .1 ? 2 + (1 - n / .1) * 2 : 2, w = ART.name.width * big, h = ART.name.height * big, ny = y + 268, shake = n < .35 ? (step % 2 ? 8 : -8) : 0;
+        ctx.globalAlpha = n > 1.45 ? max(0, 1 - (n - 1.45) / .25) : 1;
+        for (let i = 0; i < 26; i++) { const side = i % 2 ? 1 : -1, len = 60 + rnd(step + i) * 260, from = w / 2 - 40 + rnd(i * 3) * 120; ctx.fillStyle = i % 3 ? '#e2d0ff' : '#a070ff'; ctx.fillRect(ev(x + (side > 0 ? from : -from - len)), ev(ny - h / 2 + rnd(step * 2 + i) * h), ev(len), i % 5 ? 2 : 6); }
+        ctx.drawImage(ART.name, ev(x - w / 2 + shake), ev(ny - h / 2), w, h);
+        ctx.globalAlpha = 1;
+        if (n < .4) for (let i = 0; i < 6; i++) { const side = i % 2 ? 1 : -1; arc(ctx, x + side * w * .46, ny, x + side * (w * .46 + 80 + rnd(step + i) * 150), ny + (rnd(step * 3 + i) - .5) * 190, step * 23 + i, true); }
+      }
+      ctx.imageSmoothingEnabled = sm;
+    }
+  }
+  // awake: light crawls over the pirate and small iron hangs in the air round their feet
+  function awakeThings(add, ctx, W) {
+    const t = performance.now() / 1000;
+    for (const p of [W.player, ...W.mates.values()]) if (p.fruit === 'jiki' && p.state !== 'dead' && awakeOf(p, p === W.player)) add(p.y + .7, () => {
+      const step = floor(t * 12); for (let i = 0; i < 2; i++) { const a = rnd(step + i) * PI * 2; arc(ctx, p.x + cos(a) * 6, p.y - 22 + sin(a) * 12, p.x + cos(a) * 22, p.y - 22 + sin(a) * 26, step * 3 + i, false); }
+      for (let i = 0; i < 6; i++) { const a = t * .9 + i * 1.047, x = p.x + cos(a) * 24, y = p.y + sin(a) * 9 - 6 - 6 * sin(t * 3 + i * 2); put(ctx, bit(i), x, y); }
+    }, p);
+  }
+
   K.add({
     id: 'jiki',
     fruit: {
@@ -696,10 +1288,14 @@
         K.move('Damned Punk', 'Every scrap of metal around builds a huge blaster in your hands. It fills with violet light and fires one great ray that burns everything in its line.', 'jikic', 460, [.8, .9, .6], 46, 150, 22, { parts: 'jikidamned', short: 'Damned', icon: 'jiki_beam', knock: 20, radius: 0 })],
     },
     icons: { jiki_beam: ['.........', 'ss.......', 'sSss.....', 'sSsgttttt', 'sSsggggtt', 'sSsgttttt', 'sSss.....', 'ss.......', '.........'], jiki_arm: ['.........', '.....ss..', '..s.sSss.', 'ss.ssssSs', 'sSsgsSsss', 'ss.ssssSs', '..s.sSss.', '.....ss..', '.........'], jiki_repel: ['........s', '.....ss..', '.t......s', 'ss.t.ss..', 'sS..t...s', 'ss.t.ss..', '.t......s', '.....ss..', '........s'], fruit_jiki: ['....ke...', '...k.....', '..ssSss..', '.sSsssSs.', 'sssggsssS', 'ssgsSsgss', 'sSsssssSs', '.ssSssss.', '..sssSs..'] },
-    casts, attack, veto, cast, tick, hurt, pack,
-    hud: (p) => (p.jikiN ? `<span style="color:#3fd8c8">Scrap ${p.jikiN} / ${ARMOUR.max}</span>` : ''), hudKey: (p) => p.jikiN | 0, run: { 'cast:jikiz': repel, 'cast:jikix': gibson, 'cast:jikic': damned }, net, deal, hit, body, things,
+    casts, attack, veto, cast, hurt, pack, use, world, under, zoom, gear: wake,
+    tick: (p, dt, W) => { awakeTick(p, dt); tick(p, dt, W); },
+    status: { jikiball: { hold: true, max: BALL.crush }, jikirotten: { hold: true, max: 6 } }, over: rottenOver,
+    hud: (p) => (p.jikiN ? `<span style="color:#3fd8c8">Scrap ${p.jikiN} / ${ARMOUR.max}</span>` : '') + (p.awake > 0 ? `<small class="gh"><b>Awakened ${Math.ceil(p.awake)}s</b></small>` : p.awakeCd > 0 ? `<small class="gh">Awakening in ${Math.ceil(p.awakeCd)}s</small>` : ''), hudKey: (p) => `${p.jikiN | 0}.${Math.ceil(p.awake || 0)}.${Math.ceil(p.awakeCd || 0)}`, run: { 'cast:jikiz': repel, 'cast:jikix': gibson, 'cast:jikic': damned }, net, deal, hit, body, things: (add, ctx, now, W) => { things(add, ctx, now, W); ballThings(add, ctx, W); bullThings(add, ctx, W); awakeThings(add, ctx, W); },
     style: 'Scrap Fist',
-    reset: (p) => { MEM.delete(p); WORN.delete(p); p.jikiN = 0; p.jikiWait = 0; }, leave: (W) => { MEM.clear(); WORN.clear(); if (W && W.player) W.player.jikiN = 0; },
+    reset: (p) => { p.awake = p.awakeCd = 0; BALLS.length = 0; BULLS.length = 0; ROTTENS.length = 0; MEM.delete(p); WORN.delete(p); p.jikiN = 0; p.jikiWait = 0; }, leave: (W) => { BALLS.length = 0; BULLS.length = 0; ROTTENS.length = 0; MEM.clear(); WORN.clear(); if (W && W.player) W.player.jikiN = 0; },
     _: { MEM, WORN, ARMOUR },
   });
+  // all three have their awakened form
+  { const F = window.COMBAT.FRUITS.jiki; F.awake = [assign, corna, rotten]; }
 })();
