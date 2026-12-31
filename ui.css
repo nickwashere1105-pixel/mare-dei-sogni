@@ -417,6 +417,7 @@ html #hud #equip .info{left:12px;bottom:12px;width:170px;white-space:normal;z-in
 html #hud #equip #fslot{left:auto;top:auto;right:0;bottom:80px;width:56px;height:56px}
 html #hud #equip #hslot{left:auto;top:auto;right:62px;bottom:80px;width:56px;height:56px}html #hud #equip #hslot.lit{border-color:#c4a8ff;background:rgba(60,40,100,.8)}
 html #hud #equip #fslot canvas,html #hud #equip #hslot canvas{width:36px!important;height:36px!important}
+html #hud #equip #fslot img.pic{width:44px;height:44px}
 html #hud #equip .slot small{right:4px;bottom:0;font-size:14px}
 html #qdots{bottom:auto;top:-9px}html #qdots i{background:#444}html #qdots i.full{background:#999}html #qdots i.on{background:#fff}
 html #hud .key,html #hud kbd{border:1px solid #000!important;background:#fff!important;color:#000!important;border-radius:2px;box-shadow:0 0 0 1px #fff;font-size:12px;font-weight:600;line-height:15px}
