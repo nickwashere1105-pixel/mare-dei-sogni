@@ -101,6 +101,8 @@ window.COMBAT = (() => {
   const ANIM = { katana: ['slash', 'heavy'], cutlass: ['slash', 'heavy'], greatsword: ['heavy', 'heavy'], daggers: ['flurry', 'flurry'], staff: ['sweep', 'thrust'], spear: ['thrust', 'sweep'], pistol: ['shoot', 'punch'], rifle: ['shoot', 'punch'], slingshot: ['shoot', 'punch'], knuckles: ['jab', 'slam'], unarmed: ['punch', 'slam'] };
 
   // ordinary enemies grow with the average level of the pirates who face them (bosses have their own numbers): share added per level above 1
+  // sheet = the drawings Nick sent for the fodder pirates and the Marines (mobs.js); a list = a different one from body to body
+  const PIRATES = ['cutlass', 'knife', 'cutlass-yellow', 'cutlass-pink', 'knife-blue', 'cutlass-black'];
   const FOE = { hp: 0.03, dmg: 0.01, kinds: ['brute', 'marine', 'scamp', 'rogue', 'thug', 'hunter'] };
   const BOSS_FLASKS = 2; // healing flasks given back when a phase of a quest boss begins (the Admiral's number is in admiral-data.js)
   const ENEMIES = {
@@ -116,13 +118,13 @@ window.COMBAT = (() => {
     },
     marine: {
       loot: 'marine', name: 'Marine', bounty: 250000, weak: true, hp: 140, dmg: 30, poise: 16, poiseRegen: 1.6, speed: 52, detect: 130, attackRange: 26, windup: 0.5, active: 0.12, recover: 0.6, cooldown: 1.1, defense: 12, reach: 29, arc: 110, r: 7, noHeavy: true,
-      sprite: { gender: 'masc', body: 'avg', age: 'adult', race: 'human', weapon: 'cutlass', anim: 'slash',
+      sprite: { sheet: 'marine', gender: 'masc', body: 'avg', age: 'adult', race: 'human', weapon: 'cutlass', anim: 'slash',
         look: { skin: 1, hair: 'short', hairColor: 1, eye: 3, face: 'soft', scar: 'none', tattoo: 'none', beard: 'none', clothes: 'jacket', clothColor: 5, clothHex: '#f0f3f6', trimHex: '#2f5fae', pantsHex: '#2f4f8e', acc: 'scarf' } },
     },
     // the outlaws of Sabaody: a pirate without a ship, a big one who breaks things for money, a hunter who sells whoever has a price
     rogue: {
       loot: 'rogue', name: 'Rogue Pirate', bounty: 600000, weak: true, hp: 190, dmg: 34, poise: 18, poiseRegen: 1.6, speed: 60, detect: 135, attackRange: 26, windup: 0.48, active: 0.12, recover: 0.58, cooldown: 1, defense: 14, reach: 29, arc: 110, r: 7, noHeavy: true,
-      sprite: { gender: 'masc', body: 'avg', age: 'adult', race: 'human', weapon: 'cutlass', anim: 'slash',
+      sprite: { sheet: PIRATES, gender: 'masc', body: 'avg', age: 'adult', race: 'human', weapon: 'cutlass', anim: 'slash',
         look: { skin: 2, hair: 'spiky', hairColor: 0, eye: 1, face: 'sharp', scar: 'cheek', tattoo: 'none', beard: 'none', clothes: 'vest', clothColor: 0, clothHex: '#7a2f3a', pantsHex: '#2f2f3e', acc: 'bandana' } },
     },
     thug: {
@@ -170,9 +172,9 @@ window.COMBAT = (() => {
   const look = (base, sprite, o) => ({ ...ENEMIES[base].sprite, ...sprite, look: { ...ENEMIES[base].sprite.look, ...o } });
   Object.assign(ENEMIES, {
     gunner: { loot: 'marine', name: 'Marine Rifleman', bounty: 300000, weak: true, hp: 120, dmg: 30, poise: 12, poiseRegen: 1.5, speed: 50, detect: 200, attackRange: 170, windup: 0.95, active: 0.1, recover: 0.8, cooldown: 2.4, defense: 8, reach: 24, arc: 100, r: 7, noHeavy: true, gun: 190,
-      sprite: look('marine', { weapon: 'rifle', anim: 'shoot' }, { hair: 'buzz', hairColor: 0 }) },
+      sprite: look('marine', { sheet: 'marine-gun', weapon: 'rifle', anim: 'shoot' }, { hair: 'buzz', hairColor: 0 }) },
     medic: { loot: 'marine', name: 'Marine Medic', bounty: 300000, weak: true, hp: 130, dmg: 20, poise: 10, poiseRegen: 1.6, speed: 54, detect: 150, attackRange: 24, windup: 0.6, active: 0.12, recover: 0.65, cooldown: 1.6, defense: 8, reach: 26, arc: 110, r: 7, noHeavy: true,
-      sprite: look('marine', { gender: 'fem', weapon: 'unarmed', anim: 'punch' }, { hair: 'bob', hairColor: 5, clothHex: '#f6f6f2', trimHex: '#c03a3a', acc: 'headband' }) },
+      sprite: look('marine', { sheet: null, gender: 'fem', weapon: 'unarmed', anim: 'punch' }, { hair: 'bob', hairColor: 5, clothHex: '#f6f6f2', trimHex: '#c03a3a', acc: 'headband' }) },
     veteran: { loot: 'veteran', name: 'Veteran Bounty Hunter', elite: true, bounty: 3500000, hp: 620, dmg: 52, poise: 55, poiseRegen: 2, speed: 68, detect: 170, attackRange: 32, windup: 0.5, active: 0.11, recover: 0.6, cooldown: 0.9, defense: 24, reach: 36, arc: 110, r: 8, noHeavy: true,
       sprite: look('hunter', {}, { hair: 'long', hairColor: 3, clothHex: '#5a1f2a', trimHex: '#e0c070', scar: 'eye' }) },
     enforcer: { loot: 'enforcer', name: 'Lawless Enforcer', elite: true, bounty: 4000000, hp: 760, dmg: 64, poise: 60, poiseRegen: 2.2, speed: 48, detect: 170, attackRange: 32, windup: 0.7, active: 0.15, recover: 0.8, cooldown: 1.1, defense: 26, reach: 36, arc: 130, r: 9, mass: 1.6, scale: 1.25,

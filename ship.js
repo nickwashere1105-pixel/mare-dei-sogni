@@ -91,6 +91,8 @@ window.CREWSHIP = (() => {
   function keepCopy(d) { copies[d.id] = d; const L = Object.keys(copies); if (L.length > 3) delete copies[L.find((k) => k !== d.id)]; if (!copyT) copyT = setTimeout(saveCopies, 1500); }
   addEventListener('pagehide', () => { if (copyT) saveCopies(); });
   // the room is open, or over
+  // a new journey: the ship of whoever keeps the record starts out on the open sea (a guest sails on the host's ship, wherever the host has her)
+  function adrift() { if (guest) return false; const d = C.adrift(doc, Date.now()); if (d !== doc) adopt(d, ['meta'], { all: 1 }); return true; }
   function opened() { guest = false; known.clear(); parts.clear(); if (using && copies[using]) doc = copies[using]; else { using = null; doc = mine; } tell('ship', { parts: PART, first: 1 }); }
   function alone() { known.clear(); parts.clear(); for (const [r, f] of asked) f({ r, ok: 0, why: 'The line dropped before the answer came. It will be settled when you sail together again.' }); asked.clear(); const was = doc; guest = false; if (using && copies[using]) saveCopies(); using = null; doc = mine; if (was !== doc) tell('ship', { parts: PART, first: 1 }); }
   // which ship lies in the harbour while I am the host: my own, or the copy of a friend's
@@ -106,6 +108,6 @@ window.CREWSHIP = (() => {
     if (!guest && doc.trip) settleTrip();
   }
 
-  return { begin, init, toJSON, on, ask, message, joined, left, moved, opened, alone, fleet, choose, chestPut, chestTake, countOf, gain, settleTrip, mem, ABOARD, BERTH,
+  return { begin, init, toJSON, on, ask, message, joined, left, moved, opened, alone, adrift, fleet, choose, chestPut, chestTake, countOf, gain, settleTrip, mem, ABOARD, BERTH,
     get me() { return me; }, get doc() { return doc; }, get guest() { return guest; }, get sea() { return sea(); }, get secs() { return left1(); }, clock, get stats() { return C.stats(doc); }, slots, can: (perm) => C.can(doc, me.pid, perm), get role() { return C.role(doc, me.pid); }, isAboard: (pl) => ABOARD.has(pl), get sleeping() { return mem.pend.length; }, get using() { return using; }, get stamp() { return stamp; } };
 })();

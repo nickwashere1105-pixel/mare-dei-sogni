@@ -181,12 +181,12 @@ window.SABAODY = (() => {
     F('hotel-6', 'sab-hotel', 'veteran', 8, 92), F('port-13', 'sab-port', 'enforcer', 92, 50)];
   const W = -Math.PI / 2, E = 0, X = Math.PI;
   // the size of every section, in tiles: its map is drawn on a board of this size, and its bridges leave from the edges of it
-  const SIZE = { 'sab-shore': [112, 72], 'sab-tourist': [120, 80], 'sab-road': [84, 58], 'sab-grove13': [124, 112], 'sab-yard': [150, 112], 'sab-park': [150, 104], 'sab-town': [150, 104], 'sab-hotel': [150, 104], 'sab-auction': [150, 108], 'sab-bar': [150, 108], 'sab-port': [150, 108] };
+  const SIZE = { 'sab-shore': [112, 72], 'sab-tourist': [120, 80], 'sab-road': [84, 58], 'sab-grove13': [124, 112], 'sab-yard': [188, 112], 'sab-park': [150, 104], 'sab-town': [150, 104], 'sab-hotel': [150, 104], 'sab-auction': [150, 108], 'sab-bar': [150, 108], 'sab-port': [150, 108] };
   // one end of a bridge: the last tile of the map on that side is the door, and whoever comes over it stands a few steps inside
   const bridge = (id, from, side, p, at, to, n) => { const [w, h] = SIZE[from], v = side === 'n' || side === 's'; return { id, from, to, at, walk: true, label: '', x: v ? p : side === 'w' ? 0 : w - 1, y: v ? (side === 'n' ? 0 : h - 1) : p, w: v ? n + 1 : 1, h: v ? 1 : n + 1, arrive: { x: v ? p : side === 'w' ? 5 : w - 6, y: v ? (side === 'n' ? 5 : h - 6) : p, face: { n: -W, s: W, w: E, e: X }[side] } }; };
   const DOORS = [
     { id: 'dawn-ship', from: 'dawn', to: 'sab-shore', at: 'shore-ship', x: 14, y: 33.5, arrive: { x: 15.4, y: 33.5, face: E }, label: 'Sail to Sabaody Archipelago', look: 'boat' },
-    { id: 'shore-ship', from: 'sab-shore', to: 'dawn', at: 'dawn-ship', x: 75, y: 65, arrive: { x: 75, y: 63.4, face: W }, label: 'Sail back to Dawn Island', look: 'plank' },
+    { id: 'shore-ship', from: 'sab-shore', to: 'dawn', at: 'dawn-ship', x: 75, y: 65, arrive: { x: 75, y: 63.4, face: W }, label: 'Sail to Dawn Island', look: 'plank' },
     { id: 'shore-tourist', from: 'sab-shore', to: 'sab-tourist', at: 'tourist-shore', x: 0, y: 32, w: 1, h: 6, walk: true, label: '', arrive: { x: 4, y: 32, face: E } },
     { id: 'tourist-shore', from: 'sab-tourist', to: 'sab-shore', at: 'shore-tourist', x: 119, y: 39.5, w: 1, h: 7, walk: true, label: '', arrive: { x: 115, y: 39.5, face: X } },
     // over the southern bridge to grove 50, and from there north into grove 13

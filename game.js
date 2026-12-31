@@ -165,13 +165,15 @@
   // one pirate is in SAVE at a time. Before another pirate's progress there is written over, it is put aside under their own name, and taken up again when they come back
   const KEPT = SAVE + ':' + OWNER, readSave = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
   const putAside = () => { const q = readSave(SAVE); if (q && q.owner !== OWNER) localStorage.setItem(SAVE + ':' + q.owner, localStorage.getItem(SAVE)); };
-  const forgetSave = () => { try { localStorage.removeItem(KEPT); if ((readSave(SAVE) || {}).owner === OWNER) localStorage.removeItem(SAVE); } catch (e) {} };
+  const forgetSave = () => { try { if (window.STORY) STORY.forget(); localStorage.removeItem(KEPT); if ((readSave(SAVE) || {}).owner === OWNER) localStorage.removeItem(SAVE); } catch (e) {} };
   let saved = readSave(SAVE); if (!saved || saved.owner !== OWNER) saved = readSave(KEPT) || saved;
   const inv = (saved && saved.owner === OWNER && ITEMS.Inventory.from(saved.inv)) || starterInventory();
   if (saved && saved.owner === OWNER && !saved.blades && !inv.equip.off) ensureBlades(inv); // pirates made before the second sword existed get it once
   const MARKET = SHOPS.restore(saved && saved.owner === OWNER ? saved.shops : null); // the counters of the shops in this world (see SHOPS below). A save from before the shops gets its first seed here, and nothing else changes
   { const o = saved && saved.owner === OWNER ? saved : {}; CREWSHIP.begin({ pid: o.pid, name: PC.name }, o.ship); TREASURE.begin(CREWSHIP.me, o.tre, inv.picked, (o.places && o.places.flags) || {}, CREWSHIP.mem.gather); } // the ship of the crew, and what this pirate keeps aboard (ship.js) · everything this pirate has found (treasure.js)
-  let saveT = null; const saveNow = () => { clearTimeout(saveT); saveT = null; try { putAside(); localStorage.setItem(SAVE, JSON.stringify({ owner: OWNER, inv: inv.toJSON(), quick: player ? player.quick : 0, haki, fruit: player ? player.fruit : null, mastery: player ? player.mastery : {}, wm: player ? player.wm : {}, forms: player ? player.forms : {}, tf: player ? player.tf : {}, gx: player ? player.gx : 0, nx: player ? player.nx : 0, g5: player ? player.g5 : 0, claw: player ? player.claw : null, form: player && ['hybrid', 'dragon', 'leopard'].includes(player.form) && player.state !== 'dead' ? player.form : null, mom: player ? Math.round(player.mom) : 0, qc: player ? Math.round(player.qc) : 0, rs: player ? Math.round(player.rs) : 0, nq: player ? player.nq : null, sx: player ? player.sx : 0, wq: player ? player.wq : null, mq: player ? player.mq : null, lastGear: player ? player.lastGear : null, fcd: player ? ((player.gear && player.gcds.base) || player.fcd).map((v) => Math.round(v * 10) / 10) : [0, 0, 0], bounty: player ? player.bounty : 0, blades: 1, prog, done: [...done], at: PLACE.dev ? { place: 'sab-tourist', door: 'tourist-shore' } : { place: PLACE.id, door: TRAVEL.door }, places: { seen: [...WORLD.seen].filter((id) => !(PLACES.has(id) && id === ARENA.ID && PLACES.get(id).dev)), flags: { ...WORLD.flags } }, shops: MARKET, pid: CREWSHIP.me.pid, ship: CREWSHIP.toJSON(), tre: TREASURE.toJSON(), meal: player && player.buffs.meal ? player.buffs.meal : null })); } catch (e) {} };
+  let saveT = null; let embarked = saved && saved.owner === OWNER && saved.embarked ? 1 : 0; // a new journey has been set out on (the lobby): it is never begun a second time
+  const lobbyOn = () => !!(window.LOBBY && LOBBY.on), keptAt = saved && saved.owner === OWNER ? saved.at : undefined; // in front of the lobby nobody has gone anywhere yet: the save keeps the place it had
+  const saveNow = () => { clearTimeout(saveT); saveT = null; try { putAside(); localStorage.setItem(SAVE, JSON.stringify({ owner: OWNER, t: Date.now(), embarked, pn: lobbyOn() ? undefined : PLACE.name, look: playerSprite.look, fruitName: player && player.fruit ? (COMBAT.FRUITS[player.fruit] || {}).name : undefined, inv: inv.toJSON(), quick: player ? player.quick : 0, haki, fruit: player ? player.fruit : null, mastery: player ? player.mastery : {}, wm: player ? player.wm : {}, forms: player ? player.forms : {}, tf: player ? player.tf : {}, gx: player ? player.gx : 0, nx: player ? player.nx : 0, g5: player ? player.g5 : 0, claw: player ? player.claw : null, form: player && ['hybrid', 'dragon', 'leopard'].includes(player.form) && player.state !== 'dead' ? player.form : null, mom: player ? Math.round(player.mom) : 0, qc: player ? Math.round(player.qc) : 0, rs: player ? Math.round(player.rs) : 0, nq: player ? player.nq : null, sx: player ? player.sx : 0, wq: player ? player.wq : null, mq: player ? player.mq : null, lastGear: player ? player.lastGear : null, fcd: player ? ((player.gear && player.gcds.base) || player.fcd).map((v) => Math.round(v * 10) / 10) : [0, 0, 0], bounty: player ? player.bounty : 0, blades: 1, prog, done: [...done], at: lobbyOn() ? keptAt : PLACE.dev ? { place: 'sab-tourist', door: 'tourist-shore' } : { place: PLACE.id, door: TRAVEL.door }, places: { seen: [...WORLD.seen].filter((id) => !(PLACES.has(id) && id === ARENA.ID && PLACES.get(id).dev)), flags: { ...WORLD.flags } }, shops: MARKET, pid: CREWSHIP.me.pid, ship: CREWSHIP.toJSON(), tre: TREASURE.toJSON(), meal: player && player.buffs.meal ? player.buffs.meal : null })); } catch (e) {} };
   const save = () => { clearTimeout(saveT); saveT = setTimeout(saveNow, 150); };
   addEventListener('pagehide', () => { if (saveT) saveNow(); }); // closing the page right after a find does not lose it
 
@@ -244,7 +246,9 @@
   const TESTER = { foeLv: 0, tick: null }; // set only by the developer menu (GAME.TEST, below)
   const enemies = [], projectiles = [], particles = [], floaters = [];
   const dummy = { kind: 'dummy', x: props[2].x, y: props[2].y, r: 7, hp: Infinity, maxHp: Infinity, alive: true, name: 'Training Dummy', flash: 0, shake: 0, dps: [], state: 'idle', poise: 1e9 };
-  const MINDOF = () => ADMIRAL; // who thinks for an enemy that has a mind of its own
+  const MINDOF = (t) => (t && t.def.mind ? ENFORCER : ADMIRAL); // two boss fights: the Admiral's, and the Salvage Enforcer's (enforcer.js)
+  const BF = { get running() { return ADMIRAL.running || ENFORCER.running; }, get frozen() { return ADMIRAL.frozen || ENFORCER.frozen; }, respawnTime: () => (ENFORCER.here ? ENFORCER : ADMIRAL).respawnTime(), skip: () => (ENFORCER.here ? ENFORCER : ADMIRAL).skip() };
+  // who thinks for an enemy that has a mind of its own
   function spawnEnemy(type, x, y) {
     const E = COMBAT.ENEMIES[type];
     const top = Math.round(E.hp * enemyScale() * grow(type, 'hp'));
@@ -286,7 +290,7 @@
   // =============== PLACES (travelling) ===============
   // places.js knows what places, grounds and doors are. Here: the fade, the change of place, and what must not travel with you.
   // TRAVEL: to, at = where you are going, moved = the place has already changed, door = the door you came out of (saved) · WORLD: what you have seen, and the flags that open doors
-  const sv = saved && saved.owner === OWNER ? saved : {}, WORLD = { seen: new Set(sv.places && Array.isArray(sv.places.seen) ? sv.places.seen.filter((v) => typeof v === 'string').slice(0, 200) : []), flags: { ...((sv.places && sv.places.flags) || {}) } }; WORLD.seen.add('dawn');
+  const sv = saved && saved.owner === OWNER ? saved : {}, WORLD = { seen: new Set(sv.places && Array.isArray(sv.places.seen) ? sv.places.seen.filter((v) => typeof v === 'string').slice(0, 200) : []), flags: { ...((sv.places && sv.places.flags) || {}) } }; if (PC.voyage !== 'new') WORLD.seen.add('dawn'); // pirates from before the new start began on Dawn Island; a new journey has never been there
   const TRAVEL = { on: false, to: null, at: null, t: 0, moved: false, door: null, armed: true, said: 0 };
   const KEYS = { quest: (id) => done.has(id), item: (id) => inv.count(id) > 0, flag: (id) => !!WORLD.flags[id], get level() { return PROG.levelOf(prog); } };
   const setFlag = (id, v = true) => { if (v) WORLD.flags[id] = 1; else delete WORLD.flags[id]; save(); };
@@ -314,11 +318,12 @@
     spawnPoint.x = P.spawn.x; spawnPoint.y = P.spawn.y; if (P.dummy) { dummy.x = P.dummy.x; dummy.y = P.dummy.y; } dummy.dps = [];
     for (const L of [projectiles, particles, floaters, RING, EFX, ZONES, QUAKE.WAVES]) L.length = 0; STEAM.clear(); roomSet(false); roomsAgain(); BUBBLES.reset(); hitStop = shake = 0;
     for (const e of enemies) e.alive = false; enemies.length = 0; if (!NET.online) spawnAll(); /* in a room the book of the crew says who runs the enemies here: see arrived() */
-    const A = PLACES.arrival(id, at), k = NET.online ? NET.id % 5 : 0, s = k && PLACES.settle(P, A.x + [0, 22, -22, 4, -20][k], A.y + [0, 4, 4, 20, 20][k], 9), q = s && PLACES.reach(P, A.x, A.y, s.x, s.y) === 1 ? s : A; // friends do not land on top of each other
+    const A = PLACES.arrival(id, at), k = STAND != null ? STAND : NET.online ? NET.id % 5 : 0, s = k && PLACES.settle(P, A.x + [0, 22, -22, 4, -20][k], A.y + [0, 4, 4, 20, 20][k], 9), q = s && PLACES.reach(P, A.x, A.y, s.x, s.y) === 1 ? s : A; // friends do not land on top of each other
     p.x = q.x; p.y = q.y; p.face = A.face; p.vx = p.vy = 0; p.lock = null; p.buffer = null; p.safe = null; p.z = p.zv = 0; p.zPad = 0; p.ghost = false; p.blocking = false; p.sprinting = false; if (p.state !== 'dead') { p.state = 'move'; p.t = 0; p.move = null; p.use = null; }
-    for (const m of mates.values()) m.seen = false; lastPos = null; ADMIRAL.leave(); ENCOUNTER.leave(); FOLK.reset(was); FOLK.reset(P); ALARM.length = 0; GROVE.at = null; GROVE.wait = 0; TRAVEL.door = A.door; TRAVEL.armed = false; WORLD.seen.add(id); snapCam(); renderQuest(); arrived(); if (P.ship) complete('board'); return true;
+    for (const m of mates.values()) m.seen = false; lastPos = null; ADMIRAL.leave(); ENCOUNTER.leave(); FOLK.reset(was); FOLK.reset(P); ALARM.length = 0; GROVE.at = null; GROVE.wait = 0; TRAVEL.door = A.door; TRAVEL.armed = false; WORLD.seen.add(id); snapCam(); renderQuest(); arrived(); if (P.ship && !lobbyOn()) complete('board'); return true;
   }
   const snapCam = () => { cam.x = player.x; cam.y = player.y - 12 * player.scale * player.scale; };
+  let STAND = null; // which of the five places at the start of a journey is mine
   // start travelling. It is always one pirate who goes: nobody else is moved. told = the first arrival in a room, next to the host
   function travel(to, at, told) {
     if (!PLACES.has(to) || (TRAVEL.on && !told)) return false; roomSet(false); setOff();
@@ -767,16 +772,16 @@
     return 'hit';
   }
   function die() {
-    const p = player; FK.ask(p, 'reset', p, KW); p.hp = 0; p.state = 'dead'; p.t = 0; p.lock = null; p.poison = 0; p.buffs = {}; if (!['hybrid', 'dragon'].includes(p.form)) p.form = null; p.healing = null; gearOff(); p.gear = null; p.rs = p.hm = 0; SFX.die(); ADMIRAL.fell();
+    const p = player; FK.ask(p, 'reset', p, KW); p.hp = 0; p.state = 'dead'; p.t = 0; p.lock = null; p.poison = 0; p.buffs = {}; if (!['hybrid', 'dragon'].includes(p.form)) p.form = null; p.healing = null; gearOff(); p.gear = null; p.rs = p.hm = 0; SFX.die(); ADMIRAL.fell(); ENFORCER.fell();
     // equipment and items are always kept; currency loss is configurable for the future death penalty
     if (ITEMS.CURRENCY.deathLoss > 0) { inv.coins = Math.floor(inv.coins * (1 - ITEMS.CURRENCY.deathLoss)); save(); } banner('DEFEATED', 'red', CFG.respawnTime * 1000);
   }
-  function toSpawn() { player.safe = null; if (ADMIRAL.running) return pullIn(player); const k = NET.online ? NET.id % 5 : 0; player.x = spawnPoint.x + [0, 22, -4, 26, -22][k]; player.y = spawnPoint.y + [0, 6, 24, 28, 14][k]; } // friends do not land on top of each other
+  function toSpawn() { player.safe = null; if (BF.running) return pullIn(player); const k = NET.online ? NET.id % 5 : 0; player.x = spawnPoint.x + [0, 22, -4, 26, -22][k]; player.y = spawnPoint.y + [0, 6, 24, 28, 14][k]; } // friends do not land on top of each other
   const pullIn = (p) => { const k = NET.online ? NET.id % 5 : 0, s = PLACE.arena.players[k]; p.x = s.x; p.y = s.y; p.vx = p.vy = 0; p.safe = null; }; // to your place in the arena
   function respawn(rest) {
     const p = player; p.fe = 100; p.feOut = 0; if (!rest) p.fire = p.fireCd = p.kaenAt = 0; if (!rest && p.form) { p.form = null; p.formCd = 0; p.hf = 0; applyStats(); } p.hp = p.maxHp; p.st = p.maxSt; p.exhausted = false; if (rest) refillTonics(); p.poison = 0; p.state = 'move'; p.t = 0; p.vx = p.vy = 0; p.invuln = 1; p.heat = 100; p.gearCd = 0; if (!rest) { p.form = null; p.formCd = 0; p.hf = 0; } if (rest) p.fcd = [0, 0, 0];
     if (!rest) { toSpawn(); if (PLACE.ship) { toast('You wake up in the infirmary of the ship. Somebody has carried you down.'); travel('ship-mid', 'sickbed'); } }
-    if (ADMIRAL.running) return; // the fight goes on: only the third fall of the crew ends it (admiral.js)
+    if (BF.running) return; // the fight goes on: only the third fall of the crew ends it (admiral.js)
     if (NET.online) { if (rest) askKeeper({ k: 'rest' }); return; } // friends may still be fighting: whoever runs the enemies here decides when they return
     for (const o of BREAKS) if (o.gone) o.gone = 1; if (ENCOUNTER.on) ENCOUNTER.reset(); spawnAll(); projectiles.length = 0; for (let i = pickups.length - 1; i >= 0; i--) if (pickups[i].fromEnemy) pickups.splice(i, 1);
   }
@@ -890,7 +895,7 @@
         if (p.t >= d.use.time) { p.state = 'move'; p.t = 0; p.use = null; }
         break;
       }
-      case 'dead': if (!ADMIRAL.frozen && p.t >= (ADMIRAL.running ? ADMIRAL.respawnTime() : CFG.respawnTime)) respawn(false); break;
+      case 'dead': if (!BF.frozen && p.t >= (BF.running ? BF.respawnTime() : CFG.respawnTime)) respawn(false); break;
     }
     if (rolled && sprinted) complete('move');
   }
@@ -1606,7 +1611,7 @@
   function rideOff() { const p = player; if (p.ride == null) return; p.ride = null; p.vx = p.vy = p.zv = 0; p.invuln = Math.max(p.invuln, .4); STEAM.dust(p.x, p.y, 4, .6); }
   function rideTick(dt) { const p = player, q = mates.get(p.ride); if (!q || q.away || !q.seen || q.state === 'dead' || q.form !== 'dragon' || p.state !== 'move' || ADMIRAL.running) { rideOff(); return false; } p.x = q.x; p.y = q.y; p.z = (q.z || 0) + 18; p.vx = p.vy = p.zv = 0; p.face = q.face; p.sprinting = p.blocking = false; p.ghost = true; p.invuln = Math.max(0, p.invuln - dt); p.flash = Math.max(0, p.flash - dt); p.t += dt; p.st = Math.min(p.maxSt, p.st + p.regen * dt); if (p.safe) { p.safe.x = p.x; p.safe.y = p.y; } if (IN.pressed('interact') || IN.pressed('dodge')) rideOff(); p.buffer = null; return true; }
   function interact() {
-    if (TREASUREUI.hush()) return; if (player.ride != null) return rideOff(); const lift = nearDragon(); if (lift) { player.ride = lift[0]; player.lock = null; player.blocking = false; AZURE.play('flap'); toast(`You climb on ${lift[1].name}’s neck. ${keyOf('interact')} to get off.`); return; } const pr = nearestProp(); if (!pr) return;
+    if (TREASUREUI.hush()) return; if (player.ride != null) return rideOff(); const lift = nearDragon(); if (lift) { player.ride = lift[0]; player.lock = null; player.blocking = false; AZURE.play('flap'); toast(`You climb on ${lift[1].name}’s neck. ${keyOf('interact')} to get off.`); return; } const pr = nearestProp(); if (!pr) return; if (pr.story) return STORY.use(pr);
     if (pr.kind === 'beacon' || pr.kind === 'rest') { respawn(true); banner('REST', 'gold', 1400); toast(NET.online ? 'HP and tonics restored.' : 'HP and tonics restored. The Marines are back.'); SFX.heal(); complete('rest'); }
     if (pr.kind === 'ship') return useShip(pr); if (pr.npc === 'coater') return SHIPUI.open('coat'); if (pr.tre) return TREASURE.use(pr); if (pr.kind === 'gather') return TREASURE.fill(pr); if (pr.kind === 'find') return findOnce(pr);
     if (pr.kind === 'door') { useDoor(pr.door); return; } if (pr.kind === 'counter') { SHOP_UI().open(pr.shop); return; } if (pr.kind === 'play') { CASINO_UI().open(pr.table); return; }
@@ -1645,7 +1650,7 @@
   }
   CREWSHIP.on((what, more = {}) => {
     if (what === 'did') { const q = { put: 'hold', give: 'hold', build: 'build' }[more]; if (q) complete(q); }
-    if (what === 'ship') { reshape(more.parts || [], more.first); if (more.say && !more.quiet && more.by && more.by !== PC.name) notify(`${esc(more.by)}: ${esc(more.say)}`); if (more.built && !more.first) { banner(more.built, 'gold', 2600); toast(`Built: ${more.built}.`); [392, 523, 659, 784].forEach((f, i) => tone(f, .22, 'triangle', .05, 0, i * .1)); } }
+    if (what === 'ship') { reshape(more.parts || [], more.first); if (PC.voyage === 'new') renderQuest(); if (more.say && !more.quiet && more.by && more.by !== PC.name) notify(`${esc(more.by)}: ${esc(more.say)}`); if (more.built && !more.first) { banner(more.built, 'gold', 2600); toast(`Built: ${more.built}.`); [392, 523, 659, 784].forEach((f, i) => tone(f, .22, 'triangle', .05, 0, i * .1)); } }
   });
 
   // =============== ENEMY AI ===============
@@ -1795,7 +1800,7 @@
     if (n) rescale();
   }
   // enemies are tougher with more pirates; the ones already wounded keep the same share of health
-  function rescale() { if (!keeps()) return; for (const e of enemies) { const m = Math.round((e.def.boss ? ADMIRAL.hpFor() : e.def.hp * grow(e.kind, 'hp')) * enemyScale()); if (m !== e.maxHp) { if (e.alive) e.hp = Math.max(1, Math.round(e.hp * m / e.maxHp)); e.maxHp = m; } } }
+  function rescale() { if (!keeps()) return; for (const e of enemies) { const m = Math.round((e.def.boss ? MINDOF(e).hpFor() : e.def.hp * grow(e.kind, 'hp')) * enemyScale()); if (m !== e.maxHp) { if (e.alive) e.hp = Math.max(1, Math.round(e.hp * m / e.maxHp)); e.maxHp = m; } } }
 
   // ---- who does an enemy fight? The nearest pirate, with some patience before changing its mind ----
   function pickTarget(e, dt) {
@@ -1810,7 +1815,7 @@
     if (what === 'bell' ? !enemies.some((e) => e.alive) : !enemies.some((e) => e.alive && e.state !== 'idle')) reviveIsland();
   }
   let wiped = false;
-  function checkWipe() { const all = mates.size > 0 && player.state === 'dead' && !ADMIRAL.running && !ADMIRAL.frozen && [...mates.values()].every((q) => q.state === 'dead'); if (all && !wiped) { wiped = true; if (ENCOUNTER.on) ENCOUNTER.reset(); tell({ k: 'say2', t: 'Everyone has fallen.' }); toast('Everyone has fallen.'); } if (wiped && !all) { wiped = false; reviveIsland(); } }
+  function checkWipe() { const all = mates.size > 0 && player.state === 'dead' && !BF.running && !BF.frozen && [...mates.values()].every((q) => q.state === 'dead'); if (all && !wiped) { wiped = true; if (ENCOUNTER.on) ENCOUNTER.reset(); tell({ k: 'say2', t: 'Everyone has fallen.' }); toast('Everyone has fallen.'); } if (wiped && !all) { wiped = false; reviveIsland(); } }
 
   // ---- sending ----
   let sentAt = 0, lastPos = null;
@@ -1862,10 +1867,10 @@
   function takeOver(going) {
     if (!going) { spawnAll(); return; } eid = Math.max(eid, ...enemies.map((e) => e.id)); const homes = PLACE.foes.map(([k, x, y]) => ({ k, x, y }));
     for (const e of enemies) { let b = -1, bd = 1e9; homes.forEach((h, i) => { const d = Math.hypot(h.x - e.x, h.y - e.y); if (h.k === e.kind && d < bd) { bd = d; b = i; } }); if (b >= 0) { e.homeX = homes[b].x; e.homeY = homes[b].y; homes.splice(b, 1); } e.tg = 0; e.tgT = 0; e.mine = 0; e.way = null; }
-    if (ENCOUNTER.state === 'won') ADMIRAL.clearAway(); else if (ENCOUNTER.state !== 'idle') { ENCOUNTER.reset(); toast('Whoever held this fight together is gone: it starts again.'); tell({ k: 'say2', t: 'Whoever held this fight together is gone: it starts again.' }); } rescale();
+    if (ENCOUNTER.state === 'won') (ENFORCER.here ? ENFORCER : ADMIRAL).clearAway(); else if (ENCOUNTER.state !== 'idle') { ENCOUNTER.reset(); toast('Whoever held this fight together is gone: it starts again.'); tell({ k: 'say2', t: 'Whoever held this fight together is gone: it starts again.' }); } rescale();
   }
   // somebody has come to the place I run: how the encounter stands, and what is already broken (l = for so many milliseconds more)
-  function greet(id) { if (!keeps() || !NET.online) return; if (PLACE.arena) { whisper(id, ENCOUNTER.pack()); ADMIRAL.welcome(id); } BREAKS.forEach((o, i) => { if (o.hx != null) whisper(id, { k: 'shob', i, x: o.x, y: o.y }); if (o.gone) whisper(id, { k: 'brk', i, a: 0, l: Math.round(o.gone - performance.now()) }); }); }
+  function greet(id) { if (!keeps() || !NET.online) return; if (PLACE.arena) { whisper(id, ENCOUNTER.pack()); (PLACE.arena.enforcer ? ENFORCER : ADMIRAL).welcome(id); } BREAKS.forEach((o, i) => { if (o.hx != null) whisper(id, { k: 'shob', i, x: o.x, y: o.y }); if (o.gone) whisper(id, { k: 'brk', i, a: 0, l: Math.round(o.gone - performance.now()) }); }); }
 
   // ---- receiving: friends ----
   function readMate(q, d) {
@@ -1901,7 +1906,7 @@
       if (!e.alive || (e.mine > 0 && !['parried', 'stagger'].includes(d.s))) continue; // my parry is on its way to the host
       if (CHAIN.includes(d.s) && Array.isArray(d.a)) {
         // a new swing: from here it plays by itself, so its timing is steady even when the line is not
-        if (d.n !== e.n) { const a = d.a; e.n = d.n; e.atk = { name: a[0] === 'slam' || a[0] === 'crush' ? a[0] : 'swing', wu: num(a[1], 0.05, 5, 0.5), act: num(a[2], 0.02, 5, 0.1), rec: num(a[3], 0.05, 5, 0.5), dmg: num(a[4], 0, 9999), stag: num(a[5], 0, 9999), reach: num(a[6], 0, 500), lunge: num(a[7], 0, 200, a[0] === 'crush' ? RU.crush.lunge : a[0] === 'slam' ? 26 : 14), arc: num(a[8], 0, 360), tag: ['shot', 'heal', 'sweep', 'rush'].includes(a[9]) ? a[9] : 0 }; e.state = d.s; e.t = num(d.t, 0, 9); e.hitDone = d.s === 'recover'; e.face = num(d.f, -7, 7); if (d.s === 'windup') { if (e.atk.name === 'crush') SFX.crush(); else SFX.telegraph(); } }
+        if (d.n !== e.n) { const a = d.a; e.n = d.n; e.atk = { name: a[0] === 'slam' || a[0] === 'crush' ? a[0] : 'swing', wu: num(a[1], 0.05, 5, 0.5), act: num(a[2], 0.02, 5, 0.1), rec: num(a[3], 0.05, 5, 0.5), dmg: num(a[4], 0, 9999), stag: num(a[5], 0, 9999), reach: num(a[6], 0, 500), lunge: num(a[7], 0, 200, a[0] === 'crush' ? RU.crush.lunge : a[0] === 'slam' ? 26 : 14), arc: num(a[8], 0, 360), tag: ['shot', 'heal', 'sweep', 'rush', 'q1sweep', 'q1chain', 'q1slam', 'q1drag', 'q1swing', 'q1back'].includes(a[9]) ? a[9] : 0 }; e.state = d.s; e.t = num(d.t, 0, 9); e.hitDone = d.s === 'recover'; e.face = num(d.f, -7, 7); if (d.s === 'windup') { if (e.atk.name === 'crush') SFX.crush(); else SFX.telegraph(); } }
         else if (e.state === 'windup') e.face = num(d.f, -7, 7);
       } else if (d.s === 'idle' || !['windup', 'attack'].includes(e.state) || ['parried', 'stagger'].includes(d.s)) { if (e.state !== d.s) { e.state = cut(d.s, 10); e.t = num(d.t, 0, 99); } e.atk = null; e.face = num(d.f, -7, 7); }
     }
@@ -1932,7 +1937,7 @@
   const FX = new Set(['ab', 'burst', 'heal', 'king', 'cry', 'puff', 'toon', 'brk']);
   // what happens in my place. from = who did it, 0 = me
   function local(from, m) {
-    if (m.k === 'shot') ghostShot(m); if (FX.has(m.k)) friendFx(from, m); if (m.k === 'adm') ADMIRAL.message(m, from); if (m.k === 'say2') toast(cut(m.t, 80)); if (m.k === 'tune') SHIPFX.sing(num(m.n, 0, 9) | 0); if (m.k === 'fk') FK.ask({ fruit: cut(m.f, 12) }, 'net', from, cut(m.e, 12), m.d, KW);
+    if (m.k === 'shot') ghostShot(m); if (FX.has(m.k)) friendFx(from, m); if (m.k === 'adm') ADMIRAL.message(m, from); if (m.k === 'enf') ENFORCER.message(m, from); if (m.k === 'say2') toast(cut(m.t, 80)); if (m.k === 'tune') SHIPFX.sing(num(m.n, 0, 9) | 0); if (m.k === 'fk') FK.ask({ fruit: cut(m.f, 12) }, 'net', from, cut(m.e, 12), m.d, KW);
     if (!keeps()) { // from the one who runs the enemies here
       if (m.k === 'shgo') shGo(loc(num(m.by, 0, 1e6) | 0), m); if (m.k === 'shno' && shAsk) { shNo(); floater(player.x, player.y - 58, cut(m.t, 40), '#8ab8e8'); SHAMBLES.SOUND.no(1); } if (m.k === 'shob') { const o = BREAKS[m.i | 0]; if (o) { if (o.hx == null) { o.hx = o.x; o.hy = o.y; } o.x = num(m.x, 0, WW, o.x); o.y = num(m.y, 0, WH, o.y); NAV.forget(); } }
       if (m.k === 'enc') ENCOUNTER.read(m); if (m.k === 'hurt') showHurt(m.i, num(m.d, 0, ON.maxHit)); if (m.k === 'back') toast('The Marines are back.'); if (m.k === 'mend') mend();
@@ -1955,12 +1960,14 @@
   function welcome(from, m) {
     const back = m.back && PLACES.has(m.pl); addMate(from, m); const n = crewmates.get(from); n.place = null;
     NET.send(from, { k: 'crew', at: back ? null : TRAVEL.on ? [TRAVEL.to, TRAVEL.at] : [PLACE.id, TRAVEL.door], list: [[0, { ...me(), pl: book.at(0), rm: player.rm ? player.ra : 0 }], ...[...crewmates].filter(([id]) => id !== from).map(([id, w]) => [id, { u: w.u, pid: w.pid, name: w.name, sprite: bare(w.sprite), w: w.put, pl: book.at(id), rm: w.rm ? w.ra : 0 }])] });
-    NET.all({ k: 'new', id: from, u: n.u, pid: n.pid, name: n.name, sprite: bare(n.sprite), w: n.put }, from); if (!WEAR.same(n.put, m.w)) NET.send(from, { k: 'wear', id: from, w: n.put }); CREWSHIP.joined(from, n);
+    NET.all({ k: 'new', id: from, u: n.u, pid: n.pid, name: n.name, sprite: bare(n.sprite), w: n.put }, from); if (!WEAR.same(n.put, m.w)) NET.send(from, { k: 'wear', id: from, w: n.put }); CREWSHIP.joined(from, n); STORY.joined(from); LOBBY.joined(from);
   }
   NET.on.peer = () => {}; // a guest counts as here once it says hello
   NET.on.open = () => { try { sessionStorage.setItem('mds.host', NET.code); } catch (e) {} book.clear(); mates.clear(); crewmates.clear(); ZONE.keep = 0; ZONE.n = 1; if (!TRAVEL.on) book.move(0, PLACE.id); CREWSHIP.opened(); TREASURE.opened(); }; // my room is open: until friends come, I run the place I am in
-  NET.on.leave = (id) => { dropMate(id); CREWSHIP.left(id); TREASURE.left(id); NET.all({ k: 'gone', id }); for (const pl of book.leave(id)) tellZone(pl); };
+  NET.on.leave = (id) => { dropMate(id); CREWSHIP.left(id); TREASURE.left(id); NET.all({ k: 'gone', id }); for (const pl of book.leave(id)) tellZone(pl); LOBBY.left(id); };
   NET.on.msg = (from, m) => {
+    if (m.k === 'lob') { if (!NET.isHost || crewmates.has(from)) { if (NET.isHost) crewmates.get(from).heard = performance.now(); LOBBY.message(from, m); } return; } // the crew lobby: lobby.js
+    if (m.k === 'st') { if (!NET.isHost || crewmates.has(from)) { if (NET.isHost) crewmates.get(from).heard = performance.now(); STORY.message(from, m); } return; } // the quest: story.js
     if (m.k === 'sh') { if (!NET.isHost || crewmates.has(from)) CREWSHIP.message(from, m); if (NET.isHost && crewmates.has(from)) crewmates.get(from).heard = performance.now(); return; } // about the ship of the crew: ship.js
     if (m.k === 'tr') { if (!NET.isHost || crewmates.has(from)) TREASURE.message(from, m); return; } if (m.k === 'trs') { if (!NET.isHost) TREASURE.heard(m); return; } // about treasures: treasure.js
     if (NET.isHost) {
@@ -1980,7 +1987,7 @@
     if (m.k === 'new') addMate(loc(m.id), m); if (m.k === 'gone') dropMate(loc(m.id)); if (m.k === 'stock') onStock(m); if (m.k === 'sold') onSold(m);
     if (m.k === 'wear') { const w = WEAR.row(m.w), id = loc(num(m.id, 0, 1e6) | 0), q = id && crewmates.get(id); if (q) putOn(q, w); else if (!id && (m.n | 0) === asked) refused(w); }
   };
-  NET.on.end = (why, again) => { if (ENCOUNTER.on) ENCOUNTER.set('idle', 1, true); STALL.clear(); shut(); if (player.ride != null) rideOff(); for (const q of crewmates.values()) { q.rm = false; q.away = true; ROOM.end(q); if (q.room) LEFT.push(q); } mates.clear(); crewmates.clear(); book.clear(); ZONE.keep = 0; ZONE.n = 1; lastPos = null; wiped = false; roomWait = 0; if (player.room) player.room.ok = true; CREWSHIP.alone(); TREASURE.alone(); if (!why) try { sessionStorage.removeItem('mds.was'); sessionStorage.removeItem('mds.host'); } catch (e) {} for (const e of enemies) e.alive = false; player.lock = null; projectiles.length = 0; netNote = ''; if (again) return startRejoin(again); /* the Marines stay away while we knock: nobody is set upon by a fresh island in the meantime */ spawnAll(); history.replaceState(null, '', location.pathname); toast(why ? why + ' You keep everything you found.' : 'You left the room. You keep everything you found.'); if (menu.open) renderMenu(); };
+  NET.on.end = (why, again) => { LOBBY.ended(why, again); if (ENCOUNTER.on) ENCOUNTER.set('idle', 1, true); STALL.clear(); shut(); if (player.ride != null) rideOff(); for (const q of crewmates.values()) { q.rm = false; q.away = true; ROOM.end(q); if (q.room) LEFT.push(q); } mates.clear(); crewmates.clear(); book.clear(); ZONE.keep = 0; ZONE.n = 1; lastPos = null; wiped = false; roomWait = 0; if (player.room) player.room.ok = true; CREWSHIP.alone(); TREASURE.alone(); if (!why) try { sessionStorage.removeItem('mds.was'); sessionStorage.removeItem('mds.host'); } catch (e) {} for (const e of enemies) e.alive = false; player.lock = null; projectiles.length = 0; netNote = ''; if (again) return startRejoin(again); /* the Marines stay away while we knock: nobody is set upon by a fresh island in the meantime */ spawnAll(); history.replaceState(null, '', location.pathname); toast(why ? why + ' You keep everything you found.' : 'You left the room. You keep everything you found.'); if (menu.open) renderMenu(); };
 
   // ---- getting back into a room ----
   // A guest whose line stalls or drops knocks again on the same room, without doing anything, for REJOIN_FOR. The address keeps ?room=, so also a page that loads again finds its way.
@@ -2046,7 +2053,7 @@
   function invited() {
     let c = NET.cleanCode(new URLSearchParams(location.search).get('room')); try { c = c || NET.cleanCode(sessionStorage.getItem('mds.room')); if (!PC.missing) sessionStorage.removeItem('mds.room'); } catch (e) {}
     let mine = ''; try { mine = NET.cleanCode(sessionStorage.getItem('mds.host')); } catch (e) {} if (mine && !c) return reopen(mine); // the host loaded the page again
-    if (!c) return; netCode = c; openMenu('online'); if (!PC.missing) goJoin(c);
+    if (!c) return; netCode = c; if (LOBBY.on) { if (!PC.missing) { LOBBY.open('room'); goJoin(c).then((ok) => { if (!ok && !NET.online) LOBBY.ended(netNote); }); } return; } openMenu('online'); if (!PC.missing) goJoin(c);
   }
 
   // =============== RENDER ===============
@@ -2064,6 +2071,7 @@
   // a body cut out of paper: the same drawing on a white sheet that is a little larger
   let sheetC = null; function cutOut(g, c) { sheetC = sheetC || Object.assign(document.createElement('canvas'), { width: c.width, height: c.height }); const q = sheetC.getContext('2d'); q.globalCompositeOperation = 'source-over'; q.clearRect(0, 0, c.width, c.height); for (const [a, b] of [[-3, 0], [3, 0], [0, -3], [0, 3], [-2, -2], [2, -2], [-2, 2], [2, 2]]) q.drawImage(c, a, b); q.globalCompositeOperation = 'source-in'; q.fillStyle = '#fbf6e6'; q.fillRect(0, 0, c.width, c.height); g.globalCompositeOperation = 'destination-over'; g.drawImage(sheetC, 0, 0); g.globalCompositeOperation = 'source-over'; }
   function drawChar(s, x, y, o, fx = {}) {
+    if (s.sheet) return MOBS.draw(ctx, s, x, y, o, Math.abs(fx.rot || 0) > 1.4 && fx.down == null ? { ...fx, rot: 0, down: 1 } : fx); // drawn from a sheet (mobs.js)
     const R = PX.paint(s, o); HANDS = R.hand; if (!fx.rot && !fx.squash && !fx.sx && !fx.swim && PX.stand(ctx, R, Math.round(x), Math.round(y) - Math.round(fx.lift || 0), fx.tint, fx.alpha)) return;
     sc.clearRect(0, 0, 160, 150); PX.place(sc, R, { x: SPX - 24, y: SPY - 61 });
     if (fx.sheet) cutOut(sc, spr); if (fx.tint) { sc.globalCompositeOperation = 'source-atop'; sc.fillStyle = fx.tint; sc.fillRect(0, 0, 160, 150); sc.globalCompositeOperation = 'source-over'; }
@@ -2517,7 +2525,7 @@
   }
   const stars = (x, y, now) => STRIKE.dizzy(ctx, x, y, now);
   function renderEnemy(e, now) {
-    const E = e.def; let pose = 'idle', t = now, fx = {}; const sk = e.alive && !INKED ? shApart(e) : 0; if (E.figure) { if (e.alive) { if (sk > 0 && e.b) SHAMBLES.pieces(ctx, e.x, e.y, (g) => KIZUNA.draw(g, 80, 126, { fine: 0, pose: 'hurt', k: .5, t: 0, left: e.b.left }), sk, 5); else ADMIRAL_VIEW.show(ctx, e, now); FK.drawMarks(ctx, e, now); } return; }
+    const E = e.def; let pose = 'idle', t = now, fx = {}; const sk = e.alive && !INKED ? shApart(e) : 0; if (E.mind) { ENFORCER_VIEW.show(ctx, e, now); FK.drawMarks(ctx, e, now); return; } if (E.figure) { if (e.alive) { if (sk > 0 && e.b) SHAMBLES.pieces(ctx, e.x, e.y, (g) => KIZUNA.draw(g, 80, 126, { fine: 0, pose: 'hurt', k: .5, t: 0, left: e.b.left }), sk, 5); else ADMIRAL_VIEW.show(ctx, e, now); FK.drawMarks(ctx, e, now); } return; }
     const M = motion(e, now, e.face, 1, !['chase', 'idle'].includes(e.state)), dir = M.show;
     { const q = e.alive && !E.weak && (e.state === 'attack' || (e.state === 'windup' && e.t > e.atk.wu * .7)) ? actor(e.tg) : null, hi = q && q.form === 'dragon' && q.z > 16 ? Math.min(46, q.z * .62) : 0; e.hop = (e.hop || 0) + (hi - (e.hop || 0)) * PX.ease(.28); if (e.hop > .5) fx.lift = e.hop; } // a captain does not wait for you to come down
     if (!e.alive) { if (e.deadT > 2.5) return; fx.rot = Math.min(1, e.deadT * 2.4) ** 2 * Math.PI / 2 * (Math.cos(e.face) > 0 ? -1 : 1); fx.alpha = Math.max(0, 1 - e.deadT / 2.5); }
@@ -2533,13 +2541,14 @@
     if (e.alive) fx.tint = FK.tintOf(e) || fx.tint;
     if (e.alive) Object.assign(fx, FK.shapeOf(e, now));
     if (e.flash > 0) fx.tint = 'rgba(255,255,255,.85)';
-    if (INKED) { if (e.alive) drawChar({ ...E.sprite, anim: 'slash' }, e.x + 4 * Math.cos(IMPACT.a), e.y + 3 * Math.sin(IMPACT.a), { dir, pose: 'idle', t: 0, m: M }, { rot: (Math.cos(IMPACT.a) >= 0 ? 1 : -1) * .3 }); return; } // in the frames of the impact: the bare enemy, bent by the blow
+    if (E.sprite.sheet) { fx.left = Math.cos(e.face) < 0; if (!e.alive) { fx.down = e.deadT; fx.rot = 0; } else if (e.flinch > 0) pose = 'hurt'; }
+    if (INKED) { if (e.alive) drawChar({ ...E.sprite, n: e.id, anim: 'slash' }, e.x + 4 * Math.cos(IMPACT.a), e.y + 3 * Math.sin(IMPACT.a), { dir, pose: 'idle', t: 0, m: M }, { rot: (Math.cos(IMPACT.a) >= 0 ? 1 : -1) * .3 }); return; } // in the frames of the impact: the bare enemy, bent by the blow
     const T5 = NIKA.toon(e, now); if (T5) { fx.sx = T5.sx; fx.sy = T5.sy; if (T5.sheet) { fx.sheet = 1; fx.rot = T5.rot; if (e.alive) fx.tint = null; else fx.alpha = clamp((2.5 - e.deadT) * 1.1, 0, 1); } else if (T5.rot) fx.rot = T5.rot; if (T5.lift) fx.lift = T5.lift; if (T5.tint) fx.tint = T5.tint; }
     if (e.kind === 'drum') { if (!e.alive) return; STRIKE.drum(ctx, e.x, e.y, Math.sin(now / 400 + e.id) * 2.6); return; }
-    const QT = performance.now() - (e.qk || -1e9), QJ = QT < 380 ? Math.sin(QT / 11) * 3.2 * (1 - QT / 380) : 0, QHk = e.qh ? (performance.now() - e.qh.t) / 420 : 1, QH = QHk < 1 ? Math.sin(QHk * Math.PI) * e.qh.h : 0; if (QT < 380 && e.alive) for (const s of [-1, 1]) drawChar(E.sprite, e.x + s * (3 + 5 * (1 - QT / 380)), e.y - QH, { dir, pose, t }, { tint: 'rgba(200,232,255,.9)', alpha: .3 * (1 - QT / 380) }); // the outline of a body that vibrates
+    const QT = performance.now() - (e.qk || -1e9), QJ = QT < 380 ? Math.sin(QT / 11) * 3.2 * (1 - QT / 380) : 0, QHk = e.qh ? (performance.now() - e.qh.t) / 420 : 1, QH = QHk < 1 ? Math.sin(QHk * Math.PI) * e.qh.h : 0; if (QT < 380 && e.alive) for (const s of [-1, 1]) drawChar({ ...E.sprite, n: e.id }, e.x + s * (3 + 5 * (1 - QT / 380)), e.y - QH, { dir, pose, t }, { tint: 'rgba(200,232,255,.9)', alpha: .3 * (1 - QT / 380) }); // the outline of a body that vibrates
     const FC = E.faces ? GEARBY[E.faces[Math.min(3, Math.floor((1 - e.hp / e.maxHp) * 4 + 1e-6))]] : null; if (FC && e.alive) { ctx.globalAlpha = .5 + .2 * Math.sin(now / 120); ell(e.x, e.y, 20, FC.color, 3); ctx.globalAlpha = 1; ctx.font = 'bold 11px "Jersey 15"'; ctx.textAlign = 'center'; ctx.fillStyle = '#000'; ctx.fillText(FC.short || FC.name, Math.round(e.x) + 1, Math.round(e.y - 71)); ctx.fillStyle = FC.color; ctx.fillText(FC.short || FC.name, Math.round(e.x), Math.round(e.y - 72)); }
-    if (sk > 0) { SHAMBLES.pieces(ctx, e.x, e.y, (g) => PX.place(g, PX.paint({ ...E.sprite, anim: 'slash' }, { dir, pose: 'idle', t: 0 }), { x: 56, y: 65 }), sk, 5); return; }
-    drawChar({ ...E.sprite, ...(e.bare > performance.now() ? { weapon: 'unarmed' } : {}), ...(FC ? { look: { ...E.sprite.look, clothHex: FC.color } } : {}), anim: E.gun || E.sprite.anim === 'punch' ? E.sprite.anim : e.atk && e.atk.name !== 'swing' ? 'heavy' : 'slash' }, e.x + QJ + (T5 && T5.dx || 0), e.y - (T5 && T5.hop || 0) - QH, { dir, pose, t, m: M }, fx);
+    if (sk > 0) { SHAMBLES.pieces(ctx, e.x, e.y, (g) => (E.sprite.sheet ? MOBS.draw(g, { ...E.sprite, n: e.id }, 56, 65, { dir, pose: 'idle', t: 0 }, { left: fx.left }) : PX.place(g, PX.paint({ ...E.sprite, anim: 'slash' }, { dir, pose: 'idle', t: 0 }), { x: 56, y: 65 })), sk, 5); return; }
+    drawChar({ ...E.sprite, n: e.id, ...(e.bare > performance.now() ? { weapon: 'unarmed' } : {}), ...(FC ? { look: { ...E.sprite.look, clothHex: FC.color } } : {}), anim: E.gun || E.sprite.anim === 'punch' ? E.sprite.anim : e.atk && e.atk.name !== 'swing' ? 'heavy' : 'slash' }, e.x + QJ + (T5 && T5.dx || 0), e.y - (T5 && T5.hop || 0) - QH, { dir, pose, t, m: M }, fx);
     if (!e.alive) return; if (T5 && T5.bones) NIKA.skeleton(ctx, e.x, e.y); const under = SKY5.find((q) => Math.hypot(e.x - q.x, (e.y - q.y) / .6) < 175); if ((T5 && T5.eyes) || under) { NIKA.pop(ctx, e.x, e.y - (T5 && T5.hop || 0) - 37 * (T5 ? T5.sy : 1) * (E.scale || 1), under ? .8 + .3 * Math.sin(now / 60) : 1, dir); if (under && under.sign === e.id) aloft((o) => NIKA.sign(o, e.x, e.y - 52 + Math.sin(now / 50), ['HELP!', 'MAMA!', 'OH NO!', 'BYE!'][e.id % 4 || 0])); }
     if (e.iceT > 0) STRIKE.frozen(ctx, e.x, e.y);
     if (e.burnT > 0) STRIKE.burning(ctx, e.x, e.y, now);
@@ -2561,6 +2570,7 @@
     if (pr.kind === 'guard') { const s = pr.sprite || GUARD[pr.look] || GUARD.marine; drawChar(s, x, y, { dir: pr.turn && pr.turn.t > now ? dirOf(pr.turn.a) : pr.face, pose: 'idle', t: now + x * 7 }); return; }
     if (pr.kind === 'gather') { if (TREASURE.ripe(pr.key)) glint(pr, x, y - 6, now); return; } if (pr.kind === 'find') { if (pr.label) { SHIPBERTH.found(ctx, pr, x, y, now); glint(pr, x, y - 8, now); } return; }
     if (pr.kind === 'berth') return SHIPBERTH.draw(ctx, pr, now, [player, ...mates.values()].filter((q) => !q.away)); if (pr.pic) { const q = SHIPBERTH.pic(pr.pic); ctx.drawImage(q.c, x - q.ox, y - q.oy); return; } if (pr.kind === 'ship') return;
+    if (pr.story) return STORY.draw(ctx, pr, now); // the people and things of the quest: story.js
     if (pr.kind === 'counter') { if (pr.first) glint(pr, x, y, now); return; } if (pr.kind === 'look' || pr.kind === 'rest' || (pr.kind === 'door' && (pr.door.look === 'house' || pr.door.den))) return;
     if (DAWNART.prop(ctx, pr, now, pr.kind === 'stele' ? { lit: player.nq.k & (1 << pr.st.i), near: player.nq.s === 1 && !(player.nq.k & (1 << pr.st.i)) } : pr.kind === 'dummy' ? { shake: dummy.shake > 0 ? Math.sin(now / 20) * 2 : 0, flash: dummy.flash > 0 } : pr.kind === 'door' ? { locked: PLACES.locked(pr.door, KEYS) } : undefined)) {
       if (pr.kind === 'fruitchest') Object.values(COMBAT.FRUITS).slice(0, 6).forEach((F, i) => ctx.drawImage(itemIcon(DB['fruit_' + F.id], 9), x - 12 + Math.round(i * 3.4), y - 19 + (i % 2) * 3 + Math.round(Math.sin(now / 420 + i) * 0.6), 7, 7)); // always open, full of fruits
@@ -2612,7 +2622,7 @@
     // on foot the camera goes with the pirate, step for step. Trailing behind, it slid back and forth on the big pixels and the whole picture trembled
     if (['move', 'useItem', 'dodgeRec'].includes(p.state) && cam.px !== undefined && Math.abs(p.x - cam.px) < 8 && Math.abs(p.y - cam.py) < 8) { cam.x += p.x - cam.px; cam.y += p.y - cam.py; } cam.px = p.x; cam.py = p.y;
     cam.x += (p.x + (p.cmx || 0) + Math.cos(p.face) * look - cam.x) * PX.ease(.12); cam.y += (p.y - 12 * p.scale * p.scale + (p.cmy || 0) + Math.sin(p.face) * look - (p.gear === 'bounceman' ? 8 : 0) - (p.gig > 0 ? 34 : 0) - (isFull() ? 14 + p.z * .72 : 0) - (p.state === 'attack' && p.move && p.move.up && p.t > .4 && p.t < p.move.wu + .3 ? p.move.up : 0) - cam.y) * PX.ease(p.move && p.move.up ? .07 : .12);
-    const LENS = ADMIRAL_VIEW.lens(cam.x, cam.y); if (LENS) { cam.x = LENS[0]; cam.y = LENS[1]; } // a scene of the encounter leads the eye
+    const LENS = ADMIRAL_VIEW.lens(cam.x, cam.y) || ENFORCER_VIEW.lens(cam.x, cam.y) || (window.STORY && STORY.lens(cam.x, cam.y)); if (LENS) { cam.x = LENS[0]; cam.y = LENS[1]; } // a scene of the encounter leads the eye
     // the pirate and the camera are rounded together. Rounded each on its own, a pirate who walks at a steady pace trembled by one pixel on the screen, ten times a second (more than a hundred on a fast screen)
     const hold = (was, v) => (Math.abs(v - (was ?? 1e9)) > 1.25 ? Math.round(v / 2) * 2 : was), even = (v) => Math.round(v / 2) * 2; cam.ox = hold(cam.ox, cam.x - p.x); cam.oy = hold(cam.oy, cam.y - p.y);
     viewSize();
@@ -2640,6 +2650,7 @@
     shadow(p); for (const q of crowd) shadow(q); for (const e of enemies) if (e.alive && !e.def.figure && near(e)) shadow(e);
     // Observation Haki: you see where the next blow will fall
     if (ADMIRAL.here) ADMIRAL_VIEW.ground(ctx, now);
+    if (ENFORCER.here) ENFORCER_VIEW.ground(ctx, now);
     if (sees()) for (const e of enemies) if (e.alive && e.state === 'windup' && e.atk && Math.hypot(e.x - p.x, e.y - p.y) < HK.sight + HT.sight) { const k = Math.min(1, e.t / e.atk.wu), h = (e.def.arc / 2) * Math.PI / 180; ctx.fillStyle = `rgba(255,60,60,${0.1 + 0.22 * k})`; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, e.atk.reach + 6, e.face - h, e.face + h); ctx.fill(); ctx.fillStyle = 'rgba(255,90,90,.3)'; ctx.beginPath(); ctx.moveTo(e.x, e.y); ctx.arc(e.x, e.y, (e.atk.reach + 6) * k, e.face - h, e.face + h); ctx.fill(); }
     if (TRIAL.stars) for (const [x, y] of TRIAL.stars) { ell(x, y, 6, 'rgba(0,0,0,.25)'); NIKA.star(ctx, x, y - 30 + Math.sin(now / 200 + x) * 3, 8, '#ffd84a'); }
     if (TRIAL.q) { ell(RING0.x, RING0.y, UQ.ring, 'rgba(224,64,92,.10)'); ell(RING0.x, RING0.y, UQ.ring, Math.floor(now / 300) % 2 ? '#e0405c' : '#a81c38', 3); }
@@ -2649,7 +2660,7 @@
     SWORDS.under(ctx);
     for (const q of rooms) ROOM.under(ctx, q, now, VIEW, q !== p); for (const q of casting) ROOM.under(ctx, q, now, VIEW, true);
     for (const s of SHX) SHAMBLES.under(ctx, s); STEAM.draw(ctx, 0);
-    SKY5 = [player, ...mates.values()].filter((q) => q.state === 'attack' && q.move && q.move.clip === 'cast:bajrang' && q.t > 1.85 && q.t < q.move.wu + .44 && q.move.x).map((q) => ({ x: q.x + q.move.x[0], y: q.y + q.move.x[1] })); for (const q of SKY5) { let d = 1e9; for (const e of enemies) { const v = Math.hypot(e.x - q.x, (e.y - q.y) / .6); if (e.alive && v < Math.min(d, 175)) { d = v; q.sign = e.id; } } } SKY.length = 0; if (PLACE.arena) add(PLACE.arena.gate[0].y, renderGate); { const D = [player, ...mates.values()].filter((q) => isFull(q) && !q.away); if (D.length) for (const e of ents) if (e.low) for (const q of D) if (e.y > q.y && e.y < q.y + 300 && Math.abs(e.x - q.x) < 300) e.y = q.y - 1; } /* what is low on the ground stays under the dragon, that walks on its clouds */ ents.sort((a, b) => a.y - b.y); const INK = inked2(now); if (INK < 0) for (const e of ents) e.f(e.o, now); // INK = which frame of the impact, -1 = none
+    SKY5 = [player, ...mates.values()].filter((q) => q.state === 'attack' && q.move && q.move.clip === 'cast:bajrang' && q.t > 1.85 && q.t < q.move.wu + .44 && q.move.x).map((q) => ({ x: q.x + q.move.x[0], y: q.y + q.move.x[1] })); for (const q of SKY5) { let d = 1e9; for (const e of enemies) { const v = Math.hypot(e.x - q.x, (e.y - q.y) / .6); if (e.alive && v < Math.min(d, 175)) { d = v; q.sign = e.id; } } } SKY.length = 0; if (PLACE.arena && PLACE.arena.gate[0]) add(PLACE.arena.gate[0].y, renderGate); { const D = [player, ...mates.values()].filter((q) => isFull(q) && !q.away); if (D.length) for (const e of ents) if (e.low) for (const q of D) if (e.y > q.y && e.y < q.y + 300 && Math.abs(e.x - q.x) < 300) e.y = q.y - 1; } /* what is low on the ground stays under the dragon, that walks on its clouds */ ents.sort((a, b) => a.y - b.y); const INK = inked2(now); if (INK < 0) for (const e of ents) e.f(e.o, now); // INK = which frame of the impact, -1 = none
     if (ART && ART.inside) { ctx.setTransform(1, 0, 0, 1, 0, 0); ART.light(ctx, cx, cy, VW, VH, now); ctx.translate(-cx, -cy); } else if (ART) { ART.over(ctx, cx, cy, VW, VH, seen); if (!ART.dry) { BUBBLES.tick(now, cx, cy, VW, VH, ART.springs, seen); BUBBLES.draw(ctx, cx, cy, VW, VH); } ctx.setTransform(1, 0, 0, 1, 0, 0); ART.light(ctx, cx, cy, VW, VH, now); if (!ART.dry && !ADMIRAL.running) BUBBLES.front(ctx, cx, cy, VW, VH, now); ctx.translate(-cx, -cy); }
     TREASUREART.auras(ctx, [player, ...mates.values()], now, window.TREASUREUI ? TREASUREUI.shook : 0);
     if (AZURE.BL.length) AZURE.drawBlades(ctx, [camX, camY]);
@@ -2659,6 +2670,7 @@
     if (SKY.length) NIKA.sky(ctx, SKY, { cx, cy, w: VW, h: VH }, now);
     STEAM.draw(ctx, 1); GIANT.draw(ctx);
     if (ADMIRAL.here) ADMIRAL_VIEW.top(ctx, now);
+    if (ENFORCER.here) ENFORCER_VIEW.top(ctx, now);
     for (const z of ZONES) drawZoneTop(z, now); for (const w of QUAKE.WAVES) if (w.look === 'air') QUAKE.front(ctx, w, [camX, camY]); SNAKEART.over(ctx); for (const q of EFX) drawEfx(q, now);
     FK.each('over', ctx, now, KW);
     SWORDS.over(ctx, now, KW);
@@ -2690,7 +2702,7 @@
     // vignette
     ctx.drawImage(lightArt(PLACE.art && !PLACE.art.inside ? 'haze' : 'shade'), 0, 0); // under the giant trees the edges melt into light, not into dark
     if (p.hp < p.maxHp * 0.25 && p.state !== 'dead') { ctx.fillStyle = `rgba(140,0,0,${0.12 + 0.08 * Math.sin(now / 200)})`; ctx.fillRect(0, 0, VW, VH); }
-    ADMIRAL_VIEW.screen(ctx, VW, VH, now, cv);
+    ADMIRAL_VIEW.screen(ctx, VW, VH, now, cv); ENFORCER_VIEW.screen(ctx, VW, VH, now, cv); STORY.screen(ctx, VW, VH, now);
   }
 
   // =============== HUD ===============
@@ -2826,15 +2838,17 @@
     const L = [['light', 'Light attack'], ['heavy', 'Heavy attack'], ['dodge', 'Dodge / roll'], ['block', isFull() && player.z > 0 ? 'Fly down' : IN.device === 'pad' ? 'Block · tap to parry' : 'Hold: block · tap: parry'], ['lock', 'Lock-on'], ['skill', isFull() ? 'Fly up' : isDrg() && seiOn() ? 'Dragon Dash' : isHyb() && clawOn() && hybLv() >= 8 ? 'Predator Dash' : fistOn() ? 'Tremor Guard' : (FK.armed(player, player) && FK.of(player).skill) || player.wb.skill.name], ...(SWORDS.of(player.wb.w.id) ? [['skill2', player.wb.w.skill2]] : []), ['heal', 'Use quick item'], ['quickNext', 'Next quick slot'], ['inventory', 'Inventory'], ['equipment', 'Equipment'], ['sprint', 'Sprint'], ['pause', 'Menu']].filter(([a]) => hints === 2 || (hints === 1 && ['light', 'heavy', 'dodge', 'block', 'pause'].includes(a)));
     $('#prompts').innerHTML = L.map(([a, t]) => IN.prompt(a, t)).filter(Boolean).join('');
   }
-  function renderQuest() { const open = QUESTS.filter((q) => !done.has(q.id)); $('#quest').innerHTML = `<h4>${esc(PLACE.name)} <small>${done.size}/${QUESTS.length}</small></h4>` + (GROVE.at ? `<p class="gr">Grove ${GROVE.at.n}${GROVE.at.name ? ' · ' + esc(GROVE.at.name) : ''}</p>` : '') + (player.mq.s === 1 ? trials().filter((t) => !t[1]).map((t) => `<div style="color:#ff93a4">${esc(t[0])}</div>`).join('') : player.mq.s > 1 && player.mq.s < 4 ? '<div style="color:#ff93a4">Go back to Old Morrow</div>' : '') + (player.nq.s === 1 ? STELES.filter((_, i) => !(player.nq.k & (1 << i))).map((q) => `<div style="color:#ffe9a8">Read ${q.name.toLowerCase()}</div>`).join('') || '<div style="color:#ffe9a8">Go back to Mama Dunbo</div>' : TRIAL.q === 'nika4' ? `<div style="color:#ffe9a8">${esc(LESSON() || '')}</div>` : player.nq.s > 1 && player.nq.s < 6 ? '<div style="color:#ffe9a8">Mama Dunbo is waiting</div>' : '') + (player.wq.s === 1 || (player.wq.s === 2 && TRIAL.loan) ? trialsW().filter((t) => !t[1]).map((t) => `<div style="color:#d898f0">${esc(t[0])}</div>`).join('') : player.wq.s > 1 && player.wq.s < 5 ? '<div style="color:#d898f0">Go back to Sister Wren</div>' : '') + (open.length ? `<div>${esc(open[0].text)}</div>` : '<div class="ok">You are ready for the Grand Line!</div>'); [...$('#quest').querySelectorAll(':scope > div')].slice(1).forEach((e) => e.remove()); } // one quest at a time: a trial under way comes first. The whole list is in the Quest Log
+  function renderQuest() { if (PC.voyage === 'new' && !WORLD.seen.has('dawn') && !(window.STORY && STORY.line()) && player.mq.s === 0 && player.nq.s === 0 && player.wq.s === 0) { $('#quest').innerHTML = `<h4>${esc(PLACE.name)}</h4>` + (GROVE.at ? `<p class="gr">Grove ${GROVE.at.n}${GROVE.at.name ? ' · ' + esc(GROVE.at.name) : ''}</p>` : '') + (CREWSHIP.doc.dock === 'open-sea' && !CREWSHIP.doc.trip ? '<div>Take the wheel and set a course for Sabaody.</div>' : ''); return; } // a new journey is not sent anywhere: no lesson is forced on it (the list is in the Journal)
+    const open = QUESTS.filter((q) => !done.has(q.id)), told = window.STORY && STORY.line(); $('#quest').innerHTML = `<h4>${esc(PLACE.name)} <small>${done.size}/${QUESTS.length}</small></h4>` + (GROVE.at ? `<p class="gr">Grove ${GROVE.at.n}${GROVE.at.name ? ' · ' + esc(GROVE.at.name) : ''}</p>` : '') + (player.mq.s === 1 ? trials().filter((t) => !t[1]).map((t) => `<div style="color:#ff93a4">${esc(t[0])}</div>`).join('') : player.mq.s > 1 && player.mq.s < 4 ? '<div style="color:#ff93a4">Go back to Old Morrow</div>' : '') + (player.nq.s === 1 ? STELES.filter((_, i) => !(player.nq.k & (1 << i))).map((q) => `<div style="color:#ffe9a8">Read ${q.name.toLowerCase()}</div>`).join('') || '<div style="color:#ffe9a8">Go back to Mama Dunbo</div>' : TRIAL.q === 'nika4' ? `<div style="color:#ffe9a8">${esc(LESSON() || '')}</div>` : player.nq.s > 1 && player.nq.s < 6 ? '<div style="color:#ffe9a8">Mama Dunbo is waiting</div>' : '') + (player.wq.s === 1 || (player.wq.s === 2 && TRIAL.loan) ? trialsW().filter((t) => !t[1]).map((t) => `<div style="color:#d898f0">${esc(t[0])}</div>`).join('') : player.wq.s > 1 && player.wq.s < 5 ? '<div style="color:#d898f0">Go back to Sister Wren</div>' : '') + (told ? `<div style="color:#f4cc64">${esc(told.title)}<br><span style="color:#f8ecd4">${esc(told.text)}</span></div>` : open.length ? `<div>${esc(open[0].text)}</div>` : '<div class="ok">You are ready for the Grand Line!</div>'); [...$('#quest').querySelectorAll(':scope > div')].slice(1).forEach((e) => e.remove()); } // one quest at a time: a trial under way comes first. The whole list is in the Quest Log
   IN.onDevice(() => { renderPrompts(); if (menu.open) renderMenu(); });
 
   // =============== MENUS ===============
+  const SETTINGS_ONLY = new URLSearchParams(location.search).has('settings'); // opened from the main menu: only the settings, and Back goes there
   let confirmReset = false;
   const menu = { open: null, stack: [], cur: 0, tab: 0, draft: null, captureFor: null, pending: null };
   const menuEl = $('#menu'), mbody = $('#mbody');
   function openMenu(id, push) { confirmReset = false; if (push && menu.open) menu.stack.push([menu.open, menu.cur, menu.tab]); else menu.stack = []; menu.open = id; menu.cur = 0; menu.tab = 0; menu.fresh = true; if (id === 'controls') menu.draft = JSON.parse(JSON.stringify(IN.binds)); menuEl.classList.add('on'); renderMenu(); }
-  function closeMenu() { confirmReset = false; if (menu.stack.length) { const [id, c, t] = menu.stack.pop(); menu.open = id; menu.cur = c; menu.tab = t; renderMenu(); return; } menu.open = null; menuEl.classList.remove('on'); }
+  function closeMenu() { confirmReset = false; if (menu.stack.length) { const [id, c, t] = menu.stack.pop(); menu.open = id; menu.cur = c; menu.tab = t; renderMenu(); return; } if (SETTINGS_ONLY) { location.href = 'index.html'; return; } menu.open = null; menuEl.classList.remove('on'); }
   const MI = (html, fn, cls = '') => ({ html, fn, cls });
   const CTABS = ['Movement', 'Combat', 'Interaction', 'Inventory and Menus', 'Controller'];
   // beside a menu line, its key or button on the device being used (nothing when a controller has none for it)
@@ -2848,7 +2862,7 @@
         MI(`Equipment ${tag('equipment')}`, () => { closeMenu(); UI().open('equipment'); }), MI(`Haki Tree ${tag('hakitree')}`, () => { closeMenu(); window.HAKIUI.open(); }), MI(`Map ${tag('map')}`, () => openMenu('map', true)), MI(`Quest Log ${tag('quests')}`, () => openMenu('quests', true)),
         MI(`Wanted poster <small>${berry(p.bounty)}</small>`, () => openMenu('wanted', true)),
         MI(NET.online ? `Online room <small>${NET.code} · ${crewmates.size + 1} pirate${crewmates.size ? 's' : ''}</small>` : 'Play online with friends', () => openMenu('online', true)),
-        MI('Settings', () => openMenu('settings', true)), MI('Start over (items, chests, Devil Fruit, bounty)', () => { if (confirmReset) { clearTimeout(saveT); saveT = null; forgetSave(); location.reload(); } else { confirmReset = true; toast('Select again to confirm: you go back to your starting gear, with no Devil Fruit and no bounty.'); } }), MI('Back to Character Creation', () => (location.href = 'index.html')), ...(TESTER.menu ? [MI('Developer Testing Mode', () => openMenu('dev', true))] : []) ] };
+        MI('Settings', () => openMenu('settings', true)), MI('Start over (items, chests, Devil Fruit, bounty)', () => { if (confirmReset) { clearTimeout(saveT); saveT = null; forgetSave(); location.reload(); } else { confirmReset = true; toast('Select again to confirm: you go back to your starting gear, with no Devil Fruit and no bounty.'); } }), MI('Main Menu', () => { saveNow(); if (NET.online) NET.leave(); location.href = 'index.html'; }), ...(TESTER.menu ? [MI('Developer Testing Mode', () => openMenu('dev', true))] : []) ] };
       case 'dev': if (TESTER.menu) return TESTER.menu.page(menu, MI); break;
       case 'settings': return { title: 'Settings', items: [MI('Controls', () => openMenu('controls', true)), MI(`Sound: ${soundOn ? 'On' : 'Off'}`, () => { soundOn = !soundOn; try { localStorage.setItem('mds.sound', soundOn ? '1' : '0'); } catch (e) {} renderMenu(); }), MI(`Camera shake: ${shakeOn ? 'on' : 'off'}`, () => { shakeOn = shakeOn ? 0 : 1; try { localStorage.setItem('mds.shake', shakeOn ? '1' : '0'); } catch (e) {} renderMenu(); }), MI(`Key hints on screen: ${['none', 'short', 'all'][hintSet]}`, () => { hintSet = (hintSet + 2) % 3; try { localStorage.setItem('mds.hints', hintSet); } catch (e) {} drawPrompts(); renderMenu(); }), MI('Back', () => closeMenu())] };
       case 'online': return onlineMenu(); case 'hermit': return hermitMenu(); case 'wren': return wrenMenu(); case 'dunbo': return dunboMenu(); case 'stele': { const q = TRIAL.stone; return { title: q.name, html: `<p style="font-size:20px;line-height:1.4">${q.text}</p>`, items: [MI('Leave', () => closeMenu())] }; }
@@ -2861,7 +2875,7 @@
       case 'quests': {
         const open = QUESTS.filter((q) => !done.has(q.id)), had = QUESTS.filter((q) => done.has(q.id)), L = [...open, ...had], q = L[menu.cur] || L[0], ok = q && done.has(q.id);
         const row = (x) => MI(`<span>${esc(x.text)}<small>${done.has(x.id) ? 'Done' : 'Not done yet'}</small></span><i class="box${done.has(x.id) ? ' ok' : ''}"></i>`, () => renderMenu(), 'quest' + (done.has(x.id) ? ' done' : ''));
-        return { title: 'Journal', html: screenTabs('quests') + `<div class="entry"><h3>${esc(q ? q.text : '')}</h3><p class="state">${ok ? '✓ Done' : '◇ Not done yet'}</p><p>Every pirate starts somewhere. On Dawn Island you can try everything.</p><div class="sec">${had.length} | ${QUESTS.length} done</div></div>`, items: [...L.map(row), MI('Open the Explorer’s Journal <small>treasures, maps, papers, secrets</small>', () => { closeMenu(); SHIPUI.open('journal'); }), MI('Back', () => closeMenu())] };
+        return { title: 'Journal', html: screenTabs('quests') + (STORY.journal() ? `<div class="entry">${STORY.journal()}</div>` : '') + `<div class="entry"><h3>${esc(q ? q.text : '')}</h3><p class="state">${ok ? '✓ Done' : '◇ Not done yet'}</p><p>A list of things to try. Many of them are on Dawn Island, by boat from the Sabaody shore.</p><div class="sec">${had.length} | ${QUESTS.length} done</div></div>`, items: [...L.map(row), MI('Open the Explorer’s Journal <small>treasures, maps, papers, secrets</small>', () => { closeMenu(); SHIPUI.open('journal'); }), MI('Back', () => closeMenu())] };
       }
       case 'controls': {
         const tab = CTABS[menu.tab], d = menu.draft, items = [];
@@ -2988,6 +3002,7 @@
     IN.poll();
     const dt = even(clamp((now - last) / 1000, 0, 0.1)); last = now;
     if (TRAVEL.on) { travelTick(); acc = 0; IN.endFrame(); netFrame(); return; }
+    if (LOBBY.on) { LOBBY.tick(IN.nav(), now); acc = 0; IN.endFrame(); netFrame(); return; } // the crew lobby is in front: the journey has not begun
     const ui = UI(), busy = ui.isOpen || menu.open;
     if (ui.isOpen) ui.tick();
     else if (menu.open) menuInput();
@@ -3002,7 +3017,7 @@
     if (!busy && (menu.open || UI().isOpen)) IN.endFrame(); // the key that opened a screen must not also act inside it
     const paused = busy || menu.open || UI().isOpen;
     if (!paused || NET.online) { // online the island never pauses: with a menu open your pirate just stands there
-      acc += dt; IN.muted = !!paused || ADMIRAL.frozen; if (ADMIRAL.frozen && !paused && IN.nav().ok) ADMIRAL.skip();
+      acc += dt; IN.muted = !!paused || BF.frozen; if (BF.frozen && !paused && IN.nav().ok) BF.skip();
       while (acc >= STEP - 1e-9) {
         acc = Math.max(0, acc - STEP); remember();
         if (hitStop > 0) { hitStop -= STEP; if (NET.online) worldStep(); continue; }
@@ -3019,7 +3034,7 @@
     for (const q of mates.values()) followMate(q, STEP);
     if (NET.online && keeps()) checkWipe(STEP);
     dummy.flash = Math.max(0, dummy.flash - STEP); dummy.shake = Math.max(0, dummy.shake - STEP);
-    roomTick(STEP); shTick(STEP); ENCOUNTER.tick(STEP); ADMIRAL.tick(STEP); if (window.DEV && DEV.on) DEV.tick(); if (TESTER.tick) TESTER.tick(); folkTick(STEP); groveTick(STEP); TREASURE.tick(STEP, performance.now()); barks(STEP); updateProjectiles(STEP); zoneTick(STEP); FK.each('world', KW, STEP); SWORDS.world(KW, STEP); if (FK.online !== NET.online) { FK.online = NET.online; if (!FK.online) FK.each('leave', KW); } /* the room is gone: nothing of a fruit that belonged to it stays */ trialTick(STEP); for (const q of [player, ...mates.values()]) if (q.gear === 'gear5' && q.state !== 'dead') STEAM.emit(q, (q.scale || 1) * (1 + (q.ng || 0)), STEP, Math.hypot(q.vx, q.vy) > 100 ? 7 : 2, 1); else if (q.gear === 'snakeman' && q.state !== 'dead') STEAM.emit(q, q.scale || 1, STEP, q.state === 'attack' ? 9 : Math.hypot(q.vx, q.vy) > 120 ? 8 : 3, 1); for (const q of [player, ...mates.values()]) if (q.gear === 'gear2' && q.state !== 'dead') if (!(performance.now() - q.jetIdle < 60)) STEAM.emit(q, q.scale || 1, STEP, q.state === 'attack' ? 26 : q.state === 'dodge' ? 40 : Math.hypot(q.vx, q.vy) > 90 ? 22 : 13); STEAM.tick(STEP); GIANT.tick(STEP); SHIPFX.tick(STEP); VOYAGE.tick(STEP);
+    roomTick(STEP); shTick(STEP); ENCOUNTER.tick(STEP); ADMIRAL.tick(STEP); ENFORCER.tick(STEP); STORY.tick(); if (window.DEV && DEV.on) DEV.tick(); if (TESTER.tick) TESTER.tick(); folkTick(STEP); groveTick(STEP); TREASURE.tick(STEP, performance.now()); barks(STEP); updateProjectiles(STEP); zoneTick(STEP); FK.each('world', KW, STEP); SWORDS.world(KW, STEP); if (FK.online !== NET.online) { FK.online = NET.online; if (!FK.online) FK.each('leave', KW); } /* the room is gone: nothing of a fruit that belonged to it stays */ trialTick(STEP); for (const q of [player, ...mates.values()]) if (q.gear === 'gear5' && q.state !== 'dead') STEAM.emit(q, (q.scale || 1) * (1 + (q.ng || 0)), STEP, Math.hypot(q.vx, q.vy) > 100 ? 7 : 2, 1); else if (q.gear === 'snakeman' && q.state !== 'dead') STEAM.emit(q, q.scale || 1, STEP, q.state === 'attack' ? 9 : Math.hypot(q.vx, q.vy) > 120 ? 8 : 3, 1); for (const q of [player, ...mates.values()]) if (q.gear === 'gear2' && q.state !== 'dead') if (!(performance.now() - q.jetIdle < 60)) STEAM.emit(q, q.scale || 1, STEP, q.state === 'attack' ? 26 : q.state === 'dodge' ? 40 : Math.hypot(q.vx, q.vy) > 90 ? 22 : 13); STEAM.tick(STEP); GIANT.tick(STEP); SHIPFX.tick(STEP); VOYAGE.tick(STEP);
     for (const q of particles) { q.t += STEP; q.x += q.vx * STEP; q.y += q.vy * STEP; if (!q.smoke) q.vy += 120 * STEP; }
     for (let i = particles.length - 1; i >= 0; i--) if (particles[i].t > particles[i].life) particles.splice(i, 1);
     for (const f of floaters) f.t += STEP; for (let i = floaters.length - 1; i >= 0; i--) if (floaters[i].t > 1.1) floaters.splice(i, 1);
@@ -3061,7 +3076,7 @@
     return { ok: true, cost, levels: n, level: PROG.levelOf(prog) };
   }
   // ---- respec: hand out the bought points again. The level, the Berry and the points of creation stay as they are. Free while the game is being tested ----
-  const respecWhy = () => (ADMIRAL.running || TRIAL.q || window.GAME.danger() ? 'Not in the middle of a fight.' : player.state === 'dead' ? 'Not now.' : '');
+  const respecWhy = () => (BF.running || TRIAL.q || window.GAME.danger() ? 'Not in the middle of a fight.' : player.state === 'dead' ? 'Not now.' : '');
   function respec(alloc) {
     const why = respecWhy(); if (why) return { ok: false, why };
     const next = {}; let n = 0;
@@ -3077,7 +3092,7 @@
   // the encounter and the developer tools borrow these. smash = what a blow of a boss does to the things around: need as in COMBAT.OBJECTS
   function smash(x, y, r, need) { let n = 0; for (const o of [...obstacles]) { const O = COMBAT.OBJECTS[o.kind]; if (!O || O.react || Math.hypot(o.x - x, o.y - y) > r + o.r) continue; if (need >= O.need) { breakObj(o, Math.atan2(o.y - y, o.x - x)); n++; } else o.qs = performance.now(); } return n; }
   function mend() { for (const o of BREAKS) if (o.gone) { const b = [player, ...mates.values(), ...enemies.filter((e) => e.alive)].some((q) => Math.hypot(q.x - o.x, q.y - o.y) < o.r + (q.r || 6) + 2); if (b) { o.gone = 1; continue; } /* somebody stands there: it comes back by itself once they step away */ o.gone = 0; obstacles.push(o); } tell({ k: 'mend' }); }
-  ENCOUNTER.init({ on: (now, was) => ADMIRAL.onState(now, was), place: () => PLACE, obstacles, bodies: () => [player, ...enemies.filter((e) => e.alive)], tell, sound: (k) => { tone(k === 'shut' ? 180 : 420, .5, 'sawtooth', .05, k === 'shut' ? 260 : -200); noise(.35, .07, 1800); } });
+  ENCOUNTER.init({ on: (now, was) => { ADMIRAL.onState(now, was); ENFORCER.onState(now, was); }, place: () => PLACE, obstacles, bodies: () => [player, ...enemies.filter((e) => e.alive)], tell, sound: (k) => { tone(k === 'shut' ? 180 : 420, .5, 'sawtooth', .05, k === 'shut' ? 260 : -200); noise(.35, .07, 1800); } });
   // the Admiral of Light borrows these (admiral.js, admiral-view.js, admiral-sound.js)
   const LEND = { crew: () => [[0, player], ...[...mates].filter(([, q]) => q.seen && !q.away)], key: (id) => (!id ? KEY : mates.has(id) ? mates.get(id).u : null), nameOf: (id) => (!id ? PC.name : mates.has(id) ? mates.get(id).name : ''), whisper, flasks: giveFlasks, back: () => { respawn(false); player.face = -Math.PI / 2; player.lock = null; player.move = null; }, player, host: keeps, tell: (m) => { if (keeps()) tell(m); else askKeeper(m); }, enemies: () => enemies, breaks: () => BREAKS, spawn: spawnEnemy, remove: (e) => { e.alive = false; const i = enemies.indexOf(e); if (i >= 0) enemies.splice(i, 1); if (player.lock === e) player.lock = null; }, scale: enemyScale,
     party: () => [[0, player], ...mates].filter(([id, q]) => !id || (q.seen && !q.away)).map(([id, q]) => ({ id, x: q.x, y: q.y, vx: q.vx, vy: q.vy, face: q.face, r: q.r, hp: q.hp, maxHp: q.maxHp, state: q.state, t: q.t, move: q.move, lv: id ? q.lv : PROG.levelOf(prog), w: q.wb && q.wb.kind })), ranged: (q) => ['pistol', 'rifle', 'slingshot'].includes(q.w), wil: () => A0.wil, haki: () => HT,
@@ -3090,7 +3105,7 @@
     berry, view: () => ({ x: camX, y: camY, w: VW, h: VH }), skipKey: () => (IN.device === 'pad' ? 'A' : 'Enter or Space'), fallen: (x, y, l) => { const s = COMBAT.ENEMIES[l ? 'marine' : 'scamp'].sprite; drawChar(s, x, y, { dir: l ? 1 : 2, pose: 'hurt', t: 0 }, { rot: (l ? -1 : 1) * Math.PI / 2 }); }, ac: () => AC, on: () => soundOn, tone, noise };
   Object.assign(LEND, { kill: (e) => killEnemy(e), say: (m) => tell(m), ask: (m) => askKeeper(m), showHurt, banner, place: () => PLACE, online: () => NET.online, done: complete, save: () => saveNow(), busy: () => !!menu.open || UI().isOpen, level: () => PROG.levelOf(prog) });
   FOEAI.init({ place: () => PLACE, obstacles: () => obstacles, enemies: () => enemies, crew: () => [[0, player], ...[...mates].filter(([, q]) => q.seen && !q.away)], blow, swingNow, braced, floater, tell: (m) => tell(m), trial: () => !!TRIAL.q, tone, noise, dust: (x, y) => STEAM.dust(x, y, 4, .6), telegraph: () => SFX.telegraph(), sore: MIND.sore });
-  ROOM.init(LEND); SHAMBLES.init(LEND); ADMIRAL.init(LEND); ADMIRAL_VIEW.init(LEND); ADMIRAL_SOUND.init(LEND);
+  ROOM.init(LEND); SHAMBLES.init(LEND); ENFORCER.init(LEND); ENFORCER_VIEW.init(LEND); ADMIRAL.init(LEND); ADMIRAL_VIEW.init(LEND); ADMIRAL_SOUND.init(LEND);
   // the ship of the crew asks these things of the game (ship.js)
   const flagsNow = () => Object.keys(WORLD.flags), wherePid = (pid) => { if (pid === CREWSHIP.me.pid) return TRAVEL.on ? null : PLACE.id; const q = [...crewmates.values()].find((v) => v.pid === pid); return q ? q.place : undefined; }; // undefined = not in the room now
   // what the treasures need from the game (treasure.js)
@@ -3098,6 +3113,9 @@
     crew: () => [...crewmates.keys()], who: (id) => crewmates.get(id), raw: (id) => { const q = crewmates.get(id), r = q && q.raw; return r && r.pl === book.at(id) && Number.isFinite(+r.x) && Number.isFinite(+r.y) ? { place: r.pl, x: +r.x, y: +r.y } : null; }, hurry: () => { if (NET.isGuest && !TRAVEL.on) { const m = { k: 'p', ...packMe(performance.now()) }; if (ZONE.n > 1 && keeps()) m.e = enemies.map(packEnemy); NET.send(0, m); } },
     reach: () => { player.reachT = performance.now(); }, spark: (x, y) => spark(x, y, '#ffe08a', 10, 50), sound: (k, a) => TREASUREUI.play(k, a), worn: (k) => ST.wear[k] || 0 });
   VOYAGE.init(LEND); CREWSHIP.init({ inv, save: saveNow, toast, notify: (d, n) => notify(`Obtained: ${esc(d.name)}${n > 1 ? ' ×' + n : ''}`, ITEMS.RARITY[d.rarity].color), crew: () => [...crewmates.keys()], placeOf: (id) => book.at(id), places: () => (NET.online ? [0, ...crewmates.keys()].map((id) => book.at(id)) : [PLACE.id]), flags: flagsNow, pids: () => [CREWSHIP.me.pid, ...[...crewmates.values()].map((q) => q.pid).filter(Boolean)], who: (id) => crewmates.get(id) });
+  STORY.init({ enemies, spawn: spawnEnemy, keeps, obstacles, player, IN, NET, owner: OWNER, name: PC.name, toast, banner, tone, noise, props: () => props, place: () => PLACE.id, travelling: () => TRAVEL.on, travel: (to, at) => travel(to, at), renderQuest: () => renderQuest(), dirOf, view: () => ({ x: camX, y: camY, w: VW, h: VH }), keepsNow: keeps, floater, flasks: () => giveFlasks(COMBAT.BOSS_FLASKS), shake: (k) => { shake = Math.max(shake, k); }, spark,
+    earn: (n) => { inv.earn(n, 'quest:story'); notify(`Obtained: ${n} ${ITEMS.CURRENCY.name}`, '#d2a94e'); saveNow(); }, give: (id, n = 1) => { if (inv.add(id, n)) notify(`Obtained: ${esc(DB[id].name)}${n > 1 ? ' ×' + n : ''}`, ITEMS.RARITY[DB[id].rarity].color); saveNow(); },
+    crew: () => [{ id: 0, place: PLACE.id }, ...[...crewmates.keys()].map((id) => ({ id, place: book.at(id) }))] });
   window.GAME = { openMenu: (id) => openMenu(id), notify: (d, n) => notify(`Obtained: ${esc(d.name)}${n > 1 ? ' ×' + n : ''}`, ITEMS.RARITY[d.rarity].color), screen: (x, y) => ({ x: clamp(x - camX, 20, VW - 20), y: clamp(y - camY, 20, VH - 20) }), danger: () => enemies.some((e) => e.alive && e.state !== 'idle' && Math.hypot(e.x - player.x, e.y - player.y) < 360), busy: () => !!(menu.open || UI().isOpen || TRAVEL.on), shake: (k) => { shake = Math.max(shake, k); }, flags: flagsNow, wherePid, placeName, tone, noise, props: () => props, painted: (id) => { const P = PLACES.get(id); if (P && !P.ground) paintPlace(P); return P; }, read: readBook, tellHere: (m) => tell(m), equipSlot, DEV: { spawn: spawnEnemy, enemies: () => enemies, clear: () => { for (const e of enemies) e.alive = false; enemies.length = 0; player.lock = null; }, smash, mend, refill: () => { const p = player; p.hp = p.maxHp; p.st = p.maxSt; p.poison = 0; p.exhausted = false; refillTonics(); if (p.state === 'dead') { p.state = 'move'; p.t = 0; } }, put: (b, x, y) => { b.x = x; b.y = y; b.vx = b.vy = 0; b.safe = null; if (b === player) snapCam(); } }, smash, inv, shop: shopNow, buy, NET, MARKET, get ONLINE() { return NET.online; }, get waiting() { return !!MARKET.wait; }, blip: (a, b = .1) => tone(a, b, 'triangle', .05), obstacles: () => obstacles, breaks: () => BREAKS, place: () => PLACE, travel: (to, at) => travel(to, at), setFlag, TRAVEL, CULL, WORLD, ITEMS, DB, PC, IN, player, get stats() { return ST; }, computeStats, weaponBuild, styleCompat, styleName: styleDef.name, equipSlot, useItem: useFromMenu, dropItem, itemIcon, toast, save: saveNow,
     canUseNow, levelUp, respec, respecWhy, fruitPower, PROG, CREATION, get prog() { return prog; }, A: A0, level: () => PROG.levelOf(prog), haki: () => haki, hakiLearn, hakiReset, blip: (a, b = .1) => tone(a, b, 'triangle', .05), look: () => playerSprite, styleDef, styleGroup, origin: byId(CC.ORIGINS, PC.origin), done,
     live: () => ({ regen: Math.round(ST.regen * (player.stamBuff > 0 ? 1.5 : 1)), atk: Math.round(ST.mb.atk * (player.hone > 0 ? 1.1 : 1)), buffs: [player.stamBuff > 0 && 'Stamina Tonic: recovery +50%', player.hone > 0 && 'Honed edge: damage +10%', player.poison > 0 && 'Poisoned', player.poisonImm > 0 && 'Poison immunity'].filter(Boolean) }),
@@ -3131,11 +3149,38 @@
     rest() { respawn(true); saveNow(); }, fall() { closeMenu(); player.hp = 0; die(); }, ring: () => RING0,
   };
   updateLook(); applyStats(); renderEquip(); renderPrompts(); renderQuest();
+  // ---- the start of a journey (the main menu and the crew lobby: start.js, lobby.js) ----
+  const isolated = !!(window.MDSGATE && window.MDSGATE.isolated), fresh = PC.voyage === 'new' && !PC.missing;
+  const readSession = (k) => { try { return sessionStorage.getItem(k); } catch (e) { return null; } };
+  const linked = NET.cleanCode(new URLSearchParams(location.search).get('room'));
+  // the lobby comes first: on the way from the main menu or the creator, for a new journey not yet set out on, and for an invite link that is not just a page loaded again
+  const gate = !SETTINGS_ONLY && !isolated && (readSession('mds.lobby') === '1' || (fresh && !embarked) || (!!linked && !PC.missing && readSession('mds.was') !== linked));
+  // the journey begins: everybody stands aboard the ship of the crew, each on their own spot. A new journey finds her out on the open sea
+  function setOut() {
+    if (!NET.isGuest && fresh && !embarked) CREWSHIP.adrift();
+    embarked = 1; if (fresh) done.add('board'); // being aboard from the first moment is not something this pirate did
+    TRAVEL.on = false; if (LOAD.on) { LOAD.on = 0; $('#load').className = ''; }
+    STAND = NET.online ? [...crewmates.keys()].map(wire).filter((i) => i < NET.id).length % 5 : 0; setPlace(SHIPDECK.ID, null); STAND = null; player.invuln = 1; saveNow();
+    banner(CREWSHIP.doc.name, 'gold', 2400); toast(CREWSHIP.doc.dock === 'open-sea' ? 'Your crew is aboard. The wheel sets the course: Sabaody is waiting.' : `Your crew is aboard. ${IN.device === 'pad' ? 'Menu' : 'Esc'} opens the menu.`);
+  }
+  LOBBY.init({ NET, name: PC.name, sprite: () => playerSprite, mates: () => [...crewmates], wire, goHost, goJoin, netNote: () => netNote, hosting: () => !!readSession('mds.host'), copy, start: setOut,
+    // the crew set out before I came: I am already with the host, wherever that is
+    late: () => { embarked = 1; saveNow(); toast('The crew is already on its way. Welcome aboard.'); },
+    leave: () => { if (!stopRejoin()) { BACK.host = ''; try { sessionStorage.removeItem('mds.host'); } catch (e) {} NET.leave(); } netNote = ''; history.replaceState(null, '', location.pathname); },
+    home: () => { saveNow(); location.href = 'index.html'; } });
+  updateLook();
   { const a = sv.at && typeof sv.at === 'object' ? sv.at : {}, d = typeof a.door === 'string' ? a.door : null; // saves from before places existed have no `at`: Dawn Island, at the campfire, as always
-    if (typeof a.place === 'string' && a.place !== 'dawn' && PLACES.has(a.place)) setPlace(a.place, d); else { swapIn(props, [...props, ...doorProps('dawn')]); if (d && a.place === 'dawn' && PLACES.doorOf(d)) setPlace('dawn', d); } }
-  if (PC.missing) toast('No saved pirate found — playing a test character. Create one in the character menu.');
-  else toast(`Welcome ${PLACE.id === 'dawn' ? 'to Dawn Island' : 'back to ' + PLACE.name}, ${PC.name}. ${IN.device === 'pad' ? 'Menu' : 'Esc'} opens the menu.`);
-  invited();
+    if (gate) { LOBBY.open(); setPlace(SHIPDECK.ID, null); }
+    else if (typeof a.place === 'string' && a.place !== 'dawn' && PLACES.has(a.place)) setPlace(a.place, d);
+    else if (fresh && a.place !== 'dawn') setPlace(SHIPDECK.ID, null); // a new journey never begins on Dawn Island
+    else { swapIn(props, [...props, ...doorProps('dawn')]); if (d && a.place === 'dawn' && PLACES.doorOf(d)) setPlace('dawn', d); } }
+  document.body.classList.remove('boarding');
+  if (SETTINGS_ONLY) { document.body.classList.add('settingsonly'); openMenu('settings'); }
+  else {
+    if (PC.missing) toast('No saved pirate found — playing a test character. Create one in the character menu.');
+    else if (!gate) toast(`Welcome ${PLACE.id === 'dawn' ? 'to Dawn Island' : PLACE.ship ? 'aboard' : 'back to ' + PLACE.name}, ${PC.name}. ${IN.device === 'pad' ? 'Menu' : 'Esc'} opens the menu.`);
+    invited();
+  }
   requestAnimationFrame(frame);
   setTimeout(() => { try { indexedDB.deleteDatabase('mare-figures'); } catch (e) {} }, 5000); // the pictures of the forms that the game used to keep in the browser: nobody reads them any more
   window.__game = { crewmates, book, ZONE, keeps, mates, spawnPoint, killEnemy, addBounty, eatFruit, player, enemies, dummy, CFG, INPUT: IN, menu, openMenu, spawnBrute, spawnAll, hitPlayer, done, equip, targets, inv, pickups, get ST() { return ST; }, takePickup, interact };

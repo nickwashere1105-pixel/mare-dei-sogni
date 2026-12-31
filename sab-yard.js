@@ -5,7 +5,7 @@
   // a dry dock, seen from above: steps of stone down to a wet floor, the gate toward the sea. w, h in tiles
   const pit = (g, ox, oy, x, y, w, h) => { const S = new Sheet(w * 16, h * 16); for (let j = 0; j < h * 16; j++) for (let i = 0; i < w * 16; i++) { const d = Math.min(i, w * 16 - 1 - i, j, h * 16 - 1 - j), k = Math.floor(d / 7), n = SABAODYART.noise(i * 3, j * 3); if (k < 3) S.tone(i, j, P.stone, .8 - k * .16 - (d % 7 === 0 ? .22 : 0) - ((i + j * 2) % 17 === 0 ? .1 : 0) + (j < h * 8 ? -.05 : .06)); else S.tone(i, j, n > .58 ? X.C.resin : P.stone, n > .58 ? .3 + (sin(i * .3 + j * .8) > .8 ? .4 : 0) : .3 + (n - .5) * .5); } for (let j = 0; j < h * 16; j++) for (let i = 0; i < 9; i++) S.tone(w * 16 - 9 + i, j, P.wood, .66 - (j % 9 === 0 ? .24 : 0) - i * .02); g.drawImage(S.canvas(), ox + x * 16, oy + y * 16); };
   add('sab-yard', () => {
-    const C = city('sab-yard', 150, 112);
+    const C = city('sab-yard', 188, 112);
     // the streets every grove hangs on: down from the bridge, across to the lawless groves, around the two harbours
     C.land(62, 20, 18, 15); C.land(58, 50, 34, 16, .92); C.land(62, 86, 16, 13); const S = T.STREET; // yards of beaten stone: here people work, nobody mows
     C.way([[61.5, 0], [61.5, 16], [60, 32], [62, 52], [62, 80], [61.5, 112]], 6); C.way([[0, 53.5], [22, 54], [42, 52], [62, 52], [88, 51], [112, 52], [135, 51]], 5);
@@ -61,6 +61,9 @@
       C.folk([11, -4]); C.look(-2, 0, 'Ribs of a great ship. Sixty cannon ports, and moss in every one of them.'); C.look(9, 11, 'Somebody lives in what used to be the captain’s cabin. The curtains are new.');
     });
     C.islet([146, 4], [8, 6], [4, 97], [144, 105]); C.put('bollard', 13, 108); C.put('bollard', 40, 108); C.put('bollard', 54, 109); C.put('derrick', 50, 109, 1); C.row('planks', [[56, 110]], 1); C.box([17, 109, 'stack'], [47, 110, 'crate'], [15, 110, 'barrel']); C.put('resin', 43, 110, 1); C.foam([50, 4, 5], [74, 3, 5], [48, 70, 6], [46, 33, 6], [106, 47, 5], [72, 100, 5]); C.spring([50, 32, 27], [44, 66, 27], [110, 30, 27], [100, 98, 40], [144, 60, 40], [8, 80, 40]);
+    // the Old Berth, east of the Warehouse Quay: where the ship of the first quest came back to (story-data.js has what lies on it, story-art.js draws it)
+    C.pier([[135.5, 45], [149.5, 45], [149.5, 52]], 3); C.dock(147, 50, 39, 4); // the way there goes north of the warehouse tree
+    C.lamp([150, 53], [170, 53], [184, 53]); C.box([184, 51, 'stack'], [181, 53, 'barrel'], [147, 53, 'crate']); C.put('bollard', 185, 50); C.foam([160, 57, 5], [180, 58, 6]); C.spring([175, 62, 27]);
     C.fire(68, 57);
     return SHIPBERTH.moor('sab-yard', C.done({ spawn: [66, 60], taste: 'yard', horizon: 6 }));
   });
