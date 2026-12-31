@@ -97,21 +97,20 @@
   // ---------------- preview scene ----------------
   const scene = $('#scene'), sx = scene.getContext('2d');
   sx.imageSmoothingEnabled = false;
-  // the cabin, and in it the pirate's own sprite, the same as the island will show it, twice the size: it turns, walks and fights
-  const SW = 160, SH = 192, cabin = document.createElement('canvas'); cabin.width = SW; cabin.height = SH;
-  { const g = cabin.getContext('2d'), R = (x, y, w, h, c) => { g.fillStyle = c; g.fillRect(x, y, w, h); }, INK = '#0c0812', disc = (x, y, r, c) => { g.fillStyle = c; for (let j = -r; j <= r; j++) { const l = Math.round(Math.sqrt(r * r - j * j + r * .6)); g.fillRect(x - l, y + j, l * 2, 1); } };
-    R(0, 0, SW, SH, '#1c7468'); for (let y = 12; y < 150; y += 23) { R(0, y, SW, 1, '#0e4a4a'); R(0, y + 1, SW, 1, '#2c9080'); for (let x = (y * 7) % 61; x < SW; x += 61) R(x, y - 22, 1, 22, '#0e4a4a'); }
-    R(0, 146, SW, 46, '#a85434'); R(0, 144, SW, 3, INK); R(0, 147, SW, 2, '#d8844c'); for (const y of [160, 176]) R(0, y, SW, 1, '#6a2c28');
-    disc(130, 42, 27, INK); disc(130, 42, 25, '#e0a040'); disc(130, 42, 22, INK); disc(130, 42, 20, '#3c78d8'); g.save(); g.beginPath(); g.rect(109, 44, 42, 20); g.clip(); disc(130, 42, 20, '#20308c'); g.restore(); disc(138, 34, 5, '#fff4d0'); for (const [x, y, w] of [[114, 49, 9], [128, 47, 12], [120, 54, 14], [138, 55, 7], [127, 59, 8]]) R(x, y, w, 1, '#58b0f0'); for (const [x, y] of [[106, 42], [154, 42], [130, 18], [130, 66]]) R(x - 1, y - 1, 3, 3, '#fff0b0');
-    R(6, 22, 26, 3, INK); R(6, 25, 26, 1, '#d8844c'); for (const [x, h, c] of [[8, 13, '#a83048'], [14, 10, '#e0a040'], [19, 14, '#3c50a8'], [25, 11, '#e8dcc0']]) { R(x - 1, 21 - h, 7, h + 1, INK); R(x, 22 - h, 5, h, c); }
+  // nothing behind: only the pirate's own sprite, the same as the island will show it, and a round base at its feet. It turns, walks and fights
+  const SW = 160, SH = 120, FEET = 107, base = document.createElement('canvas'); base.width = SW; base.height = SH; // shown five times as large: whole pixels. Wider than its panel so wings and swings are never cut
+  { const g = base.getContext('2d'), INK = '#0c0812';
+    // a disc seen a little from above, drawn in the same 2x2 pixels as the pirate
+    const oval = (cy, rx, ry, c) => { g.fillStyle = c; for (let y = -ry; y < ry; y += 2) { const l = Math.round(rx * Math.sqrt(1 - ((y + 1) / ry) ** 2) / 2) * 2; g.fillRect(80 - l, cy + y, l * 2, 2); } };
+    oval(FEET + 6, 40, 10, INK); oval(FEET + 4, 38, 8, '#6b5a2e'); oval(FEET + 2, 40, 10, INK); oval(FEET, 40, 10, INK); oval(FEET, 38, 8, '#f0d488'); oval(FEET, 34, 6, '#34323e'); oval(FEET, 18, 4, '#1c1b23'); // the last one is its shadow
   }
   function drawScene(t) {
     let pose = view.pose; let clip, u; if (t < view.attackUntil) pose = 'attack';
     if (pose === 'attack') { const set = ANIMS.setOf(S.style, kindOf(S.style, S.weapon)), list = [...set.light.map((_, i) => 'light' + i), 'heavy', 'skill'], q = t / 620; clip = list[Math.floor(q) % list.length]; u = Math.min(3, (q % 1) * 3.2); }
     const fs = { ...S, look: worn(S), weapon: kindOf(S.style, S.weapon), anim: styleOf(S.style).anim, flat: true };
-    sx.drawImage(cabin, 0, 0);
-    sx.fillStyle = 'rgba(12,8,18,.35)'; for (const [w, y] of [[36, 170], [48, 172], [36, 174]]) sx.fillRect(80 - w / 2, y, w, 2); // its shadow on the floor
-    PX.draw(sx, fs, { dir: view.dir, pose, t, clip, u, x: 32, y: 172 - 61 * 2, s: 2 });
+    sx.clearRect(0, 0, SW, SH); sx.drawImage(base, 0, 0);
+    const k = S.race === 'titan' ? 1.5 : 2; // a titan is drawn larger by itself
+    PX.draw(sx, fs, { dir: view.dir, pose, t, clip, u, x: 80 - 24 * k, y: FEET - 61 * k, s: k });
   }
   const showAttack = () => { view.attackUntil = performance.now() + 2000; };
 
