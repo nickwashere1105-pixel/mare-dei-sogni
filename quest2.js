@@ -1,4 +1,4 @@
-// Quest 02 in the game: who stands where, what can be looked at, the talks, the journal, the save and the crew. Built so far: up to the theatre's lock.
+// Quest 02 in the game: who stands where, what can be looked at, the talks, the journal, the save and the crew. Built so far: through the theatre to its trapdoor.
 // The words are in quest2-data.js, the rules in quest2-core.js, the people's frames (Nick's sheets) in quest2-frames.js. It works the way story.js does.
 // In a room the host keeps the record: a friend sends what they did ({ k: 'st2', q: 'ev' }), the host runs it through the rules and sends the record to everybody ({ q: 's' }).
 // Its props carry `story2`, not `story`: quest 1 clears away everything marked `story` when it lays out its own.
@@ -8,11 +8,14 @@ window.QUEST2 = (() => {
   // where everything is, in tiles. The witnesses are in the Waterside, the theatre is in the lawless groves
   const SPOTS = {
     cav: { place: 'sab-town', x: 72.5, y: 54.5 }, cavTheatre: { place: 'sab-auction', x: 121, y: 81 },
-    civ1: { place: 'sab-town', x: 74.4, y: 57.6 }, civ2: { place: 'sab-town', x: 76, y: 58.1 },
     poster: { place: 'sab-town', x: 68, y: 51.5 }, feather: { place: 'sab-town', x: 75, y: 55.8 }, lamp: { place: 'sab-town', x: 82.5, y: 53.5 }, stall: { place: 'sab-town', x: 66, y: 55 },
     fountain: { place: 'sab-town', x: 79, y: 55.2 }, roof: { place: 'sab-town', x: 48.6, y: 86.8 }, diner: { place: 'sab-town', x: 117.2, y: 93.6 },
     glass1: { place: 'sab-auction', x: 113.5, y: 80.5 }, glass2: { place: 'sab-auction', x: 136.5, y: 80.5 }, glass3: { place: 'sab-auction', x: 134.5, y: 72 },
     lock: { place: 'sab-auction', x: 124.5, y: 78.4 },
+    // inside the theatre
+    cavInside: { place: 'q2-theatre', x: 26, y: 13.4 }, exit: { place: 'q2-theatre', x: 19.5, y: 23.4 },
+    schedule: { place: 'q2-theatre', x: 7, y: 6.6 }, propmirror: { place: 'q2-theatre', x: 11.5, y: 8 }, recording: { place: 'q2-theatre', x: 29, y: 7.6 }, mirror: { place: 'q2-theatre', x: 33.5, y: 6.4 },
+    plate0: { place: 'q2-theatre', x: 17, y: 9 }, plate1: { place: 'q2-theatre', x: 19.5, y: 9 }, plate2: { place: 'q2-theatre', x: 22, y: 9 },
   };
   // words of the game itself for the things by the fountain (the script only names them)
   const LOOKS = {
@@ -21,18 +24,21 @@ window.QUEST2 = (() => {
     lamp: [['act', 'Three notches in the lamp post, evenly spaced. The metal inside them is still bright.']],
     stall: [['act', 'A mirror seller’s stall, shuttered. A card says: closed until the gentleman stops visiting.']],
   };
+  // the witnesses look like anybody else in the street: townsfolk, built the same way as the game's own
+  const townsfolk = (gender, body, age, skin, hair, hairColor, clothes, clothHex, pantsHex, acc = 'none') => ({ gender, body, age, race: 'human', style: 'bare', weapon: 'unarmed', look: { skin, hair, hairColor, eye: 1, face: 'soft', scar: 'none', tattoo: 'none', beard: 'none', clothes, clothColor: 0, clothHex, trimHex: '#fff3d8', pantsHex, acc } });
+  const FOLKS = { fountain: townsfolk('fem', 'slim', 'young', 1, 'ponytail', 5, 'tunic', '#6fb7e0', '#e6dcc8'), roof: townsfolk('fem', 'avg', 'seasoned', 3, 'bun', 2, 'shirt', '#c79be0', '#8a6a9a', 'headband'), diner: townsfolk('masc', 'broad', 'adult', 2, 'short', 1, 'vest', '#f2e6cf', '#4a4a6a') };
   const px = (s) => ({ x: s.x * TS + 8, y: s.y * TS + 8 });
   let H = null, S = C.fresh(), mirrored = false, talking = null, built = [], builtKey = '';
   const read = () => { try { const q = JSON.parse(localStorage.getItem(KEY + H.owner)); return q ? C.clean(q) : C.fresh(); } catch (e) { return C.fresh(); } };
   const store = () => { try { if (mirrored && C.rank(S) < C.rank(read())) return; localStorage.setItem(KEY + H.owner, JSON.stringify(S)); } catch (e) {} };
   const guest = () => H.NET.online && H.NET.isGuest, host = () => H.NET.online && H.NET.isHost;
-  let sheet = null;
+  let sheet = null, sentAt = 0, greeted = false, pending = null, on = -1, openedAt = 0;
   const atlas = () => { if (!sheet) { sheet = new Image(); sheet.src = 'art/quest2/quest2.png'; } return sheet; };
   let face = null;
   const cavFace = () => { if (!face) { face = new Image(); face.src = 'art/quest2/cavendish.png'; } return face; };
 
   function init(api) { H = api; atlas(); cavFace(); S = read(); H.renderQuest(); }
-  function forget() { try { localStorage.removeItem(KEY + H.owner); } catch (e) {} S = C.fresh(); builtKey = ''; }
+  function forget() { try { localStorage.removeItem(KEY + H.owner); } catch (e) {} S = C.fresh(); builtKey = ''; greeted = false; pending = null; }
   // the first quest is finished: nothing of this one is in the world before that
   const open = () => !!window.STORY && STORY.state.s >= STORYCORE.N;
   const stepId = () => C.at(S), past = (id) => S.s > D.STEPS.findIndex((s) => s.id === id), got = (id) => !!S.got[id];
@@ -41,6 +47,7 @@ window.QUEST2 = (() => {
   // ---------- what happens ----------
   function emit(ev) {
     if (guest()) { H.NET.send(0, { k: 'st2', q: 'ev', ev }); return; }
+    if (ev.t === 'turn') ev.at = performance.now() / 1000; // one clock for the plates: the host's
     const was = JSON.parse(JSON.stringify(S)); if (!C.apply(S, ev)) return;
     store(); tell(); react(was);
   }
@@ -48,6 +55,10 @@ window.QUEST2 = (() => {
   const chime = () => { H.tone(720, .09, 'triangle', .045); H.tone(1080, .16, 'triangle', .035, 0, .08); };
   function react(was) {
     for (const id of ['fountain', 'roof', 'diner']) if (stepId() !== 'meet' && !was.got[id] && D.STEPS[was.s] && was.s <= 1 && seen(id) && (got(id) || was.s !== S.s)) { H.toast(`Clue noted: ${D.WITNESS[id].note}`); chime(); }
+    if (S.miss > was.miss && stepId() === 'plates') { H.tone(150, .25, 'square', .05, -40); H.toast(S.miss === 2 ? 'Listen to the knocks: one alone, a wait, then the last two close together.' : 'The plates rise again.'); if (S.miss >= 2) knock([0, 1.3, 1.65]); if (S.miss === 4 && H.place() === 'q2-theatre') UI().overhear(D.CAST.cav, D.PLATE_HINT[0][1]); }
+    if (stepId() === 'plates' && S.k > was.k) knock([0]);
+    if (C.at(was) === 'stage' && stepId() === 'backstage') pending = D.CLICK;
+    if (C.at(was) === 'plates' && stepId() === 'descend') { openedAt = performance.now(); knock([0, .2, .4]); H.tone(70, 1.4, 'sine', .12, -20); H.noise(.5, .05, 500, 1.3); H.toast('The trapdoor gives way.'); }
     if (was.s === 0 && S.s > 0) H.banner(D.QUEST.title, 'gold', 3200);
     else if (was.s !== S.s) { H.tone(660, .1, 'triangle', .04); H.tone(880, .14, 'triangle', .035, 0, .09); }
     builtKey = ''; H.renderQuest();
@@ -57,7 +68,7 @@ window.QUEST2 = (() => {
   function message(from, m) {
     if (!H) return;
     if (m.q === 'say') { if (typeof m.text !== 'string' || typeof m.who !== 'string') return; const pl = String(m.pl || ''); if (host()) for (const c of H.crew()) if (c.id && c.id !== from && c.place === pl) H.NET.send(c.id, m); if (pl === H.place() && !talking) UI().overhear(speakerName(m.who, String(m.name || '')), m.text.slice(0, 400)); return; }
-    if (host()) { const e = m.q === 'ev' && m.ev; if (e && e.t === 'do') emit({ t: 'do', id: String(e.id || '').slice(0, 24) }); return; }
+    if (host()) { const e = m.q === 'ev' && m.ev; if (e && e.t === 'do') emit({ t: 'do', id: String(e.id || '').slice(0, 24) }); else if (e && e.t === 'turn') emit({ t: 'turn', id: e.id | 0 }); else if (e && e.t === 'enter') emit({ t: 'enter', id: String(e.id || '').slice(0, 24) }); return; }
     if (guest() && m.q === 's') { const n = C.clean(m.s), was = S; const first = !mirrored; mirrored = true; S = n; store(); if (first) { builtKey = ''; H.renderQuest(); } else react(was); }
   }
   const joined = (id) => tell(id);
@@ -69,8 +80,8 @@ window.QUEST2 = (() => {
   // a small picture of a person for the square beside the box: their standing frame
   function picture(who) {
     if (who === 'cav') return cavFace();
-    const set = F.sets[who], a = atlas(); if (!set || !a.complete || !a.width) return null;
-    if (!FACES[who]) { const [x, y, w, h] = F.rects[set.idle[0]], c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(a, x, y, w, h, 0, 0, w, h); FACES[who] = c; }
+    if (!FOLKS[who]) return null; // the two who only whisper are not seen
+    if (!FACES[who]) FACES[who] = BUST.paint(FOLKS[who]);
     return FACES[who];
   }
   const speaker = (who) => ({ name: speakerName(who), picture: picture(who), square: who !== 'cav' });
@@ -79,12 +90,16 @@ window.QUEST2 = (() => {
     UI().talk({ lines, speaker, said, hint: () => (I.device === 'pad' ? 'A · next    B · step away' : 'E or click · next    Esc · step away'), choose: () => null, end: (finished) => { talking = null; if (finished && after) after(); } });
   }
   const did = (id) => emit({ t: 'do', id });
+  // a knock on wood, at each of these seconds
+  const knock = (times) => { for (const t of times) { H.tone(196, .09, 'square', .06, -90, t); H.tone(92, .16, 'sine', .1, -30, t); H.noise(.05, .045, 1800, t); } };
 
   function cav() {
     const st = stepId();
     if (st === 'meet') return talk('cav', D.MEET, () => did('cav'));
     if (st === 'witnesses') return talk('cav', [D.MEET_AGAIN || ['cav', 'Three witnesses. Find them. I shall wait here and suffer beautifully.']]);
     if (st === 'theatre') return talk('cav', D.THEATRE, () => did('cav'));
+    if (st === 'plates') return talk('cav', D.PLATE_HINT);
+    if (H.place() === 'q2-theatre') return talk('cav', D.ENTER);
     talk('cav', [['cav', 'The theatre. Its reflections, and then its door.']]);
   }
   const witness = (id) => () => {
@@ -93,12 +108,14 @@ window.QUEST2 = (() => {
   };
   const USE = {
     cav,
-    civ1: () => talk('civ1', [['civ1', 'That’s him. The one from the reports.']]),
-    civ2: () => talk('civ2', [['civ2', 'Don’t stare. He’ll hear you.']]),
     fountain: witness('fountain'), roof: witness('roof'), diner: witness('diner'),
     poster: () => talk('act', LOOKS.poster), feather: () => talk('act', LOOKS.feather), lamp: () => talk('act', LOOKS.lamp), stall: () => talk('act', LOOKS.stall),
     glass1: () => talk('cav', D.GLASS.glass1, () => did('glass1')), glass2: () => talk('cav', D.GLASS.glass2, () => did('glass2')), glass3: () => talk('cav', D.GLASS.glass3, () => did('glass3')),
-    lock: () => { if (!H.has('q1_pin')) return talk('act', [['act', 'A lock with three grooves. Something with three grooves would fit it.']]); talk('act', D.LOCK, () => did('lock')); },
+    exit: () => H.travel('sab-auction', 'q2-back'),
+    schedule: () => talk('act', D.STAGE.schedule, () => did('schedule')), propmirror: () => talk('act', D.STAGE.propmirror, () => did('propmirror')),
+    recording: () => { knock([0, .35, .7]); talk('act', D.STAGE.recording, () => did('recording')); },
+    mirror: () => (stepId() === 'backstage' ? talk('cav', D.MIRROR, () => did('mirror')) : talk('act', [['act', 'A tall mirror. Its frame stands a hand’s width off the wall.']])),
+    lock: () => { if (past('lock')) return H.travel('q2-theatre', 'q2-front'); if (!H.has('q1_pin')) return talk('act', [['act', 'A lock with three grooves. Something with three grooves would fit it.']]); talk('act', D.LOCK, () => did('lock')); },
   };
   function use(pr) { const f = USE[pr.story2]; if (f && !talking) f(pr); }
 
@@ -109,26 +126,30 @@ window.QUEST2 = (() => {
     switch (id) {
       case 'cav': return ['meet', 'witnesses'].includes(st) ? 'Talk to Cavendish' : st === 'theatre' ? 'Talk to Cavendish' : null;
       case 'cavTheatre': return ['reflections', 'lock'].includes(st) ? 'Talk to Cavendish' : null;
-      case 'civ1': case 'civ2': return 'Listen';
       case 'fountain': case 'roof': case 'diner': return !met ? '' : 'Talk to the witness';
       case 'poster': case 'feather': case 'lamp': case 'stall': return 'Look';
       case 'glass1': case 'glass2': case 'glass3': return st === 'reflections' && D.STEPS[S.s].order[S.k] === id ? 'Look into the glass' : '';
-      case 'lock': return st === 'lock' ? 'Fit the signal pin' : null;
+      case 'lock': return st === 'lock' ? 'Fit the signal pin' : past('lock') ? 'Enter the theatre' : null;
+      case 'cavInside': return past('lock') && !past('plates') ? 'Talk to Cavendish' : null;
+      case 'exit': return 'Leave the theatre';
+      case 'schedule': case 'propmirror': case 'recording': return st === 'stage' && !got(id) ? (id === 'recording' ? 'Listen to the Den Den Mushi' : 'Look') : '';
+      case 'mirror': return st === 'backstage' ? 'Look behind the mirror' : '';
+      case 'plate0': case 'plate1': case 'plate2': return '';
     }
     return null;
   }
-  const PEOPLE = ['cav', 'cavTheatre', 'civ1', 'civ2', 'fountain', 'roof', 'diner'];
+  const PEOPLE = ['cav', 'cavTheatre', 'cavInside', 'fountain', 'roof', 'diner'];
   function cast() {
     if (!open()) return [];
     const here = H.place(), out = [];
     for (const [id, s] of Object.entries(SPOTS)) {
       if (s.place !== here || label(id) === null) continue;
-      const p = px(s); out.push({ kind: 'story', story2: id === 'cavTheatre' ? 'cav' : id, at: id, r: 0, x: p.x, y: p.y, get label() { return label(id) || null; } });
+      const p = px(s); out.push({ kind: 'story', story2: id === 'cavTheatre' || id === 'cavInside' ? 'cav' : id, at: id, r: 0, x: p.x, y: id.startsWith('plate') ? p.y - 14 : p.y, get label() { return label(id) || null; } });
     }
     return out;
   }
   function place() {
-    const L = H.props(), key = H.place() + ':' + S.s + ':' + S.k + ':' + (open() ? 1 : 0);
+    const L = H.props(), key = H.place() + ':' + S.s + ':' + S.k + ':' + Object.keys(S.got).length + ':' + (open() ? 1 : 0);
     if (key === builtKey && (!built.length || L.includes(built[0]))) return;
     for (let i = L.length - 1; i >= 0; i--) if (L[i].story2) L.splice(i, 1); built = cast(); L.push(...built); builtKey = key;
     for (let i = H.obstacles.length - 1; i >= 0; i--) if (H.obstacles[i].story2) H.obstacles.splice(i, 1);
@@ -137,7 +158,17 @@ window.QUEST2 = (() => {
   function tick() {
     if (!H) return;
     if (mirrored && !H.NET.online) { mirrored = false; S = read(); builtKey = ''; H.renderQuest(); }
-    if (!H.travelling()) place();
+    if (H.travelling()) return;
+    place(); if (!open() || talking) return;
+    const st = C.step(S), here = H.place(), p = H.player, now = performance.now();
+    if (st && st.go === here && now - sentAt > 800) { sentAt = now; emit({ t: 'enter', id: here }); }
+    if (here !== 'q2-theatre') { on = -1; return; }
+    // what Cavendish says on coming in, and after the click from backstage
+    if (stepId() === 'stage' && !greeted && p.state === 'move') { greeted = true; return talk('cav', D.ENTER); }
+    if (pending && p.state === 'move') { const L = pending; pending = null; return talk('cav', L); }
+    // the three plates are worked with the feet
+    let under = -1; for (let i = 0; i < 3; i++) { const q = px(SPOTS['plate' + i]); if (Math.hypot(p.x - q.x, p.y - q.y) < 13) under = i; }
+    if (under !== on) { on = under; if (under >= 0 && stepId() === 'plates') { H.noise(.06, .08, 1400); emit({ t: 'turn', id: under }); } }
   }
 
   // ---------- drawing ----------
@@ -157,14 +188,31 @@ window.QUEST2 = (() => {
     else if (id[0] === 'g') { shadow(g, x, y, 14); R(g, '#2a1a1e', x - 14, y - 58, 28, 56); R(g, '#c89a48', x - 12, y - 56, 24, 52); R(g, '#2a1a1e', x - 10, y - 54, 20, 46); R(g, '#6a8ab0', x - 8, y - 52, 16, 42); R(g, '#a8c8e0', x - 8, y - 52, 16, 12); const t = Math.floor(now / 90) % 60; if (t < 12) for (let k = 0; k < 3; k++) R(g, '#f8fcff', x - 8 + t + k * 2, y - 24 - k * 8 - t, 2, 8); R(g, '#c89a48', x - 16, y - 6, 8, 6); R(g, '#c89a48', x + 8, y - 6, 8, 6); }
     else if (id === 'lock') { R(g, '#f4cc64', x - 1, y - 44, 2, 2 + (Math.floor(now / 300) % 2) * 2); }
   }
+  // inside the theatre: what is looked at, and the trapdoor's three plates
+  function stageProp(g, id, x, y, now) {
+    if (id === 'schedule') { R(g, '#2a1a1e', x - 18, y - 38, 36, 30); R(g, '#8a5a3a', x - 16, y - 36, 32, 26); R(g, '#efdcae', x - 12, y - 34, 24, 22); for (let k = 0; k < 4; k++) R(g, '#6a4a50', x - 8, y - 30 + k * 4, 16 - (k % 2) * 4, 2); for (const k of [0, 6, 12]) R(g, '#a8324a', x - 6 + k, y - 16, 2, 4); R(g, '#f4cc64', x - 2, y - 36, 4, 4); }
+    else if (id === 'propmirror') { shadow(g, x, y, 14); R(g, '#2a1a1e', x - 12, y - 44, 24, 44); R(g, '#8a5a3a', x - 10, y - 42, 20, 36); R(g, '#7a98b8', x - 6, y - 38, 12, 28); R(g, '#b8d0e4', x - 6, y - 38, 12, 8); R(g, '#2a1a1e', x - 2, y - 32, 2, 8); R(g, '#2a1a1e', x, y - 24, 2, 10); R(g, '#c89a48', x - 4, y - 6, 8, 6); }
+    else if (id === 'recording') { shadow(g, x, y, 14); R(g, '#2a1a1e', x - 12, y - 14, 24, 4); R(g, '#8a5a3a', x - 10, y - 14, 20, 2); R(g, '#5a3626', x - 8, y - 10, 4, 10); R(g, '#5a3626', x + 4, y - 10, 4, 10);
+      const k = stepId() === 'stage' && !got('recording') && Math.floor(now / 500) % 4 === 0 ? 2 : 0; R(g, '#2a1a1e', x - 12, y - 24, 24, 10); R(g, '#d8b890', x - 10, y - 22, 14, 6); R(g, '#2a1a1e', x - 2, y - 32 - k, 14, 16); R(g, '#c86a4a', x, y - 30 - k, 10, 12); R(g, '#8a3a32', x + 2, y - 26 - k, 4, 4); R(g, '#2a1a1e', x - 10, y - 30 - k, 2, 8); R(g, '#f8f4ea', x - 11, y - 32 - k, 4, 4); R(g, '#2a1a1e', x - 9, y - 30 - k, 2, 2); R(g, '#8a8a9a', x - 12, y - 12, 2, 8); }
+    else if (id === 'mirror') { shadow(g, x, y, 22); R(g, '#2a1a1e', x - 22, y - 76, 44, 76); R(g, '#c89a48', x - 20, y - 74, 40, 70); R(g, '#f4cc64', x - 20, y - 74, 40, 4); R(g, '#2a1a1e', x - 16, y - 68, 32, 60); R(g, '#587090', x - 14, y - 66, 28, 56); R(g, '#8aa8c8', x - 14, y - 66, 28, 14); const t = Math.floor(now / 110) % 70; if (t < 20) for (let k = 0; k < 5; k++) R(g, '#e8f4ff', x - 12 + t + k * 2 - (k > 2 ? 4 : 0), y - 20 - k * 8, 2, 6);
+      if (past('backstage')) { R(g, '#141018', x - 14, y - 66, 10, 56); R(g, '#c89a48', x - 4, y - 66, 2, 56); } }
+    else { const i = +id[5];
+      if (past('plates')) { const k = openedAt ? Math.min(1, (now - openedAt) / 700) : 1; R(g, '#2a1a1e', x - 16, y - 14, 32, 26); R(g, '#0c0812', x - 14, y - 12, 28, 22); R(g, '#8a5a3a', x - 14, y - 12, 28, Math.round(22 * (1 - k) / 2) * 2); if (i === 1) { R(g, '#5a3626', x - 8, y - 8, 2, 18); R(g, '#5a3626', x + 6, y - 8, 2, 18); for (let j = 0; j < 4; j++) R(g, '#8a5a3a', x - 6, y - 6 + j * 4, 12, 2); } return; }
+      const d = on === i || (S.k > i && stepId() === 'plates') ? 2 : 0;
+      R(g, '#2a1a1e', x - 16, y - 12, 32, 24); R(g, '#1c121c', x - 14, y - 10, 28, 20); R(g, d ? '#8a7a5a' : '#b0a078', x - 12, y - 10 + d, 24, 16); R(g, d ? '#a89870' : '#d8c898', x - 12, y - 10 + d, 24, 2); R(g, '#5a4a3a', x - 12, y + 4 + d, 24, 2);
+      for (let k = 0; k <= i; k++) R(g, '#4a2a26', x - i * 3 + k * 6 - 1, y - 6 + d, 2, 8); } // one notch, two, three
+  }
   function draw(ctx, pr, now) {
-    const x = Math.round(pr.x / 2) * 2, y = Math.round(pr.y / 2) * 2, id = pr.story2, f = Math.floor(now / 420);
+    const x = Math.round(pr.x / 2) * 2, y = Math.round(pr.y / 2) * 2, id = pr.story2;
+    if (pr.at === 'exit') return;
+    if (['schedule', 'propmirror', 'recording', 'mirror'].includes(pr.at)) return stageProp(ctx, pr.at, x, y, now);
+    if (pr.at.startsWith('plate')) return stageProp(ctx, pr.at, x, y + 14, now);
     if (!PEOPLE.includes(pr.at)) return prop(ctx, pr.at, x, y, now);
-    shadow(ctx, x, y, id === 'civ2' ? 10 : 14);
+    if (FOLKS[id]) return H.folk(FOLKS[id], pr.x, pr.y, now);
+    shadow(ctx, x, y, 14);
     // people turn to whoever comes near
-    const near = Math.hypot(H.player.x - pr.x, H.player.y - pr.y) < 90, flip = near && H.player.x > pr.x && id === 'cav';
-    const still = id === 'civ1' || id === 'civ2' ? f + (id === 'civ2' ? 1 : 0) : id === 'diner' ? Math.floor(now / 600) : Math.floor(now / 520);
-    figure(ctx, id, 'idle', still, x, y, flip);
+    const near = Math.hypot(H.player.x - pr.x, H.player.y - pr.y) < 90, flip = near && H.player.x > pr.x;
+    figure(ctx, id, 'idle', Math.floor(now / 520), x, y, flip);
   }
 
   // ---------- the journal and the corner of the screen ----------
