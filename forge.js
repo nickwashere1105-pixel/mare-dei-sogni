@@ -1,5 +1,6 @@
 // Mare dei Sogni: the blades a shipwright forges. A forged blade is an ordinary weapon whose id says how it was made (colours, guard, scabbard, grade, black or not), so it is
 // saved, kept in the chest and shown to friends like any other: whoever reads the id builds the same sword (ensure). Only its training travels beside it (e.xp in the bag).
+// The id also holds the name the forger gave it and the two moves (F, Y) its holder chose among the moves of every blade in the game.
 // The pictures in the menus are Nick's sword art, cut into parts by tools/make_forge_art.py and painted here. In the world it is a katana like the others (wear.js).
 'use strict';
 window.FORGE = (() => {
@@ -23,20 +24,29 @@ window.FORGE = (() => {
   const BLACK = { need: 1500, dmg: 1.15, blade: c('Black', '#34303c', '#0c0a12', ['#000000', '#0c0a12', '#2c2838', '#9a8ac0']) };
   const gradeOf = (score) => GRADES.reduce((g, q, i) => (score >= q.min ? i : g), 0);
 
+  // ---------- the moves a forged blade can learn: those of every blade in the game (swords.js, blades.js, blades2.js) ----------
+  const SWORD_IDS = ['wado', 'kitetsu', 'shusui', 'enma', 'habakiri', 'yoru', 'murakumogiri', 'durandal', 'napoleon', 'shigure', 'ace', 'gryphon', 'kikoku', 'yubashiri', 'shodaikitetsu', 'nidaikitetsu', 'raiu', 'kazemachi', 'gabanaxes', 'shikiswords', 'vistaswords', 'soulsolid', 'kessui', 'punishers', 'pretzel', 'kingsword', 'smoothiesword', 'bamboo', 'sotomuso', 'shirauo', 'funkfreed', 'tsujishibai', 'kogatana', 'eclipse', 'cerberus', 'haraldsword', 'garlingsword'];
+  // [{ id of the sword, moves: [F, Y] }]
+  const blades = () => (window.SWORDS ? SWORD_IDS.map((id) => ({ id, moves: SWORDS.of(id) })).filter((b) => b.moves) : []);
+  const isMove = (m) => blades().some((b) => b.moves.includes(m));
+
   // ---------- an id ----------
-  const KEYS = PARTS.map((p) => p[0]), plain = () => ({ bc: 0, g: 0, gm: 0, w: 0, s: 0, sc: 0, cd: 0, q: 0, k: 0 });
-  const make = (o) => 'forge-' + KEYS.map((k) => o[k] | 0).join('') + '-' + (o.q | 0) + (o.k ? 'k' : '');
+  const KEYS = PARTS.map((p) => p[0]), plain = () => ({ bc: 0, g: 0, gm: 0, w: 0, s: 0, sc: 0, cd: 0, q: 0, k: 0, f: '', y: '', n: '' });
+  const NAME_MAX = 20, cleanName = (s) => String(s || '').normalize('NFC').replace(/[^\p{L}\p{N} '\-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, NAME_MAX).trim();
+  const make = (o) => { const n = cleanName(o.n); return 'forge-' + KEYS.map((k) => o[k] | 0).join('') + '-' + (o.q | 0) + (o.k ? 'k' : '') + (o.f && o.y ? `~${o.f}.${o.y}` : '') + (n ? '~' + n.replace(/ /g, '_') : ''); };
   function parse(id) {
-    const m = typeof id === 'string' && /^forge-(\d{7})-([0-4])(k?)$/.exec(id); if (!m) return null;
-    const o = { q: +m[2], k: m[3] ? 1 : 0 }; for (let i = 0; i < KEYS.length; i++) { const v = +m[1][i]; if (v >= PARTS[i][2].length) return null; o[KEYS[i]] = v; } return o;
+    const m = typeof id === 'string' && /^forge-(\d{7})-([0-4])(k?)(?:~([a-z0-9]{1,16})\.([a-z0-9]{1,16}))?(?:~([^~.]{1,20}))?$/i.exec(id); if (!m) return null;
+    const o = { q: +m[2], k: m[3] ? 1 : 0, f: m[4] || '', y: m[5] || '', n: (m[6] || '').replace(/_/g, ' ') }; if (o.n !== cleanName(o.n)) return null;
+    for (let i = 0; i < KEYS.length; i++) { const v = +m[1][i]; if (v >= PARTS[i][2].length) return null; o[KEYS[i]] = v; } return o;
   }
   // the item of an id, made the first time it is asked for. Anything that is not a forged blade is left alone
   function ensure(id) {
     const o = parse(id); if (!o) return false;
+    if (o.f && window.SWORDS && SWORDS.give && o.f !== o.y && isMove(o.f) && isMove(o.y)) SWORDS.give(id, [o.f, o.y]);
     const G = GRADES[o.q], B = o.k ? BLACK.blade : BLADES[o.bc], grip = CLOTH[o.w], saya = CLOTH[o.sc], cord = CLOTH[o.cd], metal = METALS[o.gm];
     if (window.WEAR && !WEAR.LOOKS[id]) WEAR.LOOKS[id] = { id, slot: 'weapon', art: 'katana', carry: 'hip', len: 15, blade: B.hex, spine: B.lo, edge: o.k ? '#8a7ab0' : undefined, hilt: grip.hex, wrap: grip.lo, guard: metal.hex, saya: saya.hex, band: o.s ? metal.hex : cord.hex };
     if (window.ITEMS && !ITEMS.DB[id]) ITEMS.DB[id] = {
-      id, name: o.k ? `${G.name === 'Ungraded' ? '' : G.name + ' '}Black Blade` : `${B.name} ${G.title}`, cat: 'weapon', base: 'katana', kind: 'katana', cls: 'Sword', dmg: Math.round(G.dmg * (o.k ? BLACK.dmg : 1)), speed: 'Fast', stam: 17, weight: 4, scale: { str: 'B', dex: 'B', tec: 'B' }, rarity: G.rarity, upgrade: 0, hidden: true, forge: o, blade: B.hex, icon: ['sword'],
+      id, name: o.n || (o.k ? `${G.name === 'Ungraded' ? '' : G.name + ' '}Black Blade` : `${B.name} ${G.title}`), cat: 'weapon', base: 'katana', kind: 'katana', cls: 'Sword', dmg: Math.round(G.dmg * (o.k ? BLACK.dmg : 1)), speed: 'Fast', stam: 17, weight: 4, scale: { str: 'B', dex: 'B', tec: 'B' }, rarity: G.rarity, upgrade: 0, hidden: true, forge: o, blade: B.hex, icon: ['sword'],
       desc: `${o.k ? 'Hardened by Haki until it turned black for good.' : 'Forged by a shipwright of the crew.'} ${G.name === 'Ungraded' ? 'An honest blade without a grade' : G.name + ' sword'}, ${GUARDS[o.g].toLowerCase()} guard in ${metal.name.toLowerCase()}, ${grip.name.toLowerCase()} grip, ${saya.name.toLowerCase()} scabbard.`,
     };
     return true;
@@ -73,5 +83,5 @@ window.FORGE = (() => {
   }
   function picture(o) { const im = new Image(); im.className = 'pic'; im.alt = ''; im.draggable = false; art(o).then((u) => { im.src = u; }, () => {}); return im; }
 
-  return { BLADES, CLOTH, METALS, GUARDS, SHEATHS, PARTS, GRADES, BLACK, gradeOf, plain, make, parse, ensure, cost, train, art, picture };
+  return { BLADES, CLOTH, METALS, GUARDS, SHEATHS, PARTS, GRADES, BLACK, NAME_MAX, cleanName, blades, gradeOf, plain, make, parse, ensure, cost, train, art, picture };
 })();

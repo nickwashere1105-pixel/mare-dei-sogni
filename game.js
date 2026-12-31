@@ -1964,7 +1964,7 @@
   function handed(src, m) {
     if (m.k === 'handok') { if (!handing || handing.n !== m.n || handing.to !== src) return; const e = inv.get(handing.uid); handing = null; if (e) { const name = DB[e.id].name; inv.remove(e.uid, 1); saveNow(); toast(`${name} has changed hands.`); renderEquip(); } return; }
     const [id, up, xp] = Array.isArray(m.s) ? m.s : []; if (!FORGE.ensure(id)) return; const e = inv.add(id, 1); if (!e) return; if (up > 0) e.up = Math.min(9, up | 0); if (xp > 0) e.xp = Math.min(FORGE.BLACK.need, xp | 0); inv.changed(); saveNow();
-    const q = crewmates.get(loc(src)); notify(`${esc(q ? q.name : 'A crewmate')} hands you ${esc(DB[id].name)}`, ITEMS.RARITY[DB[id].rarity].color); const back = { k: 'handok', to: src, n: m.n | 0 }; NET.send(NET.isHost ? loc(src) : 0, back);
+    const q = crewmates.get(loc(src)); notify(`${esc(q ? q.name : 'A crewmate')} hands you ${esc(DB[id].name)}`, ITEMS.RARITY[DB[id].rarity].color); toast('Open it in your inventory to choose its two moves.'); const back = { k: 'handok', to: src, n: m.n | 0 }; NET.send(NET.isHost ? loc(src) : 0, back);
   }
   // the host passes it on, or takes it when it is for the host
   function handRoute(from, m) {

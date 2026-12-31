@@ -190,7 +190,7 @@
 
   // ================= an outfit =================
   // the eight ids, whoever sends them: anything that is not an id becomes an empty slot
-  const row = (w) => SLOTS.map((_, i) => { const v = Array.isArray(w) && typeof w[i] === 'string' && w[i].length < 32 ? w[i] : null; if (v && window.FORGE) FORGE.ensure(v); return v; }); // a forged blade is made here from its id, also one that only a friend has
+  const row = (w) => SLOTS.map((_, i) => { const v = Array.isArray(w) && typeof w[i] === 'string' && (w[i].length < 32 || (window.FORGE && FORGE.parse(w[i]))) ? w[i] : null; if (v && window.FORGE) FORGE.ensure(v); return v; }); // a forged blade is made here from its id, also one that only a friend has
   const slotKind = (i) => (i < 3 ? 'weapon' : i > 5 ? 'acc' : SLOTS[i]);
   // the skin, hair and marks of a pirate, without anything that can be put on: clothes only ever come from the row of ids
   const OWN = ['skin', 'hair', 'hairColor', 'eye', 'face', 'scar', 'tattoo', 'beard', 'clothColor'], MINE = ['patch', 'earring', 'scarf'];

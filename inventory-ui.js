@@ -204,6 +204,7 @@ window.INVUI = (() => {
       h += `<table><tr><td>Category</td><td>${esc(d.cls)}</td></tr><tr><td>Base damage</td><td>${d.dmg}${d.upgrade ? ` (+${d.upgrade})` : ''}</td></tr><tr><td>Your attack</td><td>${b.atk}</td></tr><tr><td>Attack speed</td><td>${esc(d.speed)}</td></tr><tr><td>Reach</td><td>${b.range}${b.prof.ranged ? ' · shoots ' + b.prof.ranged.dist : ''}</td></tr><tr><td>Stamina / attack</td><td>${Math.round(d.stam * b.stamMul)}</td></tr><tr><td>Light combo</td><td>${b.prof.light.length} hits</td></tr><tr><td>Upgrade level</td><td>+${d.upgrade || 0}</td></tr><tr><td>Weapon skill</td><td>${esc(b.skill.name)}${d.skill ? ' (unique)' : ''}</td></tr></table>`;
     }
     if (d.cat === 'armor') h += `<table><tr><td>Slot</td><td>${d.part[0].toUpperCase() + d.part.slice(1)}</td></tr><tr><td>Defense</td><td>+${d.def}</td></tr><tr><td>Poise</td><td>+${d.poise}</td></tr><tr><td>Weight</td><td>${d.weight}</td></tr></table>`;
+    if (d.forge) h += d.forge.f && window.SWORDS ? `<p class="eff"><b>Moves.</b> ${esc([d.forge.f, d.forge.y].map((m) => (SWORDS.MOVES[m] || {}).name || '?').join(' and '))}</p>` : '<p class="eff"><b>Moves.</b> None chosen yet.</p>';
     if (d.forge) h += d.forge.k ? '<p class="eff"><b>Black blade.</b> +15% damage, for good.</p>' : `<p class="eff"><b>Black blade training.</b> ${((e && e.xp) || 0).toLocaleString('en-US')} of ${FORGE.BLACK.need.toLocaleString('en-US')} hits with Armament Haki on, by a swordsman.</p>`;
     if (d.passive) h += `<p class="eff"><b>Passive.</b> ${esc(d.passive)}</p>`;
     if (d.cat === 'consumable') { h += `<p class="eff"><b>Effect.</b> ${esc(d.effect)}</p>`; const cd = g.player.cds[d.id]; h += `<table><tr><td>Quantity</td><td>${e ? e.qty : 0}${d.refill ? ' (refills at campfires)' : ''}</td></tr><tr><td>Use time</td><td>${d.use.time}s</td></tr>${d.use.cooldown ? `<tr><td>Cooldown</td><td>${d.use.cooldown}s${cd > 0 ? ` (${cd.toFixed(1)} left)` : ''}</td></tr>` : ''}<tr><td>Quick slot</td><td>${quickOf(e) || '—'}</td></tr></table><p style="font-size:15px;color:var(--dim)">Only usable when you are free to act: not mid-attack, mid-roll or staggered.</p>`; }
@@ -312,7 +313,7 @@ window.INVUI = (() => {
     }
     const pl = primaryLabel(e, d);
     const crew = d && d.forge ? g.nearby() : [], to = crew.length ? crew[(S.to || 0) % crew.length] : null; // a forged blade can be handed to a crewmate who is here
-    $s('.bot').innerHTML = [pl && prompt(['Enter', 'A'], pl, 'primary'), to && prompt(['H', 'LS'], `Hand to ${esc(to.name)}`, 'hand'), crew.length > 1 && prompt(['J', 'J'], 'Someone else', 'who'), d && d.cat === 'consumable' && prompt(['F', 'Y'], 'Quick slot', 'quick'), d && !d.noDrop && prompt(['X', 'X'], 'Drop one', 'drop'), prompt(['Q / E', 'LB / RB'], 'Category'), prompt(['Z', 'LT'], 'Sort', 'sort'), prompt(['G', 'RT'], 'Filter', 'filter'), d && prompt(['V', 'RS'], S.inspect ? 'Hide details' : 'Inspect', 'inspect'), prompt(['Esc', 'B'], 'Close', 'close')].filter(Boolean).join('') + `<span class="info">${g.inv.items.length} items</span>`;
+    $s('.bot').innerHTML = [pl && prompt(['Enter', 'A'], pl, 'primary'), to && prompt(['H', 'LS'], `Hand to ${esc(to.name)}`, 'hand'), crew.length > 1 && prompt(['J', 'J'], 'Someone else', 'who'), d && d.forge && prompt(['T', 'Y'], 'Choose its moves', 'moves'), d && d.cat === 'consumable' && prompt(['F', 'Y'], 'Quick slot', 'quick'), d && !d.noDrop && prompt(['X', 'X'], 'Drop one', 'drop'), prompt(['Q / E', 'LB / RB'], 'Category'), prompt(['Z', 'LT'], 'Sort', 'sort'), prompt(['G', 'RT'], 'Filter', 'filter'), d && prompt(['V', 'RS'], S.inspect ? 'Hide details' : 'Inspect', 'inspect'), prompt(['Esc', 'B'], 'Close', 'close')].filter(Boolean).join('') + `<span class="info">${g.inv.items.length} items</span>`;
     bindBot();
     const c = box.children[S.cur]; if (c && c.scrollIntoView) c.scrollIntoView({ block: 'nearest' });
   }
@@ -368,6 +369,7 @@ window.INVUI = (() => {
       if (a === 'inspect') { S.inspect = !S.inspect; return render(); }
       if (!d) return;
       if (a === 'who') { S.to = (S.to || 0) + 1; return render(); }
+      if (a === 'moves') { if (!d.forge) return; close(); SHIPUI.open('bladeart', e.uid); return; }
       if (a === 'hand') { const crew = d.forge ? g.nearby() : [], to = crew[(S.to || 0) % (crew.length || 1)]; if (to) g.hand(e.uid, to.id); return render(); }
       if (a === 'primary') {
         if (d.cat === 'consumable') { if (g.canUseNow()) { close(); g.useItem(e.uid); } else g.toast('You can only use items when free to act.'); return; }
@@ -410,6 +412,7 @@ window.INVUI = (() => {
       if (raw('KeyJ')) act('who');
       if (raw('KeyF') || raw('Pad3')) act('quick');
       if (raw('KeyX') || raw('Pad2')) act('drop');
+      if (raw('KeyT') || raw('Pad3')) act('moves');
       if (raw('KeyZ') || raw('Pad6')) act('sort');
       if (raw('KeyG') || raw('Pad7')) act('filter');
       if (raw('KeyV') || raw('Pad11')) act('inspect');

@@ -22,7 +22,7 @@
     const id = F.make({ ...order, q }); F.ensure(id);
     const a = await SH.ask({ t: 'smith', o: { ...order }, prof: may() ? 'wright' : G().profession() }, { pay });
     if (!a.ok) return { ok: 0, why: a.why };
-    G().inv.add(id, 1); G().notify(ITEMS.DB[id], 1); G().save();
+    G().inv.add(id, 1); G().notify(ITEMS.DB[id], 1); G().save(); order.n = '';
     return { ok: 1, say: `Forged: ${ITEMS.DB[id].name}.`, id };
   }
 
@@ -30,13 +30,37 @@
     title: 'The forge', sub: 'choose every part, then work the steel',
     open: () => { S1.msg = null; },
     main: () => `<div class="list">${F.PARTS.map(([k, label, L]) => `<div style="display:flex;gap:12px;align-items:flex-start;margin-bottom:6px"><h4 style="width:140px;flex:none;border:0;margin:2px 0">${label}</h4><div class="chips" style="margin:0">${names(L).map((n, i) => `<div data-a="set" data-v="${k}:${i}" class="${order[k] === i ? 'on' : ''}">${L[i].hex ? `<span style="display:inline-block;width:16px;height:16px;margin-right:7px;background:${L[i].hex};box-shadow:0 0 0 2px #000"></span>` : ''}${esc(n)}</div>`).join('')}</div></div>`).join('')}<p class="dim">The grade comes from your hammer work: ${F.GRADES.slice(1).map((g) => g.name).join(', ')}.</p></div>`,
-    side: () => { const c = F.cost(order), no = missing(c); return `<div data-preview style="height:300px;margin:-8px 0 2px;display:flex;justify-content:center"></div>${cost(c, have)}${msg()}<div class="low">${may() ? btn('light', 'Light the forge', { cls: 'go', off: no }) : '<p class="no">Only the shipwright of the crew can forge.</p>'}</div>`; },
-    after: (s, root) => { const at = root.querySelector('[data-preview]'); if (!at) return; const im = F.picture(order); im.style.cssText = 'height:100%;aspect-ratio:1'; at.appendChild(im); },
+    side: () => { const c = F.cost(order), no = missing(c); return `<div data-preview style="height:250px;margin:-8px 0 2px;display:flex;justify-content:center"></div><input data-name type="text" class="ui-click" maxlength="${F.NAME_MAX}" placeholder="Name your sword" value="${esc(order.n)}" autocomplete="off" spellcheck="false" style="font:inherit;font-size:26px;width:100%;box-sizing:border-box;padding:4px 12px;margin:0 0 6px;color:#f4d488;background:#0b0e15;border:3px solid #6b4e2c;outline:none">${cost(c, have)}${msg()}<div class="low">${may() ? btn('light', 'Light the forge', { cls: 'go', off: no }) : '<p class="no">Only the shipwright of the crew can forge.</p>'}</div>`; },
+    after: (s, root) => { const name = root.querySelector('[data-name]'); if (name) { name.oninput = () => { order.n = name.value; }; name.onkeydown = (e) => { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); name.blur(); } }; } const at = root.querySelector('[data-preview]'); if (!at) return; const im = F.picture(order); im.style.cssText = 'height:100%;aspect-ratio:1'; at.appendChild(im); },
     tick: () => !anvil.on,
     close: () => anvil.stop(),
     act: {
       set: (v) => { const [k, i] = v.split(':'); order[k] = +i; S1.msg = null; G().blip(480, .03); SHIPUI.render(); },
       light: () => { if (!may() || missing(F.cost(order))) return; return new Promise((done) => anvil.start((score) => { if (score == null) return done({ ok: 0, why: 'You let the fire die. Nothing was used.' }); hammered(score).then(done); })); },
+    },
+  });
+
+  // ================= the moves of a forged blade =================
+  // whoever holds the sword chooses its F and Y among the moves of every blade. s.arg = the sword in the bag (uid); the choice is written into its id
+  const sword = (s) => G().inv.get(s.arg);
+  const keyName = (a) => { const IN = G().IN, pad = IN.device === 'pad', b = IN.binds[a][pad ? 'pad' : 'kb']; return b ? IN.name(b) : pad ? '2nd' : '—'; };
+  const moveName = (m) => (m ? SWORDS.MOVES[m].name : 'choose a move');
+  let pick = { f: '', y: '', slot: 'f' };
+  page('bladeart', {
+    title: 'Sword moves', sub: 'two moves, from every blade there is',
+    open: (s) => { S1.msg = null; const e = sword(s), o = e && F.parse(e.id); pick = { f: (o && o.f) || '', y: (o && o.y) || '', slot: 'f' }; },
+    main: () => `<div class="list">${F.blades().map((b) => `<div style="display:flex;gap:12px;align-items:center;margin-bottom:6px"><h4 style="width:230px;flex:none;border:0;margin:0">${esc(ITEMS.DB[b.id].name)}</h4><div class="chips" style="margin:0">${b.moves.map((m) => `<div data-a="pick" data-v="${m}" class="${pick.f === m || pick.y === m ? 'on' : ''}">${esc(SWORDS.MOVES[m].name)}</div>`).join('')}</div></div>`).join('')}</div>`,
+    side: (s) => { const e = sword(s), d = e && ITEMS.DB[e.id]; if (!d) return '<p class="no">The sword is not in your bag any more.</p>'; return `<h4 style="border:0;margin:0 0 4px">${esc(d.name)}</h4><div data-preview style="height:260px;display:flex;justify-content:center"></div>${[['f', 'skill'], ['y', 'skill2']].map(([k, a]) => `<div class="chips" style="margin:0 0 6px"><div data-a="slot" data-v="${k}" class="${pick.slot === k ? 'on' : ''}" style="width:100%">${esc(keyName(a))}: ${esc(moveName(pick[k]))}</div></div>`).join('')}${msg()}${pick.f && pick.y ? '' : '<p>Choose one move for each. The sword learns them as soon as both are set.</p>'}`; },
+    after: (s, root) => { const at = root.querySelector('[data-preview]'), e = sword(s), o = e && F.parse(e.id); if (!at || !o) return; const im = F.picture(o); im.style.cssText = 'height:100%;aspect-ratio:1'; at.appendChild(im); },
+    act: {
+      slot: (v) => { pick.slot = v; G().blip(480, .03); SHIPUI.render(); },
+      pick: (v) => {
+        const e = sword(S1), o = e && F.parse(e.id); if (!o) return;
+        if (G().danger()) { S1.msg = ['Not in the middle of a fight.', 0]; return SHIPUI.render(); }
+        const k = pick.slot, other = k === 'f' ? 'y' : 'f'; if (pick[other] === v) pick[other] = pick[k]; pick[k] = v; pick.slot = other; S1.msg = null; G().blip(560, .05);
+        if (pick.f && pick.y) { const id = F.make({ ...o, f: pick.f, y: pick.y }); F.ensure(id); e.id = id; G().inv.changed(); G().save(); S1.msg = [`${ITEMS.DB[id].name} knows its two moves.`, 1]; }
+        SHIPUI.render();
+      },
     },
   });
 
