@@ -2878,7 +2878,9 @@
       case 'quests': {
         const open = QUESTS.filter((q) => !done.has(q.id)), had = QUESTS.filter((q) => done.has(q.id)), L = [...open, ...had], q = L[menu.cur] || L[0], ok = q && done.has(q.id);
         const row = (x) => MI(`<span>${esc(x.text)}<small>${done.has(x.id) ? 'Done' : 'Not done yet'}</small></span><i class="box${done.has(x.id) ? ' ok' : ''}"></i>`, () => renderMenu(), 'quest' + (done.has(x.id) ? ' done' : ''));
-        return { title: 'Journal', html: screenTabs('quests') + (QUEST2.journal() ? `<div class="entry">${QUEST2.journal()}</div>` : '') + (STORY.journal() ? `<div class="entry">${STORY.journal()}</div>` : '') + `<div class="entry"><h3>${esc(q ? q.text : '')}</h3><p class="state">${ok ? '✓ Done' : '◇ Not done yet'}</p><p>A list of things to try. Many of them are on Dawn Island, by boat from the Sabaody shore.</p><div class="sec">${had.length} | ${QUESTS.length} done</div></div>`, items: [...L.map(row), MI('Open the Explorer’s Journal <small>treasures, maps, papers, secrets</small>', () => { closeMenu(); SHIPUI.open('journal'); }), MI('Back', () => closeMenu())] };
+        // the story quests share one column that scrolls, the line picked on the left has its own beside it: nothing is drawn over anything else
+        const told = [QUEST2.journal(), STORY.journal()].filter(Boolean).map((h) => `<div>${h}</div>`).join(''), at = menu.fresh ? 0 : (mbody.querySelector('.stories') || {}).scrollTop || 0;
+        return { title: 'Journal', html: screenTabs('quests') + '<div class="pages">' + (told ? `<div class="stories">${told}</div>` : '') + `<div class="entry"><h3>${esc(q ? q.text : '')}</h3><p class="state">${ok ? '✓ Done' : '◇ Not done yet'}</p><p>A list of things to try. Many of them are on Dawn Island, by boat from the Sabaody shore.</p><div class="sec">${had.length} | ${QUESTS.length} done</div></div></div>`, after: () => { const s = mbody.querySelector('.stories'); if (s) { s.scrollTop = at; s.onwheel = (e) => { s.scrollTop += e.deltaY; }; } }, items: [...L.map(row), MI('Open the Explorer’s Journal <small>treasures, maps, papers, secrets</small>', () => { closeMenu(); SHIPUI.open('journal'); }), MI('Back', () => closeMenu())] };
       }
       case 'controls': {
         const tab = CTABS[menu.tab], d = menu.draft, items = [];
@@ -2986,6 +2988,7 @@
     const n = IN.nav();
     if ((menu.open === 'map' || menu.open === 'quests') && (IN.rawPressed('Tab') || IN.rawPressed('Pad8'))) { turnTo(SCREENS[(SCREENS.findIndex((t) => t[0] === menu.open) + 1) % SCREENS.length][0]); return; }
     if (menu.open === 'map') { if (n.tabL || n.tabR) MAPUI.zoom(n.tabR ? 1.35 : 1 / 1.35); if (n.left || n.right || n.up || n.down) { MAPUI.move(n.right - n.left, n.down - n.up); return; } }
+    if (menu.open === 'quests' && (n.tabL || n.tabR)) { const s = mbody.querySelector('.stories'); if (s) s.scrollTop += (n.tabR - n.tabL) * 160; }
     if (n.up || n.down) { menu.cur = (((menu.cur + n.down - n.up) % menu.count) + menu.count) % menu.count; renderMenu(); }
     if (menu.open === 'dev' && (n.tabL || n.tabR)) { TESTER.menu.turn(n.tabR - n.tabL); menu.cur = 0; renderMenu(); }
     else if (menu.open === 'dev' && (n.left || n.right)) { const it = menu.items[menu.cur]; if (it && it.adj) it.adj(n.right - n.left); }
