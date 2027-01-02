@@ -63,28 +63,28 @@ window.KINGGUN = (() => {
   // the furrow in the ground: z = { x, y, a, t, dur }
   function trench(g, z) { const k = out(z.t / .22), end = clamp((z.dur - z.t) / .6, 0, 1), L = 170 * k, c = cos(z.a), s = sin(z.a); g.globalAlpha = end; for (const [grow, col] of [[4, '#6e5a3a'], [0, '#3c3020'], [-6, '#241a12']]) for (let d = -14; d < L; d += 2) { const w = (17 * (1 - d / 190) + 5 * sin(d * .31) * rnd(floor(d / 10))) + grow; if (w < 2) continue; const X = z.x + c * d, Y = z.y + s * d * .9; g.fillStyle = col; g.fillRect(even(X - (abs(s) > .7 ? w : 2)), even(Y - (abs(s) > .7 ? 1 : w * .5)), abs(s) > .7 ? even(w * 2) : 4, abs(s) > .7 ? 2 : even(w)); }
     for (let i = 0; i < 14; i++) { const d = 10 + i * 12, v = i % 2 ? 1 : -1; if (d > L) break; let X = z.x + c * d - s * v * 9, Y = z.y + s * d * .9 + c * v * 7, b = z.a + v * (.8 + rnd(i) * .6); for (let j = 0; j < 6 + 9 * rnd(i + 4); j++) { X += cos(b) * 3; Y += sin(b) * 2; b += (rnd(i * 7 + j) - .5) * .9; dot(g, X, Y, '#3c3020', j < 4 ? 4 : 2, 2); } } }
-  // Haki lightning as in the reference Nick sent: long straight runs with hard kinks, now and then a diamond that closes again.
+  // Lightning as it really looks: a path halved again and again, each half pushed aside by chance, with thinner branches that leave it forward and branch again.
   // A stroke = [points, width, from, to]: only the part of it between from and to (0-1 of its length) is there, so a bolt shoots out and then draws itself in
-  function jag(x0, y0, x1, y1, w, seed, t, from, to, out_) {
-    const len = hypot(x1 - x0, y1 - y0) || 1, n = max(3, round(len / 38)), nx = -(y1 - y0) / len, ny = (x1 - x0) / len, P = [[x0, y0]];
-    for (let i = 1; i < n; i++) { const u = (i + (rnd(seed + i * 7) - .5) * .6) / n, o = (i % 2 ? 1 : -1) * (3 + 17 * rnd(seed + i * 11)) + 3.5 * sin(t * 11 + i * 1.9 + seed); P.push([x0 + (x1 - x0) * u + nx * o, y0 + (y1 - y0) * u + ny * o]); }
-    P.push([x1, y1]); out_.push([P, w, from, to]);
-    const i = 1 + floor(rnd(seed + 9) * (n - 2)), at = i / n; if (to <= at) return;
-    const [ax, ay] = P[i], a = Math.atan2(y1 - y0, x1 - x0) + (rnd(seed + 13) < .5 ? -1 : 1) * (.5 + .4 * rnd(seed + 15)), l = len * (.2 + .2 * rnd(seed + 17)); // a fork, born when the head goes past it
-    out_.push([[[ax, ay], [ax + cos(a) * l * .5 + nx * 5, ay + sin(a) * l * .5 + ny * 5], [ax + cos(a) * l, ay + sin(a) * l]], w * .6 * (1 - at * .5), clamp((from - at) * 3, 0, 1), clamp((to - at) * 3, 0, 1)]);
-    if (rnd(seed + 5) < .35 && i + 1 < n && to > (i + 1) / n && from < at) { const [bx, by] = P[i - 1], [cx, cy] = P[i + 1], o = (rnd(seed + 19) < .5 ? -1 : 1) * 26; out_.push([[[bx, by], [(bx + cx) / 2 + nx * o, (by + cy) / 2 + ny * o], [cx, cy]], w * .45, 0, 1]); }
+  function jag(x0, y0, x1, y1, w, seed, t, from, to, out_, depth = 2) {
+    const len = hypot(x1 - x0, y1 - y0) || 1; let P = [[x0, y0], [x1, y1]];
+    for (let d = 0, push = len * .18; d < 6 && len / (1 << d) > 5; d++, push *= .54) { const Q = [P[0]]; for (let i = 1; i < P.length; i++) { const [ax, ay] = P[i - 1], [bx, by] = P[i], l = hypot(bx - ax, by - ay) || 1, o = (rnd(seed + d * 61 + i * 7.3) - .5) * 2 * push; Q.push([(ax + bx) / 2 - (by - ay) / l * o, (ay + by) / 2 + (bx - ax) / l * o], P[i]); } P = Q; }
+    const n = P.length - 1; for (let i = 1; i < n; i++) { const p = P[i]; p[0] += sin(t * 23 + i * 2.3 + seed) * .9; p[1] += sin(t * 19 + i * 3.1 + seed) * .9; } // it never stands quite still
+    out_.push([P, w, from, to]); if (!depth || n < 8) return;
+    for (let b = 0, many = depth > 1 ? 4 : 2; b < many; b++) { const at = (b + .3 + .6 * rnd(seed + b * 13)) / (many + .5), i = floor(at * n); if (to <= at || from >= at + .25) continue;
+      const [px, py] = P[i], a = Math.atan2(y1 - y0, x1 - x0) + (rnd(seed + b * 17) < .5 ? -1 : 1) * (.4 + .7 * rnd(seed + b * 19)), l = len * (1 - at) * (.35 + .35 * rnd(seed + b * 23));
+      if (l > 10) jag(px, py, px + cos(a) * l, py + sin(a) * l, w * .5, seed + 211 * (b + 1), t, clamp((from - at) * 3, 0, 1), clamp((to - at) * 2.5, 0, 1), out_, depth - 1); }
   }
   // the strokes cut into cells: [x, y, width] every 2 pixels, thinner and thinner toward the tip
   function cells(S) {
     const C = []; for (const [P, w, from, to] of S) { if (to - from < .01) continue; const L = [0]; for (let i = 1; i < P.length; i++) L.push(L[i - 1] + hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); const all = L[L.length - 1];
-      for (let d = from * all, i = 1; d <= to * all; d += 2) { while (i < P.length - 1 && L[i] < d) i++; const u = (d - L[i - 1]) / (L[i] - L[i - 1] || 1), taper = clamp((to * all - d) / 30, .15, 1) * clamp((d - from * all) / 22 + (from ? .1 : 1), .15, 1); C.push([P[i - 1][0] + (P[i][0] - P[i - 1][0]) * u, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * u, w * (1 - .6 * d / all) * taper]); } }
+      for (let d = from * all, i = 1; d <= to * all; d += 2) { while (i < P.length - 1 && L[i] < d) i++; const u = (d - L[i - 1]) / (L[i] - L[i - 1] || 1), taper = clamp((to * all - d) / 24, .3, 1) * clamp((d - from * all) / 20 + (from ? .15 : 1), .15, 1); C.push([P[i - 1][0] + (P[i][0] - P[i - 1][0]) * u, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * u, w * (1 - .65 * d / all) * taper]); } }
     return C;
   }
-  // every bolt is hollow: a red rim, two thin orange-gold edges, a red heart. All the rims first, so bolts that cross melt into one another
+  // from the outside in: dark red, red, orange, and a heart that is white hot. All the outsides first, so bolts that cross melt into one another
   function strike(g, C, layers) { for (const [grow, c] of layers) for (const [x, y, w] of C) { const s = even(w + grow); if (s >= 2) dot(g, x - s / 2, y - s / 2, c, s); } }
-  const HAKI_BOLT = [[6, '#7a0606'], [4, '#e0140c'], [2, '#ff9a2a'], [-2, '#d8240a']];
+  const HAKI_BOLT = [[3, '#7a0606'], [1, '#e0140c'], [-2, '#ff9a2a'], [-4, '#fff4d0']];
   // the soft light around the lightning: the one see-through thing here, because Nick asked for it to look real
-  function glow(g, S) { g.save(); g.globalCompositeOperation = 'lighter'; g.lineJoin = g.lineCap = 'round'; for (const [lw, al] of [[22, .09], [12, .14]]) { g.lineWidth = lw; g.globalAlpha = al; g.strokeStyle = '#ff3008'; g.beginPath(); for (const [P, , from, to] of S) { if (to - from < .01) continue; const a = floor(from * (P.length - 1)), b = Math.ceil(to * (P.length - 1)); for (let i = a; i <= b; i++) g[i === a ? 'moveTo' : 'lineTo'](P[i][0], P[i][1]); } g.stroke(); } g.restore(); }
+  function glow(g, S) { g.save(); g.globalCompositeOperation = 'lighter'; g.lineJoin = g.lineCap = 'round'; for (const [lw, al] of [[22, .09], [12, .14]]) { g.lineWidth = lw; g.globalAlpha = al; g.strokeStyle = '#ff3008'; g.beginPath(); for (const [P, w, from, to] of S) { if (to - from < .01 || w < 4) continue; const a = floor(from * (P.length - 1)), b = Math.ceil(to * (P.length - 1)); for (let i = a; i <= b; i++) g[i === a ? 'moveTo' : 'lineTo'](P[i][0], P[i][1]); } g.stroke(); } g.restore(); }
   // ----- the Haki of the Supreme King let go (the key of Haki): the world turns red and a dome of will stands in it, crossed by lightning. q = { x, y = the feet, r = the reach of the blow, t, dur }.
   // A true circle, drawn a quarter wider than the reach of the blow (Nick asked for it bigger): the reach itself is game.js's. No fill: who stands inside stays in sight
   function haoshoku(g, q) {
@@ -100,11 +100,12 @@ window.KINGGUN = (() => {
     const S = [], at = (a, l) => [x + cos(a) * R * l, y + sin(a) * R * l];
     for (let i = 0; i < 11; i++) { const life = .34 + .2 * rnd(i + 3), tt = t + rnd(i) * life * (i > 3), gen = floor(tt / life), u = tt / life - gen, s = gen * 131 + i * 29, born = gen * life - (tt - t); if (born > q.dur - .65 || t < .03) continue;
       const head = out(u / .3), tail = clamp((u - .55) / .45, 0, 1) ** 1.6, turn = (u - .5) * .12 * (i % 2 ? 1 : -1);
-      if (i < 5) { const a = i * TAU / 5 + (rnd(s) - .5) * 1.4 + turn; jag(x, y - 20, ...at(a, 1), 8, s, t, tail, head, S); }
+      if (i < 5) { const a = i * TAU / 5 + (rnd(s) - .5) * 1.4 + turn; jag(x, y - 20, ...at(a, 1), 10, s, t, tail, head, S); }
       else { const a = i * TAU / 6 + (rnd(s) - .5) + turn; jag(...at(a, .92), ...at(a + (rnd(s + 2) - .5) * 1.5, 1.7 + .8 * rnd(s + 4)), 7, s + 7, t, tail, head, S); } }
+    if (t > .1 && die < .5) for (let i = 0; i < 5; i++) { const gen = floor(t / .16 + i * .37), s = gen * 97 + i * 43, a = rnd(s) * TAU, b = a + (i % 2 ? 1 : -1) * (.3 + .5 * rnd(s + 1)); jag(...at(a, 1), ...at(b, .93 + .14 * rnd(s + 2)), 5, s + 3, t, 0, clamp((t / .16 + i * .37 - gen) * 2.5, 0, 1), S, 1); }
     // the skin: the same hollow line, round and alive. At the end it opens in gaps that widen until nothing is left
     const rim = [], N = round(R * 3.3); for (let i = 0; i < N; i++) { const a = i / N * TAU, n = .5 + .25 * sin(a * 5 + 1) + .25 * sin(a * 11 - t * 2), left = clamp((n - die * 1.15 + .15) * 5, 0, 1); if (!left) continue; const r = R * (1 + die * .14) + 1.6 * sin(a * 9 + t * 13) + 1.1 * sin(a * 17 - t * 19); rim.push([x + cos(a) * r, y + sin(a) * r, (3 + 2.2 * max(0, sin(a * 3 - t * 9)) + 4 * (1 - k)) * left * (1 - die * .5)]); }
-    glow(g, S); const C = rim.concat(cells(S)); strike(g, C, HAKI_BOLT); strike(g, C.filter((c) => c[2] > 5.5), [[-4, '#ffd86a']]);
+    glow(g, S); const C = rim.concat(cells(S)); strike(g, C, HAKI_BOLT); if (floor(t * 24) % 5 === 0) strike(g, C.filter((c) => c[2] > 6), [[-2, '#fff4d0']]); // now and then the whole bolt flares
     // the first instant: a burst of light on him
     if (t < .18) for (let i = 0; i < 18; i++) stroke(g, x, y - 20, i * TAU / 18 + .2 + t, ((i % 2 ? 34 : 70) + 8) * (1 - t / .18), 8, i % 2 ? '#ffd86a' : WHITE);
     // embers rising and stones lifted off the ground
