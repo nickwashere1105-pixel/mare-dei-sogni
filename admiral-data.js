@@ -14,6 +14,7 @@ window.ADMIRAL_DATA = (() => {
     speed: [0, 40, 66, 92], accel: { time: 100, wu: .8, gap: .6 }, // phase 3: after this many seconds her warnings and pauses are this much shorter, never less
     sea: .06, crash: 14, respawn: 9, respawnAlone: 4,                     // share of health lost when a kick throws you into the sea (it never kills); damage against a container; seconds before a fallen friend is back in the fight
     falls: 3,                                              // how many times the crew can fall, all together, in one fight: at the last one the fight is lost
+    step: { t: .14, d: [0, 56, 56, 64], cd: [0, 3, 2.2, 1.4] }, // the short step of light, by phase: how far, and the pause between two
     flasks: 2,                                             // healing flasks given back to each pirate when a phase begins (never above what a pirate can carry)
     parry: .012, clone: .004,                              // what a parry and a broken clone are worth in the count of who did what, as a share of her health
     reward: { coins: 4000, bounty: 30e6 /* for whoever did the most: the others get their share of it */, items: [['lightinsignia', 1], ['lightdossier', 1], ['bigmedkit', 2]] },
@@ -25,6 +26,7 @@ window.ADMIRAL_DATA = (() => {
   const MOVES = {
     bullet:   { name: 'Light Bullet', phase: [1, 2, 3], cd: 1.6, warn: 'Laser' },
     rkick:    { name: 'Rising Kick', phase: [1, 2, 3], cd: 4, warn: 'Too close: roll away', stop: 1 },
+    chain:    { name: 'Three Kicks', phase: [1, 2, 3], cd: 7, warn: 'Only the last kick can be parried', stop: 1 },
     ring:     { name: 'Ring of Light', phase: [1, 2], cd: 8, warn: 'Roll through the ring' },
     kick:     { name: 'Light-Speed Kick', phase: [1, 2], cd: 7, warn: 'Kick', stop: 1 },
     yata:     { name: 'Yata no Kagami', phase: [1, 2], cd: 11, warn: 'Reflected light', canon: 1 },
