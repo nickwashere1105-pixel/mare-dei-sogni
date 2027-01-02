@@ -1,10 +1,10 @@
 // Mare dei Sogni — what the air and the ground do around King Kong Gun, the third move of Gear 4 Bounceman. Only pictures: the arm and the poses are in kong.js (it is Kong Gun with a bigger forearm), the numbers in combat-data.js.
 // charge() while the arm fills up · flight() while the fist is on its way · blast() when it lands (an EFX of game.js), with two still pictures in black and crimson first · trench() the furrow it leaves in the ground.
-// haoshoku() at the end is the Haki of the Supreme King let go with the Haki key: same crimson, same lightning.
+// haoshoku() at the end is the Haki of the Supreme King let go with the Haki key: with its own red sky and hollow lightning.
 // Everything stands on big pixels: one cell = 2x2.
 'use strict';
 window.KINGGUN = (() => {
-  const { sin, cos, PI, floor, min, max, round, hypot, abs, sqrt } = Math, TAU = PI * 2, INK = '#10060a', DEEP = '#5e0a1c', RED = '#c01c3c', HOT = '#ff4a66', PALE = '#ffb8c4', WHITE = '#ffffff';
+  const { sin, cos, PI, floor, min, max, round, hypot, abs } = Math, TAU = PI * 2, INK = '#10060a', DEEP = '#5e0a1c', RED = '#c01c3c', HOT = '#ff4a66', PALE = '#ffb8c4', WHITE = '#ffffff';
   const clamp = (v, a, b) => max(a, min(b, v)), even = (v) => round(v / 2) * 2, rnd = (i) => { const q = sin((i + 1) * 57.31) * 43758.5; return q - floor(q); }, out = (k) => 1 - (1 - clamp(k, 0, 1)) ** 3;
   const dot = (g, x, y, c, w = 2, h = w) => { g.fillStyle = c; g.fillRect(even(x), even(y), w, h); };
   // a straight stroke of cells, w cells wide, thinner toward its end
@@ -63,45 +63,37 @@ window.KINGGUN = (() => {
   // the furrow in the ground: z = { x, y, a, t, dur }
   function trench(g, z) { const k = out(z.t / .22), end = clamp((z.dur - z.t) / .6, 0, 1), L = 170 * k, c = cos(z.a), s = sin(z.a); g.globalAlpha = end; for (const [grow, col] of [[4, '#6e5a3a'], [0, '#3c3020'], [-6, '#241a12']]) for (let d = -14; d < L; d += 2) { const w = (17 * (1 - d / 190) + 5 * sin(d * .31) * rnd(floor(d / 10))) + grow; if (w < 2) continue; const X = z.x + c * d, Y = z.y + s * d * .9; g.fillStyle = col; g.fillRect(even(X - (abs(s) > .7 ? w : 2)), even(Y - (abs(s) > .7 ? 1 : w * .5)), abs(s) > .7 ? even(w * 2) : 4, abs(s) > .7 ? 2 : even(w)); }
     for (let i = 0; i < 14; i++) { const d = 10 + i * 12, v = i % 2 ? 1 : -1; if (d > L) break; let X = z.x + c * d - s * v * 9, Y = z.y + s * d * .9 + c * v * 7, b = z.a + v * (.8 + rnd(i) * .6); for (let j = 0; j < 6 + 9 * rnd(i + 4); j++) { X += cos(b) * 3; Y += sin(b) * 2; b += (rnd(i * 7 + j) - .5) * .9; dot(g, X, Y, '#3c3020', j < 4 ? 4 : 2, 2); } } }
-  // real lightning: a path halved again and again, each half pushed aside, that forks and thins out toward its tips. Returns the strokes [points, width]
-  function arc(x0, y0, x1, y1, w, seed, forks = 2, out_ = []) {
-    let P = [[x0, y0], [x1, y1]]; const len = hypot(x1 - x0, y1 - y0);
-    for (let d = 0, push = len * .2; d < 5; d++, push *= .55) { const Q = [P[0]]; for (let i = 1; i < P.length; i++) { const [ax, ay] = P[i - 1], [bx, by] = P[i], l = hypot(bx - ax, by - ay) || 1, o = (rnd(seed + d * 41 + i * 7.3) - .5) * 2 * push; Q.push([(ax + bx) / 2 - (by - ay) / l * o, (ay + by) / 2 + (bx - ax) / l * o], P[i]); } P = Q; }
-    out_.push([P, w]);
-    for (let i = 0; i < forks; i++) { const at = 5 + floor(rnd(seed + i * 13 + 3) * 20), [px, py] = P[at], a = Math.atan2(y1 - y0, x1 - x0) + (rnd(seed + i * 17) < .5 ? -1 : 1) * (.45 + .6 * rnd(seed + i * 19)), l = len * (1 - at / P.length) * (.35 + .3 * rnd(seed + i * 23)); arc(px, py, px + cos(a) * l, py + sin(a) * l, w * .55, seed + 101 * (i + 1), forks - 1, out_); }
+  // Haki lightning as in the reference Nick sent: long straight runs with hard kinks, sometimes splitting into a diamond that closes again. Returns the strokes [points, width]
+  function jag(x0, y0, x1, y1, w, seed, out_ = []) {
+    const len = hypot(x1 - x0, y1 - y0) || 1, n = max(2, round(len / 48)), nx = -(y1 - y0) / len, ny = (x1 - x0) / len, P = [[x0, y0]];
+    for (let i = 1; i < n; i++) { const u = (i + (rnd(seed + i * 7) - .5) * .6) / n, o = (i % 2 ? 1 : -1) * (6 + 20 * rnd(seed + i * 11)); P.push([x0 + (x1 - x0) * u + nx * o, y0 + (y1 - y0) * u + ny * o]); }
+    P.push([x1, y1]); out_.push([P, w]);
+    if (n > 3 && rnd(seed + 5) < .6) { const i = 1 + floor(rnd(seed + 9) * (n - 2)), [ax, ay] = P[i - 1], [bx, by] = P[i + 1], o = (rnd(seed + 13) < .5 ? -1 : 1) * (24 + 20 * rnd(seed + 15)); out_.push([[[ax, ay], [(ax + bx) / 2 + nx * o, (ay + by) / 2 + ny * o], [bx, by]], w * .6]); }
     return out_;
   }
-  // all the rims first, then all the hearts, so a fork grows out of its trunk without a seam. C = [outer, rim, heart]
-  function strike(g, S, C) {
-    for (const [grow, c] of [[4, C[0]], [2, C[1]], [0, C[2]]]) for (const [P, w] of S) for (let i = 1; i < P.length; i++) { const [ax, ay] = P[i - 1], [bx, by] = P[i], s = max(2, even(w * (1 - .8 * i / P.length))) + grow, n = max(1, floor(max(abs(bx - ax), abs(by - ay)) / 2)); for (let k = 0; k < n; k++) dot(g, ax + (bx - ax) * k / n - s / 2, ay + (by - ay) * k / n - s / 2, c, s); }
+  // every bolt is hollow: a red glow, two thin orange-gold edges, a red heart. All the glows first, so bolts that cross melt into one another
+  function strike(g, S, layers) {
+    for (const [grow, c] of layers) for (const [P, w] of S) for (let i = 1; i < P.length; i++) { const [ax, ay] = P[i - 1], [bx, by] = P[i], s = max(2, even(w + grow)), n = max(1, floor(max(abs(bx - ax), abs(by - ay)) / 2)); for (let k = 0; k <= n; k++) dot(g, ax + (bx - ax) * k / n - s / 2, ay + (by - ay) * k / n - s / 2, c, s); }
   }
-  // ----- the Haki of the Supreme King let go (the key of Haki): a dome of will with black lightning. q = { x, y = the feet, r = the reach of the blow, t, dur }.
+  const HAKI_BOLT = [[8, '#7a0606'], [4, '#e0140c'], [2, '#ff9a2a'], [-2, '#d8240a']];
+  // ----- the Haki of the Supreme King let go (the key of Haki): the world turns red and a dome of will stands in it, crossed by lightning. q = { x, y = the feet, r = the reach of the blow, t, dur }.
   // A true circle, drawn a quarter wider than the reach of the blow (Nick asked for it bigger): the reach itself is game.js's. No fill: who stands inside stays in sight
   function haoshoku(g, q) {
-    const { x, y, t } = q, k = out(t / .12), die = clamp((t - .75) / (q.dur - .75), 0, 1), R = q.r * 1.25 * k, tick = floor(t / .07); if (R < 4 || die >= 1) return;
-    g.globalAlpha = .5 * (1 - clamp((t - .5) / .6, 0, 1)); if (g.globalAlpha > 0) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#0c0210'; g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore(); } g.globalAlpha = 1; // the world goes dark under him
-    // cracks in the ground, running out from his feet
-    for (let i = 0; i < 10; i++) { let px = x + cos(i * .63) * 10, py = y + sin(i * .63) * 10, b = i * .63; for (let j = 0, n = R * (.14 + .18 * rnd(i)) * (1 - die); j < n; j++) { b = i * .63 + (rnd(i * 31 + (j >> 2)) - .5) * 1.6; px += cos(b) * 3; py += sin(b) * 3; dot(g, px, py, '#24140f', j < n * .4 ? 4 : 2, 2); } }
-    // the body of the dome: rows of cells that thin out toward the middle, so it reads round and nobody inside is hidden
-    if (k > .3) for (let j = -even(R); j <= R; j += 4) { const v = j / R, half = R * sqrt(max(0, 1 - v * v)); for (let i = -even(half); i <= half; i += 4) { const e = hypot(i / R, v), deep = v < 0 ? .7 : .84; if (e < deep || e > .96) continue; const odd = ((i + j) / 4) & 1; if (e < (deep + .96) / 2 && (odd || ((i / 4) & 1)) || odd && die > .2 || rnd(floor((i + 400) / 24) * 37 + floor((j + 400) / 24)) < die * 1.3) continue; dot(g, x + i, y + j, e > .9 ? RED : DEEP); } }
-    for (const [lon, tone] of [[-.85, RED], [.25, DEEP], [.95, DEEP]]) for (let i = 0; i < R * .9; i++) { const lat = i / (R * .9) * PI / 2; if (((i + tick * 2) % 9) > 5 || rnd(i >> 3) < die * 1.4) continue; dot(g, x + R * sin(lon) * cos(lat), y - R * sin(lat) + R * .34 * cos(lon) * cos(lat), tone, 4, 2); }
-    // the skin, drawn cell by cell: thick at the sides and on top, thin where it meets the ground in front. At the end it breaks into pieces that thin out
-    const N = max(24, round(R * 3.4));
-    for (let i = 0; i < N; i++) {
-      const a = i / N * TAU, up = sin(a) < 0, c = cos(a), s = sin(a), piece = floor(i / N * 22); if (rnd(piece + 7) < die * 1.15 - .1) continue;
-      const w = even((up ? 16 : 9) * (1 - die * .8) * (.75 + .5 * rnd(i >> 3) + (t < .14 ? .8 : 0))), push = 1 + die * .1 * rnd(piece);
-      for (const [d, col, sz] of [[0, INK, 6], [4, DEEP, 6], [8, RED, 4], [12, HOT, 2], [16, DEEP, 2]]) { if (d > w) break; if (d >= 12 && (i + tick) % 3) continue; dot(g, x + c * (R * push - d) - sz / 2, y + s * (R * push - d) - sz / 2, col, sz); }
-      if (up && a > PI * 1.08 && a < PI * 1.42 && (i + tick) % 4) dot(g, x + c * (R * push - 5), y + s * (R * push - 5), PALE); // the light from the upper left
-    }
-    // pressure running from him to the skin
-    for (let i = 0; i < 26; i++) { const a = rnd(i + tick * 3) * TAU, from = .45 + .35 * rnd(i + tick), l = R * .16 * (1 - die); stroke(g, x + cos(a) * R * from, y + sin(a) * R * from, a, l, i % 3 ? 2 : 4, i % 4 ? DEEP : HOT); }
-    // black lightning with a red rim (one in three white-hot): from him to the skin, crawling over it, and jumping off it. A new one every 70 ms
-    if (t < 1.05) { const fade = 1 - die * .5, at = (a, m) => [x + cos(a) * R * m, y + sin(a) * R * m], C = (i) => (i % 3 === 2 ? [RED, HOT, WHITE] : [DEEP, HOT, INK]);
-      for (let i = 0; i < 5; i++) { const s = tick * 13 + i * 29, a = i * TAU / 5 + tick * .9 + rnd(s) * .9; strike(g, arc(x, y - 20, ...at(a, .97), 10 * fade, s), C(i)); }
-      for (let i = 0; i < 4; i++) { const s = tick * 17 + i * 41, a = rnd(s) * TAU, b = a + (rnd(s + 1) < .5 ? -1 : 1) * (.5 + .4 * rnd(s + 2)); strike(g, arc(...at(a, .98), ...at(b, .98), 6 * fade, s + 5, 1), C(i + 1)); }
-      for (let i = 0; i < 3; i++) { const s = tick * 23 + i * 53, a = rnd(s) * TAU; strike(g, arc(...at(a, 1), ...at(a + (rnd(s + 1) - .5) * .7, 1.16 + .14 * rnd(s + 2)), 4, s + 7, 1), C(i)); } }
+    const { x, y, t } = q, k = out(t / .12), die = clamp((t - .8) / (q.dur - .8), 0, 1), R = q.r * 1.25 * k, tick = floor(t / .08); if (R < 4 || die >= 1) return;
+    // the red world: the picture is multiplied by red, then the edges of the screen sink into the dark
+    const fade = 1 - clamp((t - .8) / .5, 0, 1); if (fade > 0) { const W = g.canvas.width, H = g.canvas.height; g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'multiply'; g.globalAlpha = .9 * fade; g.fillStyle = '#e8281c'; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over'; g.fillStyle = '#1c0206'; g.globalAlpha = .11 * fade; for (const m of [24, 56, 96]) { g.fillRect(0, 0, W, m / 2); g.fillRect(0, H - m / 2, W, m / 2); g.fillRect(0, m / 2, m, H - m); g.fillRect(W - m, m / 2, m, H - m); } g.restore(); }
+    g.globalAlpha = 1;
+    for (let i = 0; i < 10; i++) { let px = x + cos(i * .63) * 10, py = y + sin(i * .63) * 10; for (let j = 0, n = R * (.14 + .18 * rnd(i)) * (1 - die); j < n; j++) { const b = i * .63 + (rnd(i * 31 + (j >> 2)) - .5) * 1.6; px += cos(b) * 3; py += sin(b) * 3; dot(g, px, py, '#24060a', j < n * .4 ? 4 : 2, 2); } } // cracks under his feet
+    // the skin: the same hollow line as the lightning, bent into a circle. At the end it breaks into pieces
+    const rim = []; for (let p = 0; p < 22; p++) { if (rnd(p + 7) < die * 1.15 - .1) continue; const r = R * (1 + die * .1 * rnd(p)); rim.push([Array.from({ length: 5 }, (_, i) => { const a = (p + i / 4) / 22 * TAU; return [x + cos(a) * r, y + sin(a) * r]; }), 4 * (1 - die)]); }
+    strike(g, rim, HAKI_BOLT);
+    // the lightning: from him to the skin, and from the skin out across the whole screen. New ones every 80 ms
+    if (t < 1.1) { const thin = 1 - die * .6, S = [], at = (a, m) => [x + cos(a) * R * m, y + sin(a) * R * m];
+      for (let i = 0; i < 4; i++) { const s = tick * 13 + i * 29, a = i * TAU / 4 + tick * .7 + rnd(s) * .9; jag(x, y - 20, ...at(a, 1), 6 * thin, s, S); }
+      for (let i = 0; i < 4; i++) { const s = tick * 23 + i * 53, a = i * TAU / 4 + .8 + rnd(s) * .8; jag(...at(a, .9 + .1 * rnd(s + 1)), ...at(a + (rnd(s + 2) - .5) * 1.3, 2.2), 6 * thin, s + 7, S); }
+      strike(g, S, HAKI_BOLT); strike(g, S.filter((_, i) => i % 3 === 0), [[-6, '#ffd86a']]); }
     // the first instant: a white burst on him
-    if (t < .14) for (let i = 0; i < 16; i++) stroke(g, x, y - 20, i * TAU / 16 + .2, (i % 2 ? 34 : 66) * (1 - t / .14) + 8, 8, i % 2 ? HOT : WHITE);
+    if (t < .14) for (let i = 0; i < 16; i++) stroke(g, x, y - 20, i * TAU / 16 + .2, (i % 2 ? 34 : 66) * (1 - t / .14) + 8, 8, i % 2 ? '#ffd86a' : WHITE);
     // stones lifted off the ground
     for (let i = 0; i < 18; i++) { const a = rnd(i + 50) * TAU, d = q.r * (.15 + .75 * rnd(i + 51)), go = clamp((t - .05 - .2 * rnd(i + 52)) / .9, 0, 1); if (!go || die > .6) continue; const px = x + cos(a) * d, py = y + sin(a) * d - out(go) * (14 + 30 * rnd(i + 53)); dot(g, px - 2, py - 2, INK, 8); dot(g, px, py, '#a8906c', 4, 2); }
   }
