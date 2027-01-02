@@ -63,29 +63,43 @@ window.KINGGUN = (() => {
   // the furrow in the ground: z = { x, y, a, t, dur }
   function trench(g, z) { const k = out(z.t / .22), end = clamp((z.dur - z.t) / .6, 0, 1), L = 170 * k, c = cos(z.a), s = sin(z.a); g.globalAlpha = end; for (const [grow, col] of [[4, '#6e5a3a'], [0, '#3c3020'], [-6, '#241a12']]) for (let d = -14; d < L; d += 2) { const w = (17 * (1 - d / 190) + 5 * sin(d * .31) * rnd(floor(d / 10))) + grow; if (w < 2) continue; const X = z.x + c * d, Y = z.y + s * d * .9; g.fillStyle = col; g.fillRect(even(X - (abs(s) > .7 ? w : 2)), even(Y - (abs(s) > .7 ? 1 : w * .5)), abs(s) > .7 ? even(w * 2) : 4, abs(s) > .7 ? 2 : even(w)); }
     for (let i = 0; i < 14; i++) { const d = 10 + i * 12, v = i % 2 ? 1 : -1; if (d > L) break; let X = z.x + c * d - s * v * 9, Y = z.y + s * d * .9 + c * v * 7, b = z.a + v * (.8 + rnd(i) * .6); for (let j = 0; j < 6 + 9 * rnd(i + 4); j++) { X += cos(b) * 3; Y += sin(b) * 2; b += (rnd(i * 7 + j) - .5) * .9; dot(g, X, Y, '#3c3020', j < 4 ? 4 : 2, 2); } } }
+  // real lightning: a path halved again and again, each half pushed aside, that forks and thins out toward its tips. Returns the strokes [points, width]
+  function arc(x0, y0, x1, y1, w, seed, forks = 2, out_ = []) {
+    let P = [[x0, y0], [x1, y1]]; const len = hypot(x1 - x0, y1 - y0);
+    for (let d = 0, push = len * .2; d < 5; d++, push *= .55) { const Q = [P[0]]; for (let i = 1; i < P.length; i++) { const [ax, ay] = P[i - 1], [bx, by] = P[i], l = hypot(bx - ax, by - ay) || 1, o = (rnd(seed + d * 41 + i * 7.3) - .5) * 2 * push; Q.push([(ax + bx) / 2 - (by - ay) / l * o, (ay + by) / 2 + (bx - ax) / l * o], P[i]); } P = Q; }
+    out_.push([P, w]);
+    for (let i = 0; i < forks; i++) { const at = 5 + floor(rnd(seed + i * 13 + 3) * 20), [px, py] = P[at], a = Math.atan2(y1 - y0, x1 - x0) + (rnd(seed + i * 17) < .5 ? -1 : 1) * (.45 + .6 * rnd(seed + i * 19)), l = len * (1 - at / P.length) * (.35 + .3 * rnd(seed + i * 23)); arc(px, py, px + cos(a) * l, py + sin(a) * l, w * .55, seed + 101 * (i + 1), forks - 1, out_); }
+    return out_;
+  }
+  // all the rims first, then all the hearts, so a fork grows out of its trunk without a seam. C = [outer, rim, heart]
+  function strike(g, S, C) {
+    for (const [grow, c] of [[4, C[0]], [2, C[1]], [0, C[2]]]) for (const [P, w] of S) for (let i = 1; i < P.length; i++) { const [ax, ay] = P[i - 1], [bx, by] = P[i], s = max(2, even(w * (1 - .8 * i / P.length))) + grow, n = max(1, floor(max(abs(bx - ax), abs(by - ay)) / 2)); for (let k = 0; k < n; k++) dot(g, ax + (bx - ax) * k / n - s / 2, ay + (by - ay) * k / n - s / 2, c, s); }
+  }
   // ----- the Haki of the Supreme King let go (the key of Haki): a dome of will with black lightning. q = { x, y = the feet, r = the reach of the blow, t, dur }.
-  // The ring on the ground is the reach itself, a circle like the test in game.js; the skin rises a little above it. No fill: who stands inside stays in sight
+  // A true circle, drawn a quarter wider than the reach of the blow (Nick asked for it bigger): the reach itself is game.js's. No fill: who stands inside stays in sight
   function haoshoku(g, q) {
-    const { x, y, t } = q, k = out(t / .12), die = clamp((t - .75) / (q.dur - .75), 0, 1), R = q.r * k, tick = floor(t / .07), H = 1.15; if (R < 4 || die >= 1) return;
+    const { x, y, t } = q, k = out(t / .12), die = clamp((t - .75) / (q.dur - .75), 0, 1), R = q.r * 1.25 * k, tick = floor(t / .07); if (R < 4 || die >= 1) return;
     g.globalAlpha = .5 * (1 - clamp((t - .5) / .6, 0, 1)); if (g.globalAlpha > 0) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#0c0210'; g.fillRect(0, 0, g.canvas.width, g.canvas.height); g.restore(); } g.globalAlpha = 1; // the world goes dark under him
     // cracks in the ground, running out from his feet
     for (let i = 0; i < 10; i++) { let px = x + cos(i * .63) * 10, py = y + sin(i * .63) * 10, b = i * .63; for (let j = 0, n = R * (.14 + .18 * rnd(i)) * (1 - die); j < n; j++) { b = i * .63 + (rnd(i * 31 + (j >> 2)) - .5) * 1.6; px += cos(b) * 3; py += sin(b) * 3; dot(g, px, py, '#24140f', j < n * .4 ? 4 : 2, 2); } }
     // the body of the dome: rows of cells that thin out toward the middle, so it reads round and nobody inside is hidden
-    if (k > .3) for (let j = -even(R * H); j <= R; j += 4) { const v = j < 0 ? j / (R * H) : j / R, half = R * sqrt(max(0, 1 - v * v)); for (let i = -even(half); i <= half; i += 4) { const e = hypot(i / R, v), deep = v < 0 ? .7 : .84; if (e < deep || e > .96) continue; const odd = ((i + j) / 4) & 1; if (e < (deep + .96) / 2 && (odd || ((i / 4) & 1)) || odd && die > .2 || rnd(floor((i + 400) / 24) * 37 + floor((j + 400) / 24)) < die * 1.3) continue; dot(g, x + i, y + j, e > .9 ? RED : DEEP); } }
-    for (const [lon, tone] of [[-.85, RED], [.25, DEEP], [.95, DEEP]]) for (let i = 0; i < R * .9; i++) { const lat = i / (R * .9) * PI / 2; if (((i + tick * 2) % 9) > 5 || rnd(i >> 3) < die * 1.4) continue; dot(g, x + R * sin(lon) * cos(lat), y - R * H * sin(lat) + R * .34 * cos(lon) * cos(lat), tone, 4, 2); }
+    if (k > .3) for (let j = -even(R); j <= R; j += 4) { const v = j / R, half = R * sqrt(max(0, 1 - v * v)); for (let i = -even(half); i <= half; i += 4) { const e = hypot(i / R, v), deep = v < 0 ? .7 : .84; if (e < deep || e > .96) continue; const odd = ((i + j) / 4) & 1; if (e < (deep + .96) / 2 && (odd || ((i / 4) & 1)) || odd && die > .2 || rnd(floor((i + 400) / 24) * 37 + floor((j + 400) / 24)) < die * 1.3) continue; dot(g, x + i, y + j, e > .9 ? RED : DEEP); } }
+    for (const [lon, tone] of [[-.85, RED], [.25, DEEP], [.95, DEEP]]) for (let i = 0; i < R * .9; i++) { const lat = i / (R * .9) * PI / 2; if (((i + tick * 2) % 9) > 5 || rnd(i >> 3) < die * 1.4) continue; dot(g, x + R * sin(lon) * cos(lat), y - R * sin(lat) + R * .34 * cos(lon) * cos(lat), tone, 4, 2); }
     // the skin, drawn cell by cell: thick at the sides and on top, thin where it meets the ground in front. At the end it breaks into pieces that thin out
     const N = max(24, round(R * 3.4));
     for (let i = 0; i < N; i++) {
-      const a = i / N * TAU, up = sin(a) < 0, c = cos(a), s = sin(a) * (up ? 1 + (H - 1) * -sin(a) : 1), piece = floor(i / N * 22); if (rnd(piece + 7) < die * 1.15 - .1) continue;
+      const a = i / N * TAU, up = sin(a) < 0, c = cos(a), s = sin(a), piece = floor(i / N * 22); if (rnd(piece + 7) < die * 1.15 - .1) continue;
       const w = even((up ? 16 : 9) * (1 - die * .8) * (.75 + .5 * rnd(i >> 3) + (t < .14 ? .8 : 0))), push = 1 + die * .1 * rnd(piece);
       for (const [d, col, sz] of [[0, INK, 6], [4, DEEP, 6], [8, RED, 4], [12, HOT, 2], [16, DEEP, 2]]) { if (d > w) break; if (d >= 12 && (i + tick) % 3) continue; dot(g, x + c * (R * push - d) - sz / 2, y + s * (R * push - d) - sz / 2, col, sz); }
       if (up && a > PI * 1.08 && a < PI * 1.42 && (i + tick) % 4) dot(g, x + c * (R * push - 5), y + s * (R * push - 5), PALE); // the light from the upper left
     }
     // pressure running from him to the skin
     for (let i = 0; i < 26; i++) { const a = rnd(i + tick * 3) * TAU, from = .45 + .35 * rnd(i + tick), l = R * .16 * (1 - die); stroke(g, x + cos(a) * R * from, y + sin(a) * R * from, a, l, i % 3 ? 2 : 4, i % 4 ? DEEP : HOT); }
-    // black lightning with a red rim: from him to the skin, and crawling off it
-    if (t < 1.05) for (let i = 0; i < 4; i++) { const s = tick * 13 + i * 29, a = i * TAU / 4 + rnd(s) * 1.3, l = R * (.45 + .45 * rnd(s + 2)) * (1 - die * .5), C = i === 2 ? [INK, RED, WHITE] : [RED, INK, INK]; bolt(g, x, y - 20, a, l, s, die > .4 ? 4 : 8, C); bolt(g, x + cos(a) * l * .5, y - 20 + sin(a) * l * .5, a + (i % 2 ? .9 : -.9), l * .35, s + 3, 4, [RED, INK, INK]); }
-    if (t < 1.05) for (let i = 0; i < 6; i++) { const s = tick * 17 + i * 41, a = rnd(s) * TAU, px = x + cos(a) * R * .96, py = y + sin(a) * R * (sin(a) < 0 ? H : 1) * .96, side = rnd(s + 1) < .5 ? 1 : -1; bolt(g, px, py, a + side * (PI / 2 + .25), 46 * k * (1 - die) + 8, s + 5, i % 3 ? 6 : 8, i % 3 ? [RED, INK, INK] : [INK, RED, WHITE]); if (i < 4) bolt(g, px, py, a + side * .5, 26 * (1 - die) * k, s + 9, 4, [RED, INK, INK]); }
+    // black lightning with a red rim (one in three white-hot): from him to the skin, crawling over it, and jumping off it. A new one every 70 ms
+    if (t < 1.05) { const fade = 1 - die * .5, at = (a, m) => [x + cos(a) * R * m, y + sin(a) * R * m], C = (i) => (i % 3 === 2 ? [RED, HOT, WHITE] : [DEEP, HOT, INK]);
+      for (let i = 0; i < 5; i++) { const s = tick * 13 + i * 29, a = i * TAU / 5 + tick * .9 + rnd(s) * .9; strike(g, arc(x, y - 20, ...at(a, .97), 10 * fade, s), C(i)); }
+      for (let i = 0; i < 4; i++) { const s = tick * 17 + i * 41, a = rnd(s) * TAU, b = a + (rnd(s + 1) < .5 ? -1 : 1) * (.5 + .4 * rnd(s + 2)); strike(g, arc(...at(a, .98), ...at(b, .98), 6 * fade, s + 5, 1), C(i + 1)); }
+      for (let i = 0; i < 3; i++) { const s = tick * 23 + i * 53, a = rnd(s) * TAU; strike(g, arc(...at(a, 1), ...at(a + (rnd(s + 1) - .5) * .7, 1.16 + .14 * rnd(s + 2)), 4, s + 7, 1), C(i)); } }
     // the first instant: a white burst on him
     if (t < .14) for (let i = 0; i < 16; i++) stroke(g, x, y - 20, i * TAU / 16 + .2, (i % 2 ? 34 : 66) * (1 - t / .14) + 8, 8, i % 2 ? HOT : WHITE);
     // stones lifted off the ground
