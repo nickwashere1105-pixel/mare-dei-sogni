@@ -173,7 +173,7 @@
   { const o = saved && saved.owner === OWNER ? saved : {}; CREWSHIP.begin({ pid: o.pid, name: PC.name }, o.ship); TREASURE.begin(CREWSHIP.me, o.tre, inv.picked, (o.places && o.places.flags) || {}, CREWSHIP.mem.gather); } // the ship of the crew, and what this pirate keeps aboard (ship.js) · everything this pirate has found (treasure.js)
   let saveT = null; let embarked = saved && saved.owner === OWNER && saved.embarked ? 1 : 0; // a new journey has been set out on (the lobby): it is never begun a second time
   const lobbyOn = () => !!(window.LOBBY && LOBBY.on), keptAt = saved && saved.owner === OWNER ? saved.at : undefined; // in front of the lobby nobody has gone anywhere yet: the save keeps the place it had
-  const saveNow = () => { clearTimeout(saveT); saveT = null; try { putAside(); localStorage.setItem(SAVE, JSON.stringify({ owner: OWNER, t: Date.now(), embarked, pn: lobbyOn() ? undefined : PLACE.name, look: playerSprite.look, fruitName: player && player.fruit ? (COMBAT.FRUITS[player.fruit] || {}).name : undefined, inv: inv.toJSON(), quick: player ? player.quick : 0, haki, fruit: player ? player.fruit : null, mastery: player ? player.mastery : {}, wm: player ? player.wm : {}, forms: player ? player.forms : {}, tf: player ? player.tf : {}, gx: player ? player.gx : 0, nx: player ? player.nx : 0, g5: player ? player.g5 : 0, claw: player ? player.claw : null, form: player && ['hybrid', 'dragon', 'leopard'].includes(player.form) && player.state !== 'dead' ? player.form : null, mom: player ? Math.round(player.mom) : 0, qc: player ? Math.round(player.qc) : 0, rs: player ? Math.round(player.rs) : 0, nq: player ? player.nq : null, sx: player ? player.sx : 0, wq: player ? player.wq : null, mq: player ? player.mq : null, lastGear: player ? player.lastGear : null, fcd: player ? ((player.gear && player.gcds.base) || player.fcd).map((v) => Math.round(v * 10) / 10) : [0, 0, 0], bounty: player ? player.bounty : 0, blades: 1, prog, at: lobbyOn() ? keptAt : PLACE.dev ? { place: 'sab-tourist', door: 'tourist-shore' } : { place: PLACE.id, door: TRAVEL.door }, places: { seen: [...WORLD.seen].filter((id) => !(PLACES.has(id) && id === ARENA.ID && PLACES.get(id).dev)), flags: { ...WORLD.flags } }, shops: MARKET, pid: CREWSHIP.me.pid, ship: CREWSHIP.toJSON(), tre: TREASURE.toJSON(), meal: player && player.buffs.meal ? player.buffs.meal : null })); } catch (e) {} };
+  const saveNow = () => { clearTimeout(saveT); saveT = null; try { putAside(); localStorage.setItem(SAVE, JSON.stringify({ owner: OWNER, t: Date.now(), embarked, pn: lobbyOn() ? undefined : PLACE.name, look: playerSprite.look, fruitName: player && player.fruit ? (COMBAT.FRUITS[player.fruit] || {}).name : undefined, inv: inv.toJSON(), quick: player ? player.quick : 0, haki, fruit: player ? player.fruit : null, mastery: player ? player.mastery : {}, wm: player ? player.wm : {}, forms: player ? player.forms : {}, tf: player ? player.tf : {}, gx: player ? player.gx : 0, nx: player ? player.nx : 0, g5: player ? player.g5 : 0, claw: player ? player.claw : null, form: player && ['hybrid', 'dragon', 'leopard'].includes(player.form) && player.state !== 'dead' ? player.form : null, mom: player ? Math.round(player.mom) : 0, qc: player ? Math.round(player.qc) : 0, rs: player ? Math.round(player.rs) : 0, nq: player ? player.nq : null, sx: player ? player.sx : 0, wq: player ? player.wq : null, mq: player ? player.mq : null, lastGear: player ? player.lastGear : null, fcd: player ? ((player.gear && player.gcds.base) || player.fcd).map((v) => Math.round(v * 10) / 10) : [0, 0, 0], bounty: player ? player.bounty : 0, blades: 1, prog, pass, at: lobbyOn() ? keptAt : PLACE.dev ? { place: 'sab-tourist', door: 'tourist-shore' } : { place: PLACE.id, door: TRAVEL.door }, places: { seen: [...WORLD.seen].filter((id) => !(PLACES.has(id) && id === ARENA.ID && PLACES.get(id).dev)), flags: { ...WORLD.flags } }, shops: MARKET, pid: CREWSHIP.me.pid, ship: CREWSHIP.toJSON(), tre: TREASURE.toJSON(), meal: player && player.buffs.meal ? player.buffs.meal : null })); } catch (e) {} };
   const save = () => { clearTimeout(saveT); saveT = setTimeout(saveNow, 150); };
   addEventListener('pagehide', () => { if (saveT) saveNow(); }); // closing the page right after a find does not lose it
 
@@ -188,6 +188,9 @@
     const r = PROG.fairReset(prog, { quest1: paid('quest1', 'done'), quest2: paid('quest2', 'pay') }); if (r) inv.coins += r.refund; return r;
   })();
   const A0 = PROG.attrsOf(CREATION, prog);
+  // the level pass (levelpass-data.js): the highest level already rewarded, saved so that no level ever pays twice
+  let pass = saved && saved.owner === OWNER ? Math.max(1, Math.floor(+saved.pass) || 1) : 1;
+  const passWho = { group: styleGroup.id, style: styleDef.id, prof: PC.profession };
   // the Haki skill tree (haki.js): what this pirate has learned, and the sum of what it gives
   let haki = HAKITREE.sanitize(saved && saved.owner === OWNER ? saved.haki : null, PROG.levelOf(prog)), HT = HAKITREE.stats(haki);
   PC.attributes = A0; // live object: weaponBuild and the menus read it
@@ -273,7 +276,7 @@
   let hitStop = 0, shake = 0, shakeOn = 1; try { shakeOn = localStorage.getItem('mds.shake') === '0' ? 0 : 1; } catch (e) {} // camera shake can be switched off in the menu
   const spark = (x, y, color, n = 8, sp = 70) => { for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, s = sp * (0.4 + Math.random()); particles.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 20, life: 0.3 + Math.random() * 0.25, t: 0, c: color }); } };
   const floater = (x, y, text, c = '#fff', big) => floaters.push({ x, y: playerRef && x === playerRef.x && playerRef.form === 'dragon' ? y - playerRef.z - 22 : y, text: String(text), c, t: 0, big });
-  let toastT; function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2400); }
+  let toastT; function toast(m, ms = 2400) { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
   let bannerT; const calm = (t) => (/[a-z]/.test(t) ? t : t.toLowerCase().replace(/(^|[\s:“(])([a-z])/g, (m, a, c) => a + c.toUpperCase()).replace(/ (The|Of|Has|Only|Them|One|Back|A)\b/g, (m) => m.toLowerCase())); // blackletter capitals cannot be read in a row
   function banner(text, cls, dur = 2200) { const b = $('#banner'); b.textContent = calm(text); b.className = 'on ' + cls; clearTimeout(bannerT); bannerT = setTimeout(() => (b.className = cls), dur); }
 
@@ -3093,8 +3096,19 @@
     if (!inv.spend(cost, `level ${level}→${level + n}`)) return { ok: false, why: `Not enough ${ITEMS.CURRENCY.name}` };
     for (const a of PROG.ATTRS) prog.bought[a.id] += add[a.id];
     Object.assign(A0, PROG.attrsOf(CREATION, prog));
-    applyStats(); player.st = Math.min(player.maxSt, player.st + 999); rescale(); saveNow();
-    return { ok: true, cost, levels: n, level: PROG.levelOf(prog) };
+    applyStats(); player.st = Math.min(player.maxSt, player.st + 999); rescale();
+    const reward = payPass();
+    saveNow();
+    return { ok: true, cost, levels: n, level: PROG.levelOf(prog), reward };
+  }
+  // hands over every reward not yet paid, and returns their names. What the bag cannot hold goes to the private chest (CREWSHIP.gain)
+  function payPass() {
+    const level = PROG.levelOf(prog); if (level <= pass) return '';
+    const got = LEVELPASS.owed(pass, level, passWho); pass = level;
+    for (const [id, n] of got.items) CREWSHIP.gain(id, n, true);
+    if (got.coins) inv.earn(got.coins, 'levelpass');
+    save();
+    return [...got.items.map(([id, n]) => DB[id].name + (n > 1 ? ' ×' + n : '')), ...(got.coins ? [`${got.coins} ${ITEMS.CURRENCY.name}`] : [])].join(', ');
   }
   // ---- respec: hand out the bought points again. The level, the Berry and the points of creation stay as they are. Free while the game is being tested ----
   const respecWhy = () => (BF.running || TRIAL.q || window.GAME.danger() ? 'Not in the middle of a fight.' : player.state === 'dead' ? 'Not now.' : '');
@@ -3139,7 +3153,7 @@
     crew: () => [{ id: 0, place: PLACE.id }, ...[...crewmates.keys()].map((id) => ({ id, place: book.at(id) }))] });
   QUEST2.init({ lend: LEND, enemies, spawn: spawnEnemy, keeps, floater, obstacles, player, IN, NET, owner: OWNER, name: PC.name, earn: (n) => { inv.earn(n, 'quest:story'); notify(`Obtained: ${n} ${ITEMS.CURRENCY.name}`, '#d2a94e'); saveNow(); }, give: (id, n = 1) => { if (inv.add(id, n)) notify(`Obtained: ${esc(DB[id].name)}${n > 1 ? ' ×' + n : ''}`, ITEMS.RARITY[DB[id].rarity].color); saveNow(); }, shake: (k) => { shake = Math.max(shake, k); }, toast, banner, tone, noise, props: () => props, place: () => PLACE.id, travelling: () => TRAVEL.on, travel: (to, at) => travel(to, at), renderQuest: () => renderQuest(), folk: (s, x, y, now) => { shadow({ x, y, z: 0 }); drawChar(s, x, y, { dir: 0, pose: 'idle', t: now / 1000 }); }, has: (id) => inv.items.some((x) => x.id === id), crew: () => [{ id: 0, place: PLACE.id }, ...[...crewmates.keys()].map((id) => ({ id, place: book.at(id) }))] });
   window.GAME = { profession: () => PC.profession, nearby, hand, openMenu: (id) => openMenu(id), notify: (d, n) => notify(`Obtained: ${esc(d.name)}${n > 1 ? ' ×' + n : ''}`, ITEMS.RARITY[d.rarity].color), screen: (x, y) => ({ x: clamp(x - camX, 20, VW - 20), y: clamp(y - camY, 20, VH - 20) }), danger: () => enemies.some((e) => e.alive && e.state !== 'idle' && Math.hypot(e.x - player.x, e.y - player.y) < 360), busy: () => !!(menu.open || UI().isOpen || TRAVEL.on), shake: (k) => { shake = Math.max(shake, k); }, flags: flagsNow, wherePid, placeName, tone, noise, props: () => props, painted: (id) => { const P = PLACES.get(id); if (P && !P.ground) paintPlace(P); return P; }, read: readBook, tellHere: (m) => tell(m), equipSlot, DEV: { spawn: spawnEnemy, enemies: () => enemies, clear: () => { for (const e of enemies) e.alive = false; enemies.length = 0; player.lock = null; }, smash, mend, refill: () => { const p = player; p.hp = p.maxHp; p.st = p.maxSt; p.poison = 0; p.exhausted = false; refillTonics(); if (p.state === 'dead') { p.state = 'move'; p.t = 0; } }, put: (b, x, y) => { b.x = x; b.y = y; b.vx = b.vy = 0; b.safe = null; if (b === player) snapCam(); } }, smash, inv, shop: shopNow, buy, NET, MARKET, get ONLINE() { return NET.online; }, get waiting() { return !!MARKET.wait; }, blip: (a, b = .1) => tone(a, b, 'triangle', .05), obstacles: () => obstacles, breaks: () => BREAKS, place: () => PLACE, travel: (to, at) => travel(to, at), setFlag, TRAVEL, CULL, WORLD, ITEMS, DB, PC, IN, player, get stats() { return ST; }, computeStats, weaponBuild, styleCompat, styleName: styleDef.name, equipSlot, useItem: useFromMenu, dropItem, itemIcon, toast, save: saveNow,
-    canUseNow, levelUp, respec, respecWhy, fruitPower, PROG, CREATION, get prog() { return prog; }, A: A0, level: () => PROG.levelOf(prog), haki: () => haki, hakiLearn, hakiReset, blip: (a, b = .1) => tone(a, b, 'triangle', .05), look: () => playerSprite, styleDef, styleGroup, origin: byId(CC.ORIGINS, PC.origin),
+    canUseNow, levelUp, respec, respecWhy, fruitPower, PROG, CREATION, get prog() { return prog; }, A: A0, level: () => PROG.levelOf(prog), passWho, haki: () => haki, hakiLearn, hakiReset, blip: (a, b = .1) => tone(a, b, 'triangle', .05), look: () => playerSprite, styleDef, styleGroup, origin: byId(CC.ORIGINS, PC.origin),
     live: () => ({ regen: Math.round(ST.regen * (player.stamBuff > 0 ? 1.5 : 1)), atk: Math.round(ST.mb.atk * (player.hone > 0 ? 1.1 : 1)), buffs: [player.stamBuff > 0 && 'Stamina Tonic: recovery +50%', player.hone > 0 && 'Honed edge: damage +10%', player.poison > 0 && 'Poisoned', player.poisonImm > 0 && 'Poison immunity'].filter(Boolean) }),
     fruitName, hakiName, weaponMastery: famList, bounty: () => player.bounty, quick: () => player.quick, setQuick: (i) => { player.quick = i; renderEquip(); save(); } };
   // what the Developer Testing Mode (devmode.js) needs from the game. It exists only in a developer session, which has its own save and no online play (dev-gate.js)
@@ -3204,6 +3218,7 @@
     invited();
   }
   if (fair) { setTimeout(() => toast(`Levels cost much more now: you are level ${fair.to} (from ${fair.from}) and got ${fair.refund} ${ITEMS.CURRENCY.name} back. K to place points again.`), 2600); save(); }
+  { const reward = payPass(); if (reward) setTimeout(() => toast(`Level pass: ${reward}`, 7000), fair ? 5200 : 2600); } // a pirate already above level 1 gets what is owed, once
   requestAnimationFrame(frame);
   setTimeout(() => { try { indexedDB.deleteDatabase('mare-figures'); } catch (e) {} }, 5000); // the pictures of the forms that the game used to keep in the browser: nobody reads them any more
   window.__game = { travel, crewmates, book, ZONE, keeps, mates, spawnPoint, killEnemy, addBounty, eatFruit, player, enemies, dummy, CFG, INPUT: IN, menu, openMenu, spawnBrute, spawnAll, hitPlayer, equip, targets, inv, pickups, get ST() { return ST; }, takePickup, interact };

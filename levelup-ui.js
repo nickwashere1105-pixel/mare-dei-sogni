@@ -76,6 +76,8 @@ window.LVUI = (() => {
   #lv .dlg .b{padding:8px 20px;border:2px solid #5a4a2e;background:#1a1610;cursor:pointer;font-size:19px}
   #lv .dlg .b.cur{border-color:var(--gold);color:var(--gold);background:rgba(210,169,78,.15)}
   #lv .pulse{animation:lvp .5s}@keyframes lvp{0%{text-shadow:0 0 0 var(--gold)}40%{text-shadow:0 0 12px var(--gold);transform:scale(1.15)}100%{}}
+  #lv .pass{display:grid;grid-template-columns:76px 44px 1fr;align-items:center;gap:8px;padding:5px 8px;margin-top:3px;background:rgba(0,0,0,.22);font-size:19px}
+  #lv .pass .ic{display:grid;place-items:center;height:38px}#lv .pass .ic>*{width:36px;height:36px;object-fit:contain;image-rendering:pixelated}
   `;
   document.head.appendChild(el('style', null, css));
   const root = el('div'); root.id = 'lv';
@@ -85,11 +87,11 @@ window.LVUI = (() => {
   function fit() { const s = Math.min(innerWidth / 1600, innerHeight / 900); stg.style.transform = `translate(-50%,-50%) scale(${s})`; }
   addEventListener('resize', fit); fit();
 
-  const S = { isOpen: false, mode: 'level', sel: 0, alloc: {}, confirm: false, dlgSel: 1, msg: '', atPost: false, pin: null };
+  const S = { isOpen: false, mode: 'level', sel: 0, alloc: {}, confirm: false, dlgSel: 1, msg: '', got: '', atPost: false, pin: null };
   const ATTRS = () => G().PROG.ATTRS;
   const zero = () => Object.fromEntries(ATTRS().map((a) => [a.id, 0]));
   const count = () => Object.values(S.alloc).reduce((a, b) => a + b, 0);
-  const re = () => S.mode === 'respec', editing = () => S.mode !== 'sheet';
+  const re = () => S.mode === 'respec', editing = () => S.mode === 'level' || re();
   const bought = () => ({ ...G().prog.bought });
   const unspent = () => (re() ? G().level() - 1 - count() : 0);
   const total = () => (re() ? 0 : G().PROG.costRange(G().level(), count()));
@@ -106,7 +108,7 @@ window.LVUI = (() => {
 
   function topBar(title) {
     const g = G();
-    $s('.top').innerHTML = `<h1>${title}</h1><span class="mode ${S.mode === 'level' ? 'on' : ''}" data-mode="level">Level Up</span><span class="mode ${re() ? 'on' : ''}" data-mode="respec">Respec</span><span class="mode ${S.mode === 'sheet' ? 'on' : ''}" data-mode="sheet">Character</span><span class="mode" data-haki="1">Haki</span><span class="pr" style="font-size:15px"><span class="${g.IN.device === 'pad' ? 'pad' : 'key'}">${g.IN.device === 'pad' ? 'View' : 'Tab'}</span>switch</span><span class="coin"></span>`;
+    $s('.top').innerHTML = `<h1>${title}</h1><span class="mode ${S.mode === 'level' ? 'on' : ''}" data-mode="level">Level Up</span><span class="mode ${re() ? 'on' : ''}" data-mode="respec">Respec</span><span class="mode ${S.mode === 'sheet' ? 'on' : ''}" data-mode="sheet">Character</span><span class="mode ${S.mode === 'pass' ? 'on' : ''}" data-mode="pass">Level pass</span><span class="mode" data-haki="1">Haki</span><span class="pr" style="font-size:15px"><span class="${g.IN.device === 'pad' ? 'pad' : 'key'}">${g.IN.device === 'pad' ? 'View' : 'Tab'}</span>switch</span><span class="coin"></span>`;
     const ci = $s('.coin'); ci.appendChild(PX.icon('coins', 3)); ci.appendChild(el('span', null, `${cur()} ${g.ITEMS.CURRENCY.name}`));
     root.querySelectorAll('[data-mode]').forEach((m) => (m.onclick = () => setMode(m.dataset.mode)));
     $s('[data-haki]').onclick = () => { close(); window.HAKIUI.open(); };
@@ -151,7 +153,7 @@ window.LVUI = (() => {
     });
     const afford = cur() >= cost;
     if (re()) C.appendChild(el('div', 'sumbox', `<div><span style="color:var(--dim)">Points to place</span><b class="${unspent() ? 'up' : ''}">${unspent()}</b></div><div><span style="color:var(--dim)">Level</span><b>${lvl} (stays)</b></div><div><span style="color:var(--dim)">Price</span><b>Free while testing</b></div><div class="warn">${esc(S.msg || g.respecWhy())}</div>`));
-    else C.appendChild(el('div', 'sumbox', `<div><span style="color:var(--dim)">Upgrades selected</span><b>${n}</b></div><div><span style="color:var(--dim)">Levels</span><b>${lvl}${n ? ' → ' + (lvl + n) : ''}</b></div><div><span style="color:var(--dim)">Total cost</span><b style="color:${n && !afford ? 'var(--bad)' : 'var(--gold)'}">${cost} ${g.ITEMS.CURRENCY.name}</b></div><div class="warn">${S.msg || (n && !afford ? `You need ${cost - cur()} more ${g.ITEMS.CURRENCY.name}.` : !n ? 'Pick an attribute and press → or + to add a point.' : '')}</div>`));
+    else C.appendChild(el('div', 'sumbox', `<div><span style="color:var(--dim)">Upgrades selected</span><b>${n}</b></div><div><span style="color:var(--dim)">Levels</span><b>${lvl}${n ? ' → ' + (lvl + n) : ''}</b></div><div><span style="color:var(--dim)">Total cost</span><b style="color:${n && !afford ? 'var(--bad)' : 'var(--gold)'}">${cost} ${g.ITEMS.CURRENCY.name}</b></div>${S.got && !n ? `<div class="up" style="font-size:16px">Level pass: ${esc(S.got)}</div>` : ''}<div class="warn">${S.msg || (n && !afford ? `You need ${cost - cur()} more ${g.ITEMS.CURRENCY.name}.` : !n ? 'Pick an attribute and press → or + to add a point.' : '')}</div>`));
     // right: attribute info + full stat preview
     const a = ATTRS()[S.sel], info = PROG.INFO[a.id], Rt = $s('.Rt');
     Rt.innerHTML = `<div class="parch"><h2>${a.name}</h2><p>${esc(info.long)}</p><ul>${info.effects.map((e) => `<li>${esc(e)}</li>`).join('')}</ul><p style="font-size:14px;color:var(--dim);margin-bottom:0">${a.short} ${A[a.id]} / ${PROG.CONFIG.attrMax} max. Points past 20 and 40 give less.</p></div>`;
@@ -206,7 +208,7 @@ window.LVUI = (() => {
     if (S.dlgSel !== 1) return render();
     if (re()) { const q = g.respec(S.alloc); if (q.ok) { S.alloc = bought(); S.msg = ''; g.toast('Your points are placed anew.'); } else S.msg = q.why; return render(); }
     const r = g.levelUp(S.alloc);
-    if (r.ok) { S.alloc = zero(); S.msg = ''; g.toast(`Level ${r.level}! Spent ${r.cost} ${g.ITEMS.CURRENCY.name}. Haki points +${r.levels}.`); render(); const lv = $s('.L .lkv b'); if (lv) lv.classList.add('pulse'); }
+    if (r.ok) { S.alloc = zero(); S.msg = ''; S.got = r.reward; g.toast(`Level ${r.level}! Spent ${r.cost} ${g.ITEMS.CURRENCY.name}. Haki points +${r.levels}.${r.reward ? ` Level pass: ${r.reward}.` : ''}`, r.reward ? 6000 : 2400); render(); const lv = $s('.L .lkv b'); if (lv) lv.classList.add('pulse'); }
     else { S.msg = r.why; render(); }
   }
 
@@ -237,10 +239,32 @@ window.LVUI = (() => {
     bindBot();
   }
 
+  // ---------- LEVEL PASS ----------
+  function rewardRows(level) { // one row for each thing the level gives: icon and name
+    const g = G();
+    return LEVELPASS.at(level, g.passWho).map((r) => {
+      const coins = typeof r === 'number', d = coins ? null : g.DB[r[0]], row = el('div', 'pass', `<b>Lv ${level}</b><span class="ic"></span><span>${coins ? `${r} ${g.ITEMS.CURRENCY.name}` : esc(d.name) + (r[1] > 1 ? ' ×' + r[1] : '')}</span>`);
+      let icon = coins ? PX.icon('coins', 3) : g.ITEMS.picture(d);
+      if (!icon) { const c = g.itemIcon(d, 36); icon = document.createElement('canvas'); icon.width = c.width; icon.height = c.height; icon.getContext('2d').drawImage(c, 0, 0); } // itemIcon keeps one canvas: show a copy
+      row.querySelector('.ic').appendChild(icon); return row;
+    });
+  }
+  function renderPass() {
+    const g = G(), lvl = g.level(), max = g.PROG.CONFIG.levelMax, next = Math.floor(lvl / 10) * 10 + 10;
+    topBar('Level pass'); leftPanel(false);
+    const C = $s('.C'); C.innerHTML = `<div class="ttl">Next rewards</div><div class="sub">You are level ${lvl}. Even levels follow your fighting style, odd levels your profession.</div>`;
+    for (let l = lvl + 1; l <= Math.min(max, lvl + 10); l++) C.append(...rewardRows(l));
+    if (lvl >= max) C.append(el('div', 'sub', 'Every reward is yours.'));
+    const Rt = $s('.Rt'); Rt.innerHTML = '<div class="sec">Next milestone</div>';
+    if (next <= max) Rt.append(...rewardRows(next));
+    $s('.bot').innerHTML = [prompt(['Tab', 'View'], 'Level Up', 'mode'), prompt(['Esc', 'B'], 'Close', 'close')].join('');
+    bindBot();
+  }
+
   function bindBot() { root.querySelectorAll('.bot [data-act]').forEach((b) => { if (b.dataset.act) b.onclick = () => act(b.dataset.act); }); }
   function act(a) {
     if (a === 'close') return close();
-    if (a === 'mode') return setMode(S.mode === 'level' ? 'respec' : S.mode === 'respec' ? 'sheet' : 'level');
+    if (a === 'mode') return setMode(S.mode === 'level' ? 'respec' : S.mode === 'respec' ? 'sheet' : S.mode === 'sheet' ? 'pass' : 'level');
     if (a === 'pin') { if (!editing()) return; S.pin = S.pin ? null : { attrs: preview(), level: G().level() + (re() ? 0 : count()) }; return render(); }
     if (a === 'confirm') return askConfirm();
     if (a === 'reset') { S.alloc = re() ? bought() : zero(); S.msg = ''; return render(); }
@@ -250,9 +274,9 @@ window.LVUI = (() => {
     if (m !== S.mode) S.alloc = m === 'respec' ? bought() : zero();
     S.mode = m; S.msg = ''; render();
   }
-  function render() { if (!S.isOpen) return; if (editing()) renderLevel(); else renderSheet(); renderDlg(); }
+  function render() { if (!S.isOpen) return; if (editing()) renderLevel(); else if (S.mode === 'pass') renderPass(); else renderSheet(); renderDlg(); }
   function open(mode = 'sheet', atPost = false) {
-    S.isOpen = true; S.atPost = atPost; S.alloc = zero(); S.sel = 0; S.msg = ''; S.confirm = false; S.mode = mode;
+    S.isOpen = true; S.atPost = atPost; S.alloc = zero(); S.sel = 0; S.msg = ''; S.got = ''; S.confirm = false; S.mode = mode;
     if (mode === 'level' && !atPost && !G().PROG.CONFIG.levelAnywhere) S.mode = 'sheet';
     root.classList.add('on'); fit(); render(); cancelAnimationFrame(raf); raf = requestAnimationFrame(anim);
   }
