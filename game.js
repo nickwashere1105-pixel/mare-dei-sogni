@@ -432,6 +432,11 @@
     if (rank > was) { toast(`${M.names[id]} mastery ${rank}${': ' + famGives(id, rank)}`); SFX.felled(); renderEquip(); }
     save();
   }
+  // a forged blade learns from a swordsman's hits with Armament Haki on; at last it turns black (forge.js)
+  function bladeTrain() {
+    const p = player; if (!(p.haki > 0) || styleGroup.id !== 'swords') return;
+    for (const slot of ['main', 'off', 'third'].slice(0, WEAR.held(p.wb.kind))) { const e = inv.get(inv.equip[slot]); if (!e || !FORGE.parse(e.id)) continue; if (FORGE.train(e)) { inv.changed(); toast(`${DB[e.id].name}: your Haki has turned it black. It will never go back.`); banner('BLACK BLADE', 'gold'); SFX.felled(); } save(); }
+  }
   // what a rank gives a family, in words: a rank nothing is built for yet says so
   const famGives = (id, rank) => { const M = FAMILIES.mastery; const s = M.says[rank]; return (typeof s === 'object' ? s[id] : s) || 'Nothing new yet.'; };
   const famList = () => Object.entries(FAMILIES.mastery.names).filter(([id]) => famXp(id) || id === famId()).map(([id, name]) => ({ id, name, rank: famRank(id), xp: famXp(id), next: FAMILIES.mastery.xp[famRank(id) - 1] || 0, gives: famRank(id) < 5 ? famGives(id, famRank(id) + 1) : '' }));
@@ -439,7 +444,7 @@
   // what family, style and weapon add to one blow of a weapon or of your own hands
   function famEdge(t, m, riposte) {
     const E = { m: 1, stag: 1, pierce: 0, push: 1, st: null }, p = player; if (!FAM() || !weaponBlow(m) || m.type === 'king') return E;
-    if (!m.wmd && t.kind !== 'dummy') { m.wmd = 1; famTrain(); }
+    if (!m.wmd && t.kind !== 'dummy') { m.wmd = 1; famTrain(); bladeTrain(); }
     const W = famWeapon(), K = famKind().keen;
     if (K && !riposte && (m.keen || (p.keen > 0 && ['light', 'heavy', 'dodgeAtk', 'counter'].includes(m.type)))) { m.keen = 1; p.keen = 0; E.m *= K.m; E.pierce = K.pierce; }
     if (m.draw) E.m *= m.draw;
@@ -1573,13 +1578,13 @@
     if (d.noDrop) { toast(`${d.name} can't be dropped.`); return false; }
     if (inv.slotOf(uid) && !(inv.slotOf(uid) || '').startsWith('q')) { toast('Unequip it first.'); return false; }
     const q = Math.min(qty, e.qty); inv.remove(uid, q);
-    pickups.push({ x: player.x + Math.cos(player.face) * 14, y: player.y + Math.sin(player.face) * 8 + 4, items: [{ id: d.id, qty: q, ...(e.up ? { up: e.up } : {}) }], coins: 0, drop: true });
+    pickups.push({ x: player.x + Math.cos(player.face) * 14, y: player.y + Math.sin(player.face) * 8 + 4, items: [{ id: d.id, qty: q, ...(e.up ? { up: e.up } : {}), ...(e.xp ? { xp: e.xp } : {}) }], coins: 0, drop: true });
     return true;
   }
   // ---- pickups ----
   function notify(text, color) { const f = $('#feed'); const d = el('div', 'pr', text); if (color) d.style.borderColor = color; f.appendChild(d); setTimeout(() => d.remove(), 3200); while (f.children.length > 6) f.firstChild.remove(); }
   function takePickup(pk) {
-    for (const it of pk.items) { const d = DB[it.id]; if (!d) continue; { const got = inv.add(it.id, it.qty); if (got && it.up) got.up = it.up; } notify(`Obtained: ${esc(d.name)}${it.qty > 1 ? ' ×' + it.qty : ''}`, ITEMS.RARITY[d.rarity].color); }
+    for (const it of pk.items) { const d = DB[it.id]; if (!d) continue; { const got = inv.add(it.id, it.qty); if (got && it.up) got.up = it.up; if (got && it.xp) got.xp = it.xp; } notify(`Obtained: ${esc(d.name)}${it.qty > 1 ? ' ×' + it.qty : ''}`, ITEMS.RARITY[d.rarity].color); }
     if (pk.coins) { inv.earn(pk.coins, pk.fromEnemy ? 'enemy' : 'treasure'); notify(`Obtained: ${pk.coins} ${ITEMS.CURRENCY.name}`, '#d2a94e'); }
     if (pk.wid) inv.picked.push(pk.wid);
     
@@ -1760,7 +1765,7 @@
   // A friend is told to the others as they were born (skin, hair, marks) and as a row of eight item ids. No colours, no pictures: whoever receives the row dresses the pirate with their own copy of wear.js, so all see the same.
   // The host keeps what each friend owns (they show it when they come in, and again when it changes) and lets a row pass only if every thing exists, fits its slot and is really theirs. The answer goes to everybody, also to who asked
   const GEARCAT = ['weapon', 'armor', 'accessory'], gearOf1 = () => { const o = {}; for (const e of inv.items) { const d = DB[e.id]; if (d && GEARCAT.includes(d.cat)) o[e.id] = (o[e.id] || 0) + (e.qty || 1); } return o; };
-  const cleanOwn = (o, into = {}) => { if (o && typeof o === 'object') for (const id of Object.keys(o).slice(0, 400)) { const d = Object.prototype.hasOwnProperty.call(DB, id) && DB[id]; if (d && GEARCAT.includes(d.cat)) into[id] = num(o[id], 0, 999) | 0; } return into; };
+  const cleanOwn = (o, into = {}) => { if (o && typeof o === 'object') for (const id of Object.keys(o).slice(0, 400)) { FORGE.ensure(id); const d = Object.prototype.hasOwnProperty.call(DB, id) && DB[id]; if (d && GEARCAT.includes(d.cat)) into[id] = num(o[id], 0, 999) | 0; } return into; };
   let toldGear = null, begged = 0, asked = 0; // toldGear = what the host knows that I own · asked = the number of my last question: only the answer to that one counts, because by the time an older answer arrives I may have changed again
   function tellWorn(row) {
     if (!NET.online) return; if (NET.isHost) { NET.all({ k: 'wear', id: 0, w: row }); return; }
@@ -1950,7 +1955,26 @@
   NET.on.peer = () => {}; // a guest counts as here once it says hello
   NET.on.open = () => { try { sessionStorage.setItem('mds.host', NET.code); } catch (e) {} book.clear(); mates.clear(); crewmates.clear(); ZONE.keep = 0; ZONE.n = 1; if (!TRAVEL.on) book.move(0, PLACE.id); CREWSHIP.opened(); TREASURE.opened(); }; // my room is open: until friends come, I run the place I am in
   NET.on.leave = (id) => { dropMate(id); CREWSHIP.left(id); TREASURE.left(id); NET.all({ k: 'gone', id }); for (const pl of book.leave(id)) tellZone(pl); LOBBY.left(id); };
+  // ---- handing a forged blade to a crewmate who is here. It leaves my bag only when theirs has answered that it has it; the training goes with it ----
+  let handing = null; // { uid, to, n, t }
+  const nearby = () => (NET.online ? [...mates].filter(([, q]) => q.seen && !q.away).map(([id, q]) => ({ id, name: q.name })) : []);
+  function hand(uid, id) {
+    const e = inv.get(uid), q = mates.get(id); if (!e || !q || !FORGE.parse(e.id)) return false; if (handing && performance.now() - handing.t < 6000) return false; if (inv.slotOf(uid)) { toast('Unequip the blade first.'); return false; }
+    handing = { uid, n: (handing ? handing.n : 0) + 1, to: wire(id), t: performance.now() }; NET.send(NET.isHost ? id : 0, { k: 'hand', to: handing.to, n: handing.n, s: [e.id, e.up || 0, e.xp || 0] }); return true;
+  }
+  // src = who sent it, by their number in the room
+  function handed(src, m) {
+    if (m.k === 'handok') { if (!handing || handing.n !== m.n || handing.to !== src) return; const e = inv.get(handing.uid); handing = null; if (e) { const name = DB[e.id].name; inv.remove(e.uid, 1); saveNow(); toast(`${name} has changed hands.`); renderEquip(); } return; }
+    const [id, up, xp] = Array.isArray(m.s) ? m.s : []; if (!FORGE.ensure(id)) return; const e = inv.add(id, 1); if (!e) return; if (up > 0) e.up = Math.min(9, up | 0); if (xp > 0) e.xp = Math.min(FORGE.BLACK.need, xp | 0); inv.changed(); saveNow();
+    const q = crewmates.get(loc(src)); notify(`${esc(q ? q.name : 'A crewmate')} hands you ${esc(DB[id].name)}`, ITEMS.RARITY[DB[id].rarity].color); toast('Open it in your inventory to choose its two moves.'); const back = { k: 'handok', to: src, n: m.n | 0 }; NET.send(NET.isHost ? loc(src) : 0, back);
+  }
+  // the host passes it on, or takes it when it is for the host
+  function handRoute(from, m) {
+    if (!NET.isHost) { handed(num(m.from, 0, 1e6, 0) | 0, m); return; }
+    const to = num(m.to, 0, 1e6, -1) | 0; if (to === 0) handed(from, m); else if (crewmates.has(to)) NET.send(to, { ...m, from });
+  }
   NET.on.msg = (from, m) => {
+    if (m.k === 'hand' || m.k === 'handok') { if (!NET.isHost || crewmates.has(from)) handRoute(from, m); return; }
     if (m.k === 'lob') { if (!NET.isHost || crewmates.has(from)) { if (NET.isHost) crewmates.get(from).heard = performance.now(); LOBBY.message(from, m); } return; } // the crew lobby: lobby.js
     if (m.k === 'st') { if (!NET.isHost || crewmates.has(from)) { if (NET.isHost) crewmates.get(from).heard = performance.now(); STORY.message(from, m); } return; } // the quest: story.js
     if (m.k === 'st2') { if (!NET.isHost || crewmates.has(from)) { if (NET.isHost) crewmates.get(from).heard = performance.now(); QUEST2.message(from, m); } return; } // the second quest: quest2.js
@@ -3107,7 +3131,7 @@
     earn: (n) => { inv.earn(n, 'quest:story'); notify(`Obtained: ${n} ${ITEMS.CURRENCY.name}`, '#d2a94e'); saveNow(); }, give: (id, n = 1) => { if (inv.add(id, n)) notify(`Obtained: ${esc(DB[id].name)}${n > 1 ? ' ×' + n : ''}`, ITEMS.RARITY[DB[id].rarity].color); saveNow(); },
     crew: () => [{ id: 0, place: PLACE.id }, ...[...crewmates.keys()].map((id) => ({ id, place: book.at(id) }))] });
   QUEST2.init({ lend: LEND, enemies, spawn: spawnEnemy, keeps, floater, obstacles, player, IN, NET, owner: OWNER, name: PC.name, earn: (n) => { inv.earn(n, 'quest:story'); notify(`Obtained: ${n} ${ITEMS.CURRENCY.name}`, '#d2a94e'); saveNow(); }, give: (id, n = 1) => { if (inv.add(id, n)) notify(`Obtained: ${esc(DB[id].name)}${n > 1 ? ' ×' + n : ''}`, ITEMS.RARITY[DB[id].rarity].color); saveNow(); }, shake: (k) => { shake = Math.max(shake, k); }, toast, banner, tone, noise, props: () => props, place: () => PLACE.id, travelling: () => TRAVEL.on, travel: (to, at) => travel(to, at), renderQuest: () => renderQuest(), folk: (s, x, y, now) => { shadow({ x, y, z: 0 }); drawChar(s, x, y, { dir: 0, pose: 'idle', t: now / 1000 }); }, has: (id) => inv.items.some((x) => x.id === id), crew: () => [{ id: 0, place: PLACE.id }, ...[...crewmates.keys()].map((id) => ({ id, place: book.at(id) }))] });
-  window.GAME = { profession: () => PC.profession, openMenu: (id) => openMenu(id), notify: (d, n) => notify(`Obtained: ${esc(d.name)}${n > 1 ? ' ×' + n : ''}`, ITEMS.RARITY[d.rarity].color), screen: (x, y) => ({ x: clamp(x - camX, 20, VW - 20), y: clamp(y - camY, 20, VH - 20) }), danger: () => enemies.some((e) => e.alive && e.state !== 'idle' && Math.hypot(e.x - player.x, e.y - player.y) < 360), busy: () => !!(menu.open || UI().isOpen || TRAVEL.on), shake: (k) => { shake = Math.max(shake, k); }, flags: flagsNow, wherePid, placeName, tone, noise, props: () => props, painted: (id) => { const P = PLACES.get(id); if (P && !P.ground) paintPlace(P); return P; }, read: readBook, tellHere: (m) => tell(m), equipSlot, DEV: { spawn: spawnEnemy, enemies: () => enemies, clear: () => { for (const e of enemies) e.alive = false; enemies.length = 0; player.lock = null; }, smash, mend, refill: () => { const p = player; p.hp = p.maxHp; p.st = p.maxSt; p.poison = 0; p.exhausted = false; refillTonics(); if (p.state === 'dead') { p.state = 'move'; p.t = 0; } }, put: (b, x, y) => { b.x = x; b.y = y; b.vx = b.vy = 0; b.safe = null; if (b === player) snapCam(); } }, smash, inv, shop: shopNow, buy, NET, MARKET, get ONLINE() { return NET.online; }, get waiting() { return !!MARKET.wait; }, blip: (a, b = .1) => tone(a, b, 'triangle', .05), obstacles: () => obstacles, breaks: () => BREAKS, place: () => PLACE, travel: (to, at) => travel(to, at), setFlag, TRAVEL, CULL, WORLD, ITEMS, DB, PC, IN, player, get stats() { return ST; }, computeStats, weaponBuild, styleCompat, styleName: styleDef.name, equipSlot, useItem: useFromMenu, dropItem, itemIcon, toast, save: saveNow,
+  window.GAME = { profession: () => PC.profession, nearby, hand, openMenu: (id) => openMenu(id), notify: (d, n) => notify(`Obtained: ${esc(d.name)}${n > 1 ? ' ×' + n : ''}`, ITEMS.RARITY[d.rarity].color), screen: (x, y) => ({ x: clamp(x - camX, 20, VW - 20), y: clamp(y - camY, 20, VH - 20) }), danger: () => enemies.some((e) => e.alive && e.state !== 'idle' && Math.hypot(e.x - player.x, e.y - player.y) < 360), busy: () => !!(menu.open || UI().isOpen || TRAVEL.on), shake: (k) => { shake = Math.max(shake, k); }, flags: flagsNow, wherePid, placeName, tone, noise, props: () => props, painted: (id) => { const P = PLACES.get(id); if (P && !P.ground) paintPlace(P); return P; }, read: readBook, tellHere: (m) => tell(m), equipSlot, DEV: { spawn: spawnEnemy, enemies: () => enemies, clear: () => { for (const e of enemies) e.alive = false; enemies.length = 0; player.lock = null; }, smash, mend, refill: () => { const p = player; p.hp = p.maxHp; p.st = p.maxSt; p.poison = 0; p.exhausted = false; refillTonics(); if (p.state === 'dead') { p.state = 'move'; p.t = 0; } }, put: (b, x, y) => { b.x = x; b.y = y; b.vx = b.vy = 0; b.safe = null; if (b === player) snapCam(); } }, smash, inv, shop: shopNow, buy, NET, MARKET, get ONLINE() { return NET.online; }, get waiting() { return !!MARKET.wait; }, blip: (a, b = .1) => tone(a, b, 'triangle', .05), obstacles: () => obstacles, breaks: () => BREAKS, place: () => PLACE, travel: (to, at) => travel(to, at), setFlag, TRAVEL, CULL, WORLD, ITEMS, DB, PC, IN, player, get stats() { return ST; }, computeStats, weaponBuild, styleCompat, styleName: styleDef.name, equipSlot, useItem: useFromMenu, dropItem, itemIcon, toast, save: saveNow,
     canUseNow, levelUp, respec, respecWhy, fruitPower, PROG, CREATION, get prog() { return prog; }, A: A0, level: () => PROG.levelOf(prog), haki: () => haki, hakiLearn, hakiReset, blip: (a, b = .1) => tone(a, b, 'triangle', .05), look: () => playerSprite, styleDef, styleGroup, origin: byId(CC.ORIGINS, PC.origin),
     live: () => ({ regen: Math.round(ST.regen * (player.stamBuff > 0 ? 1.5 : 1)), atk: Math.round(ST.mb.atk * (player.hone > 0 ? 1.1 : 1)), buffs: [player.stamBuff > 0 && 'Stamina Tonic: recovery +50%', player.hone > 0 && 'Honed edge: damage +10%', player.poison > 0 && 'Poisoned', player.poisonImm > 0 && 'Poison immunity'].filter(Boolean) }),
     fruitName, hakiName, weaponMastery: famList, bounty: () => player.bounty, quick: () => player.quick, setQuick: (i) => { player.quick = i; renderEquip(); save(); } };

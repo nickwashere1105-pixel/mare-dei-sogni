@@ -1110,10 +1110,12 @@ window.SWORDS = (() => {
     Object.assign(CASTS, set.casts); if (window.ANIMS) Object.assign(window.ANIMS.CASTS, set.casts);
     for (const k of set.seeThrough || []) SEE_THROUGH.add(k);
   }
+  // a sword made in play (forge.js) is given two moves that already exist
+  const give = (id, pair) => { BY[id] = pair; };
   const after = (wait, f) => LATER.push({ wait, f });
   // needs speed, half and range in moves[id]
   const fly = (p, mv, a = p.face) => FLYING.push({ p, mv, x: p.x + cos(a) * 16, y: p.y + sin(a) * 12, a, left: MOVES[mv.id].range, hit: new Set() });
   const pix = { poly, stroke, arc, ring, blade, cut, crescent, star, shards, inward, dot, rnd, ramp, out, HIP };
 
-  return { add, after, fly, pix, MOVES, CASTS, of, idOf, move, veto, used, tick, world, under, over };
+  return { add, give, after, fly, pix, MOVES, CASTS, of, idOf, move, veto, used, tick, world, under, over };
 })();
