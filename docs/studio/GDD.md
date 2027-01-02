@@ -27,10 +27,12 @@ Explore a grove → fight → find chests, materials and Berry → level up (Tra
 | Haki | skill tree, one point per level | `haki.js` |
 | Equipment | 8 slots (main, off, third, head, body, legs, acc1, acc2) | `items.js`, `wear*.js` |
 | Ship | shared, upgradable, rooms, voyages, contracts | `ship-*.js` |
+| Kitchen and potions | 8 dishes, 8 potions, two minigames (ship cook and doctor) | `kitchen*.js` |
+| Sword forge | the shipwright makes blades, graded by a minigame | `forge*.js` |
 | Shops, casino, treasures | built | |
 | Co-op | up to 5, no damage between players | `net.js`, `crew.js` |
 
-Not merged at the time of writing (other threads): kitchen and potion minigames, sword forge, dearer levels. Check `main` before writing about them.
+Levels are expensive on purpose since 2026-12-31 (quest 1 ends around level 4): `progression.js`.
 
 ## Death and rest
 Dying: back to spawn (on the ship, in the infirmary), nothing lost. Healing flasks (3) refill by **resting**, not by dying; resting brings enemies back when playing alone.

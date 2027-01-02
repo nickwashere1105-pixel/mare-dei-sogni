@@ -1,6 +1,6 @@
 # Studio documentation
 
-The source of truth for every department working on **Mare dei Sogni**. It describes the game that exists in this repository (checked on `main`, net `VERSION` 116, 2027-01-02) and how the studio works on it.
+The source of truth for every department working on **Mare dei Sogni**. It describes the game that exists in this repository (checked on `main`, net `VERSION` 117, 2027-01-02) and how the studio works on it.
 
 ## Order of authority
 1. What Nick says now.
