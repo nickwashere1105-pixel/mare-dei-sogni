@@ -24,7 +24,7 @@ Checked with: <commands run, screenshots>
 ```
 
 ## Git
-One branch per thread, small pull requests, never push to `main`. Merge only when Nick asks. Before editing a shared core file (`game.js`, `combat-data.js`, `net.js`, `anims.js`, `sprite.js`, `items.js`) look at open branches and say so in the handoff. `VERSION` and `stamp.js` at merge only.
+One branch per thread, small pull requests, never push to `main` directly. Merge your own pull request without asking once the definition of done is met (N). Before editing a shared core file (`game.js`, `combat-data.js`, `net.js`, `anims.js`, `sprite.js`, `items.js`) look at open branches and say so in the handoff. `VERSION` and `stamp.js` at merge only.
 
 ## Definition of done
 Works alone and online (if it touches play) · relevant `check_*` / `test_*` pass · old saves load · within performance budget · documented · Director review passed.

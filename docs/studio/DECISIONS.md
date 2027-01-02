@@ -25,6 +25,7 @@ Only Nick closes a question. Until then, work with the "For now" column and do n
 ## Decision log
 Newest first: `date · decision · who · where it is applied`.
 
+- 2027-01-02 · Pull requests are merged without asking Nick first · (N) · `PIPELINE.md`
 - 2027-01-02 · The studio documents describe the existing Mare dei Sogni, not a new game (reading of Nick's brief) · Director · `docs/studio/`
 - 2027-01-02 · The Kizaru boss fight is set aside for now · (N)
 - 2027-01-02 · The `ponytail` skill is used in every thread · (N)
