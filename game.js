@@ -1475,7 +1475,7 @@
     try { localStorage.setItem('mds.unlocks', JSON.stringify(u)); } catch (e) {}
   }
   // dome = the burst itself, friends included; without it, only the rings that go with a coated blow (quakeSlam)
-  function kingFx(x, y, r = HK.kingRadius, dome = true) { shake = dome ? 12 : 8; if (dome) EFX.push({ look: 'haoshoku', draw: KINGGUN.haoshoku, x, y, a: 0, t: 0, dur: 1.4, r, c: '#fff', d: '#000' }); else for (let i = 0; i < 3; i++) RING.push({ x, y: y - 8, r, t: -i * 0.09, c: i ? '#1a0a1a' : '#ff3a5a' }); noise(0.6, 0.14, 90); tone(55, 0.9, 'sawtooth', 0.09, 30); }
+  function kingFx(x, y, r = HK.kingRadius, dome = true) { shake = dome ? 12 : 8; if (dome) EFX.push({ look: 'haoshoku', draw: KINGGUN.haoshoku, x, y, a: 0, t: 0, dur: 2, r, c: '#fff', d: '#000' }); else for (let i = 0; i < 3; i++) RING.push({ x, y: y - 8, r, t: -i * 0.09, c: i ? '#1a0a1a' : '#ff3a5a' }); if (dome) for (let i = 0; i < 10; i++) later(.03 + (i % 3) * .03, () => STEAM.dust(x + Math.cos(i * .63) * r * .7, y + Math.sin(i * .63) * r * .7, 3, .9)); noise(0.6, 0.14, 90); tone(55, 0.9, 'sawtooth', 0.09, 30); }
   function eatFruit(id) {
     const p = player, F = COMBAT.FRUITS[id]; if (!F || p.fruit) return;
     FK.ask(p, 'reset', p, KW); gearOff(); p.gcds = {}; p.gearCd = 0; p.fruit = id; p.tf.max = false; p.fcd = [0, 0, 0]; applyStats(); banner(F.name, 'gold', 2600); toast(`It tastes disgusting. You gained ${[...(F.room ? [F.room.title + ' (' + keyOf('gear') + ')'] : []), ...F.moves.map((m, q) => m.name + ' (' + IN.name(IN.binds['fruit' + (q + 1)].kb) + ')')].join(', ') || 'its power'}. You will never swim again.`); spark(p.x, p.y - 24, F.color, 40, 130); SFX.felled(); saveNow();
