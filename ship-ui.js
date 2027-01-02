@@ -145,7 +145,7 @@ window.SHIPUI = (() => {
   }
   const slab = (w, h, seed, sheet1) => { const c = mk(w, h), k = kit(c.getContext('2d')); k.board(0, 0, w, h, seed); if (sheet1) k.paper(4, 4, w - 8, h - 8, seed); return c; };
   function tick(dt) {
-    const IN = G().IN, n = IN.nav(), now = performance.now(), typing = document.activeElement && document.activeElement.tagName === 'INPUT' && root.contains(document.activeElement); if (S1.P.tick && S1.P.tick(S1, dt, now) === false) return; if (!S1.isOpen) return; if (typing) { draw(now); return; }
+    const IN = G().IN, n = IN.nav(), now = performance.now(), typing = document.activeElement && document.activeElement.tagName === 'INPUT' && root.contains(document.activeElement); if (S1.P.tick) { const own = S1.P.tick(S1, dt, now); if (own === false) return; if (own === 'own') return draw(now); } if (!S1.isOpen) return; if (typing) { draw(now); return; }
     if (n.back) return S1.back ? goBack() : close(); if (n.tabL || n.tabR) { const L = tabs(), i = L.findIndex((q) => q[0] === S1.tab); if (L.length > 1) tab(L[(i + n.tabR - n.tabL + L.length) % L.length][0]); } if (n.up || n.down) walk(0, n.down - n.up); if (n.left || n.right) walk(n.right - n.left, 0);
     if (n.ok) { const e = spots().find((q) => idOf(q) === S1.at); if (e && S1.keys) act(e.dataset.a, e.dataset.v, e); else walk(0, 1); } draw(now);
   }
