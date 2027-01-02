@@ -61,10 +61,11 @@ Object.assign(SHIP, (() => {
     R('igreaves', 'work', 1, 'irongreaves', 1, 'ironingot 6 leather 2', { group: 'gear' }), R('reinf', 'work', 1, 'reinforced', 1, 'leather 8 steelplate 4 nails 12', { group: 'gear' }),
     R('iarmor', 'work', 2, 'ironarmor', 1, 'ironingot 10 steelplate 6 leather 4', { group: 'gear' }), R('scoat', 'work', 2, 'scalecoat', 1, 'skscale 10 skhide 3 steelplate 2', { group: 'gear' }), R('fcharm', 'work', 2, 'fangcharm', 1, 'skfang 1 rope 1', { group: 'gear' }),
     R('kit', 'work', 0, 'repairkit', 1, 'ironingot 1 nails 3 pitch 1', { group: 'supply' }), R('star', 'work', 0, 'smoke', 2, 'pitch 1 spice 2', { group: 'supply' }),
-    R('mk', 'meds', 1, 'medkit', 2, 'sailcloth 1 herbs 2', { group: 'supply' }), R('ant', 'meds', 1, 'antidote', 2, 'herbs 2 salt 1', { group: 'supply' }), R('tea', 'meds', 1, 'herbtea', 1, 'herbs 3 spice 1', { group: 'supply' }), R('bmk', 'meds', 2, 'bigmedkit', 1, 'medkit 2 herbs 3 leather 1', { group: 'supply' }),
+    R('mk', 'meds', 1, 'medkit', 2, 'sailcloth 1 herbs 2', { group: 'supply' }), R('bmk', 'meds', 2, 'bigmedkit', 1, 'medkit 2 herbs 3 leather 1', { group: 'supply' }),
     R('onigiri', 'stove', 0, 'riceball', 3, 'rice 2 salt 1', { group: 'meal' }), R('dry', 'stove', 0, 'driedfish', 2, 'seafish 2 salt 1', { group: 'meal' }), R('roast', 'stove', 0, 'bonemeat', 1, 'rawmeat 3 salt 1', { group: 'meal' }), R('cola', 'stove', 0, 'stamtonic', 2, 'spice 2 herbs 1', { group: 'meal' }),
     R('stew', 'stove', 0, 'stew', 1, 'rawmeat 1 greens 2 salt 1', { group: 'meal' }), R('grill', 'stove', 0, 'grillfish', 1, 'seafish 2 herbs 1', { group: 'meal' }), R('skew', 'stove', 0, 'skewers', 1, 'rawmeat 2 spice 1', { group: 'meal' }), R('soup', 'stove', 0, 'greensoup', 1, 'greens 3 herbs 1 salt 1', { group: 'meal' }), R('lunch', 'stove', 0, 'lunchbox', 1, 'rice 2 seafish 1 greens 1', { group: 'meal' }),
     R('curry', 'stove', 0, 'curry', 1, 'rice 2 rawmeat 1 greens 1 spice 2', { group: 'meal', level: 3 }),
+    ...((window.KITCHEN || {}).RECIPES || []), // the cook’s dishes and the doctor’s potions (kitchen.js)
   ];
   // a weapon grows at the forge: +6% damage for each step. coin = Berry
   const FORGE = { gain: .06, steps: [{ cost: K('ironingot 2'), coin: 120 }, { cost: K('ironingot 4 steelplate 1'), coin: 300 }, { cost: K('steelplate 3 leather 1'), coin: 800 }, { cost: K('steelplate 5 skbone 1'), coin: 1800 }, { cost: K('steelplate 8 skbone 2'), coin: 4000 }, { cost: K('steelplate 10 skfang 1 wapometal 1'), coin: 9000 }] };

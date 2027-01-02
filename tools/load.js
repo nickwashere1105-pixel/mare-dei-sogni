@@ -7,7 +7,7 @@ const get = (f, k) => { require(`../${f}.js`); if (k) global[k] = window[k]; };
 get('places-test'); get('nav', 'NAV'); get('sabaody-data', 'SABAODY'); get('items', 'ITEMS'); get('shops', 'SHOPS'); get('sabaody-art', 'SABAODYART'); get('sabaody-parts', 'SABPARTS'); get('quest2-art');
 // the ship of the crew: its plan, its record as on the first day, its places
 global.PX = global.PX || { ICONS: {} }; global.NET = { isHost: false }; global.addEventListener = global.addEventListener || (() => {});
-for (const f of ['materials', 'ship-data', 'ship-furniture', 'ship-pieces', 'ship-plan', 'ship-core', 'ship', 'ship-side', 'ship-rooms', 'ship-deck', 'ship-berth', 'ship-voyage']) get(f); CREWSHIP.begin({ pid: 'aaaaaaaaaa', name: 'Ada' });
+for (const f of ['materials', 'kitchen', 'ship-data', 'ship-furniture', 'ship-pieces', 'ship-plan', 'ship-core', 'ship', 'ship-side', 'ship-rooms', 'ship-deck', 'ship-berth', 'ship-voyage']) get(f); CREWSHIP.begin({ pid: 'aaaaaaaaaa', name: 'Ada' });
 // the treasures put their chests, crates and hidden doors into every place
 for (const f of ['treasure-data', 'treasure-core', 'treasure', 'treasure-art', 'treasure-maps']) get(f); TREASURE.begin({ pid: 'aaaaaaaaaa', name: 'Ada' });
 get('rooms', 'ROOMS'); get('casino-rules'); get('casino'); get('sabaody', 'SABAODYMAP'); get('arena', 'ENCOUNTER'); for (const f of ['port', 'grove13', 'cove']) get(f); get('sabaody-kit', 'SABKIT');

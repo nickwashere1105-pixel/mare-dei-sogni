@@ -1,6 +1,6 @@
 // node tools/check_ship.js : the ship without the game. Data that can be wrong, every request, and thousands of random ones: nothing is ever made out of nothing, nothing disappears, no door is ever blocked
 'use strict';
-global.window = global; global.PX = { ICONS: {} }; for (const f of ['combat-data', 'items', 'shops', 'materials', 'ship-data', 'ship-furniture', 'ship-pieces', 'ship-plan', 'ship-core']) require('../' + f + '.js');
+global.window = global; global.PX = { ICONS: {} }; for (const f of ['combat-data', 'items', 'shops', 'materials', 'kitchen', 'ship-data', 'ship-furniture', 'ship-pieces', 'ship-plan', 'ship-core']) require('../' + f + '.js');
 const S = SHIP, C = SHIPCORE, F = SHIPF.DB, DB = ITEMS.DB, bad = []; let n = 0; const ok = (v, t) => { n++; if (!v) bad.push(t); }, A = { pid: 'aaaaaaaa', name: 'Ada' }, B = { pid: 'bbbbbbbb', name: 'Ben' }, X = { pid: 'cccccccc', name: 'Cleo' };
 // ---- the data ----
 const costOk = (c, t) => { for (const k in c) { ok(DB[k] && DB[k].cat, `${t}: ${k} is not an item`); ok(c[k] > 0 && Number.isInteger(c[k]), `${t}: ${k} ${c[k]}`); } };
